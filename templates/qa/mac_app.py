@@ -97,8 +97,9 @@ def main():
             check(vis("#app") and not vis("#gate") and pg.evaluate("window.claude.isMacApp === true"), "the page runs past the gate with the desktop shim (window.claude.isMacApp)")
             check(vis("#winBtns") and not pg.evaluate("document.getElementById('bar').classList.contains('inset')"), "the frameless window shows its own close, minimize, and full-screen buttons")
             pg.click("#winMin"); pg.click("#winFs")
-            wl = wait_for(lambda: (sb / "win.log").read_text(), 5) or ""
-            check("minimize" in wl and "fullscreen" in wl and pg.evaluate("document.getElementById('winFs').getAttribute('aria-pressed')") == "true", f"the window buttons reach the main process ({wl.split()})")
+            wl = wait_for(lambda: "fullscreen" in (sb / "win.log").read_text() and (sb / "win.log").read_text(), 5) or ""
+            fs_on = wait_for(lambda: pg.evaluate("document.getElementById('winFs').getAttribute('aria-pressed')") == "true", 5)
+            check("minimize" in wl and "fullscreen" in wl and bool(fs_on), f"the window buttons reach the main process, and full screen comes back to the page ({wl.split()})")
             out = pg.evaluate("""window.claude.use('desktop').then((d) => new Promise((res) => { let s = ''; const p = d.pty.spawn('/bin/echo', ['pty-ok']); p.onData((c) => { s += c; }); p.onExit(() => res(s)); setTimeout(() => res(s), 5000); }))""")
             check("pty-ok" in out, f"a terminal runs through /usr/bin/script ({out.strip()[:40]!r})")
 
@@ -150,7 +151,7 @@ def main():
             # 5. Claude's pointer and app_drive.py
             r = tool("app_drive.py", "--port", str(port), "cursor", "#gearBtn")
             cur = pg.evaluate("""() => { const c = document.getElementById('claude-cursor'), g = document.querySelector('#gearBtn').getBoundingClientRect();
-                return { x: +c.dataset.x, y: +c.dataset.y, gx: g.left + g.width / 2, gy: g.top + g.height / 2, op: getComputedStyle(c).opacity }; }""")
+                return { x: +c.dataset.x, y: +c.dataset.y, gx: g.left + g.width / 2, gy: g.top + g.height / 2, op: c.style.opacity }; }""")
             check(r.returncode == 0 and abs(cur["x"] - cur["gx"]) < 2 and abs(cur["y"] - cur["gy"]) < 2 and cur["op"] == "1", f"app_drive.py cursor glides Claude's arrow to #gearBtn ({cur}) {r.stderr[-200:]}")
             r = tool("app_drive.py", "--port", str(port), "mark", "#pointBtn", "Here", "--secs", "3")
             check(r.returncode == 0 and pg.evaluate("[...document.querySelectorAll('.claude-mark')].some((e) => e.textContent.includes('Here'))"), "app_drive.py mark outlines a part with a label")

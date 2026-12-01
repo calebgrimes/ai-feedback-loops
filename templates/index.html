@@ -153,6 +153,9 @@ body.pointing .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
 .gd-ch li { margin: 0 0 12px; }
 .gd-ch li b { display: block; }
 .gd-ft { padding: 10px 12px; border-top: 1px solid var(--line); }
+/* While a tour runs, the ask card and toasts sit above the nav bar. */
+body.touring #askPanel { bottom: 84px; max-height: calc(100vh - 160px); }
+body.touring .toast { bottom: 84px; }
 @media (prefers-reduced-motion: reduce) {
   #gdRing, #gdRipple.go { animation: none; }
   #claude-cursor { transition: opacity .2s; }
@@ -372,7 +375,7 @@ function setupSettings() {
 const WHATS_NEW = [
   { v: 1, name: "Change this app from inside it", date: "{{DATE}}", items: [
     { sel: "#pointBtn", title: "Point and comment", text: "Click Point and comment, then click any part of the app and write what should change. Your comments wait in a queue.",
-      demo: [{ move: "#pointBtn" }, { ripple: true }, { say: "Click it, then click a part" }, { move: "#starter h2" }, { ripple: true }] },
+      demo: [{ move: "#pointBtn" }, { ripple: true }, { say: "Click it, then click any part" }] },
     { sel: "#qSend", title: "Send queue", text: "Send queue sends every waiting comment to one Claude Code worker as one request. ✎ shows the list first.", hint: "(This shows after you add a comment.)" },
     { sel: "#askBtn", title: "Claude asks", text: "When the worker has a question, a small card opens at the bottom left. The part it is about gets a dashed orange outline. Answer with a button or a few words.", hint: "(This shows when Claude has a question.)" },
     { sel: "#reqBtn", title: "Requests", text: "Requests lists every change you asked for and its state, from changes.md in the app's folder." },
@@ -500,13 +503,13 @@ function gdStart(o) {
   if (gd.on) gdClose(true);
   $("gdList").hidden = $("gdGuide").hidden = true; popToggle($("gearPop"), $("gearBtn"), false);
   Object.assign(gd, { on: true, items: o.items, tag: o.tag || "", kind: o.kind || "wn", back: o.back || null, undo: [], target: null, rect: null });
-  $("gdNav").hidden = $("gdCard").hidden = false;
+  $("gdNav").hidden = $("gdCard").hidden = false; document.body.classList.add("touring");
   gdStep(o.ix || 0); const id = ++gd.loop; requestAnimationFrame(() => gdTrack(id));
 }
 function gdClose(silent) {
   if (!gd.on) return;
   gd.on = false; gd.tok++; gd.target = null;
-  $("gdNav").hidden = $("gdCard").hidden = $("gdRing").hidden = true;
+  $("gdNav").hidden = $("gdCard").hidden = $("gdRing").hidden = true; document.body.classList.remove("touring");
   const c = $("claude-cursor"); clearTimeout(c._fade); c._fade = setTimeout(() => { c.style.opacity = "0"; }, 600);
   while (gd.undo.length) { try { gd.undo.pop()(); } catch {} }
   const b = gd.back; gd.back = null; if (!silent && b) b();
