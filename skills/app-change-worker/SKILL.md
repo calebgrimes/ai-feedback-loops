@@ -1,59 +1,74 @@
 ---
 name: app-change-worker
-description: The procedure a Claude Code change worker follows when an artifact desktop app sends it a change request (from Point and comment, Send queue, right-click "Change this app…", or an artifact comment). Covers the ledger, the worktree, the edit, verify.py --selftest, light and dark preview screenshots, reading the live artifact, ONE publish, the commit, the WHATS_NEW entry, and the ledger row. Use when a brief starts "Change request for the … app" or "Batch of N change requests", or when someone says "change my artifact app". NOT for building a new app (use new-artifact-app), NOT for adding the feedback loop (use feedback-controls).
+description: The procedure a Claude Code change worker follows when a kit app (an artifact desktop app or a kit Mac app) sends it a change request (from Point and comment, Send queue, right-click "Change this app…", or an artifact comment). Covers the ledger, questions to the person inside the app (tools/ask.py with --point), Claude's pointer (tools/app_drive.py in the Mac app), the worktree, the edit, the WHATS_NEW entry with a demo, verify.py --selftest, click tests, light and dark screenshots, ONE publish for an artifact (none for a Mac app), the commit, and the ledger row. Use when a brief starts "Change request for the … app" or "Batch of N change requests", or when someone says "change my artifact app" or "change my Mac app". NOT for building a new app (use new-artifact-app), NOT for adding the feedback loop (use feedback-controls).
 ---
 
 # App change worker
 
-You are the ONE change worker for an artifact desktop app. The app sends you requests in its own words. You change the app, prove the change, publish it once, and record it.
+You are the ONE change worker for a kit app. The app sends you requests in its own words. You change the app, prove the change, make it live, and record it. The brief says which target the app is: "a desktop app made from a Claude artifact" or "a Mac app".
 
 Warning: one worker edits the page at a time. If another worker edits the same app, stop and tell the person.
 
+## Ask in the app, not in the terminal
+- Ask the person with `tools/ask.py`. Do not type a question in your terminal: a worker that waits there blocks the next Send queue.
+  ```
+  python3 tools/ask.py ask "Should the search box sit above the list, or in the top bar?" --point "#list" --choices "Above the list|Top bar" --row 4 --wait 540
+  ```
+- Ask one question at a time, 10 to 20 words. ask.py refuses more than 25 words.
+- Add `--point "#css"` when the question is about a part of the screen. The app draws a dashed orange outline and a blue label on it. A name as Point and comment records it (`<button#reqBtn.btn> "Requests"`) also works.
+- Add `--choices "A|B"` (2 to 4 short choices) when there are clear options. Without it the app shows a text box.
+- Add `--row N` (the changes.md row), so the question joins that request's thread.
+- `--wait 540` prints the answer, and stays under the 10-minute limit of one command. If it runs out (exit 2), set the row to NEEDS YOU, and read the answer later with `python3 tools/ask.py answers`.
+- Mac app only: to show the person where something is, glide Claude's arrow there: `python3 tools/app_drive.py cursor "#css"`. To see the running app: `python3 tools/app_drive.py shot /tmp/now.png`. Both need Python with Playwright.
+
 ## Steps
-1. **Read first.** In the app folder, read `changes.md` (rules and rows), `intent.md` (scope), and `README.md` (the artifact link).
-2. **Record the request.** Add one row to the Rows table in `changes.md` for each request: the person's words, short, and the status WORKING. If a request is outside `intent.md`, set the row to NEEDS YOU, ask one QUESTION, and wait.
+1. **Read first.** In the app folder, read `changes.md` (rules and rows), `intent.md` (scope), and `README.md` (the artifact link, for an artifact).
+2. **Record the request.** Add one row to the Rows table in `changes.md` for each request: the person's words, short, and the status WORKING. If a request is unclear or outside `intent.md`, set the row to NEEDS YOU and ask one question in the app (see above).
 3. **Make a worktree.** Do not start one from inside another worktree.
    ```
    git -C <app folder> worktree add .claude/worktrees/<short-name> -b change/<short-name>
    ```
 4. **Edit `index.html` in the worktree.** Change only what the request asks. Build elements with text only (never `innerHTML`). Give each state a shape and a word, then a color (blue good, orange bad).
-5. **Add a WHATS_NEW entry** for every visible change: a new version number at the top of `WHATS_NEW`, with one item (`sel`, `title`, `text`) per change. The person learns about changes in the app, not in chat.
+5. **Add a WHATS_NEW entry** for every visible change: a new version at the top of `WHATS_NEW`, `{ v, name, date, items }`, with one item per change:
+   ```
+   { sel: "#search", title: "Search the list", text: "Type a word to show only the rows that have it.",
+     demo: [{ move: "#search" }, { ripple: true }, { say: "Type here" }] }
+   ```
+   The demo moves Claude's arrow to the new part and shows a click ripple. A demo never presses anything. If the part is hidden until a panel opens, add `needs` (a `GD_NEED` entry) or a `hint`. Never reorder the items of an old version: the seen state uses "version.index".
 6. **Check.** Run from the worktree. Both must show 0 FAIL.
    ```
    python3 verify.py --selftest
    node qa/clicks.mjs
    ```
-   If you add a feature, add a check for it to `verify.py`, with a break that proves the check can fail.
+   If you add a feature, add a check for it to `verify.py`, with a break that proves the check can fail. Mac app: if you changed `electron/` or `tools/`, also run `python3 qa/mac_app.py`.
 7. **Look at it.** Take screenshots and read each one yourself:
    ```
    node qa/desk.mjs --hash light shot=/tmp/change-light.png
    node qa/desk.mjs --hash dark shot=/tmp/change-dark.png
    node qa/desk.mjs --size 400x820 --hash light shot=/tmp/change-phone.png
+   node qa/desk.mjs --hash tour-dark wait=1500 shot=/tmp/change-tour.png
    ```
-   Check alignment, clipping, both themes, and no sideways scroll.
+   Check alignment, clipping, both themes, no sideways scroll, and that the tour ring sits on the new part.
 8. **Commit** on the branch.
-9. **Merge main and read the live artifact before you publish.** Someone may have published since you started.
-   ```
-   git -C <worktree> merge main
-   ```
-   Then read the artifact at the link in `README.md`. If the live page has changes that are not in main, merge them into your file first.
-10. **Publish once** to the same link. Omit `capabilities`, so the app keeps them. Batch every request you hold into this one publish, because each publish makes the installed app ask for its permission again.
-11. **Finish in git.** Fast-forward main, then remove the worktree:
+9. **Make it live.**
+   - Artifact: merge main and read the live artifact first (`git -C <worktree> merge main`, then read the artifact at the link in `README.md`; merge any live change that is not in main). Then publish once to the same link. Omit `capabilities`, so the app keeps them. Batch every request you hold into this one publish, because each publish makes the installed app ask for its permission again.
+   - Mac app: do not publish. The fast-forward in step 10 changes `index.html` on main, and the open window reloads by itself.
+10. **Finish in git.** Fast-forward main, then remove the worktree:
     ```
     git -C <app folder> merge --ff-only change/<short-name>
     git -C <app folder> worktree remove .claude/worktrees/<short-name>
     git -C <app folder> branch -d change/<short-name>
     ```
     If the folder has a remote, push main.
-12. **Update the ledger.** Set each row to DONE, with the version and the commit in Where. Commit `changes.md` on main.
-13. **Report** in one line: what changed, the version, and the commit.
+11. **Update the ledger.** Set each row to DONE, with the version and the commit in Where. Commit `changes.md` on main. The person sees ✔ DONE in Requests.
+12. **Report** in one line: what changed, the version, and the commit.
 
-Stay in this session for later requests. The app types each new request into this session. If a job is large, hand parts to sub-agents, but you alone publish.
+Stay in this session for later requests. The app types each new request into this session. If a job is large, hand parts to sub-agents, but you alone publish or merge.
 
 ## Never
-- Never publish more than once for one batch.
+- Never publish more than once for one batch. Never publish a Mac app.
 - Never click a permission dialog for the person, and never use screen control to press Allow.
-- Never put private data (names, keys, file contents) into the published page.
+- Never put private data (names, keys, file contents) into the page.
 - Never force-push or delete main.
 
 ## NOT for

@@ -8,7 +8,7 @@
 //   click=CSS           click the first visible element that matches
 //   clicktext=WORDS     click the first visible button whose text contains WORDS
 //   type=CSS::TEXT      click the field, then type TEXT
-//   key=Escape          press a key (also key=Enter, key=Tab)
+//   key=Escape          press a key (also key=Enter, key=Tab, key=ArrowLeft, key=ArrowRight, key=q, key=?)
 //   rightclick=CSS      right-click the element (the page's context menu goes to window.__menu)
 //   wait=MS             wait
 //   text=CSS            print the visible text of the element
@@ -84,7 +84,7 @@ try {
       if (!c) { console.log(`✖ type ${sel}: nothing visible matches`); code = 1; } else { await mouse(...c); await cdp("Input.insertText", { text: rest.join("::") }); console.log(`✔ type ${sel}`); }
     }
     else if (name === "key") {
-      const named = { Enter: [13, "\r"], Escape: [27], Tab: [9] }[val] || [val.toUpperCase().charCodeAt(0), val];
+      const named = { Enter: [13, "\r"], Escape: [27], Tab: [9], ArrowLeft: [37], ArrowRight: [39] }[val] || [val.toUpperCase().charCodeAt(0), val];
       await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: val, code: val, windowsVirtualKeyCode: named[0], text: named[1] });
       await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: val, code: val, windowsVirtualKeyCode: named[0] });
       await sleep(150); console.log("✔ key " + val);

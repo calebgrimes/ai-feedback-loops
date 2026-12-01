@@ -1,12 +1,16 @@
 # artifact-app-kit
 
-A Claude Code plugin that helps you build your own desktop app from a Claude artifact, with feedback controls built in. You point at any part of the app, write what should change, and a Claude Code worker on your computer changes the app for you.
+A Claude Code plugin that helps you build your own desktop app that changes itself. You point at any part of the app, write what should change, and a Claude Code worker on your computer changes the app for you. If the worker has a question, it asks you inside the app and points at the part. When the change lands, a short tour shows you what is new.
 
-## How it works (60 seconds)
-1. **Artifact.** You tell Claude what the app is for. Claude writes one page (an artifact) and publishes it with the `desktop` capability.
-2. **Install as app.** In the Claude desktop app, you pick "Install as app". The page gets its own window and Dock icon. You click Allow once, so it can read its folder and run Claude Code.
-3. **Point at anything.** Click "Point and comment", click a part of the app, and write a note. Notes wait in a queue. "Send queue" sends them all at once. Right-click > "Change this app…" sends one at once.
-4. **Claude changes it.** The app starts (or reuses) one Claude Code background worker. The worker edits the page in a git worktree, runs the checks, looks at screenshots, publishes once, and records the change. The next time you open the app, a short "What's new" tour shows what changed.
+The app is one page. It runs as a Claude artifact that you install from the Claude desktop app, or as a Mac app of its own. You pick the target when you start.
+
+## The loop (60 seconds)
+1. **Point and comment.** Click "Point and comment", click a part of the app, and write a note. Notes wait in a queue.
+2. **Send queue.** One click sends every note to one Claude Code background worker on your computer. Right-click > "Change this app…" sends one note at once.
+3. **Claude asks.** If the worker needs a choice from you, a small card opens at the bottom left of the app. The part it asks about gets a dashed orange outline with a blue label. You answer with a button or a few words, and the worker reads your answer at once.
+4. **The change lands live.** The worker edits the page in a git worktree, runs the checks, and looks at screenshots. An artifact app gets one publish; a Mac app reloads its window by itself.
+5. **What's new.** A short tour starts: a glowing blue ring around each new part, and Claude's arrow glides to it. ← and → move through the steps.
+6. **✔ DONE.** Requests lists every change you asked for, with ✔ DONE next to the finished ones.
 
 ## Install
 In Claude Code:
@@ -16,58 +20,87 @@ In Claude Code:
 /plugin install artifact-app-kit@artifact-app-kit
 ```
 
-Then start a new app with `/artifact-app-kit:new`, or just say "make me a desktop app that …".
+Then start a new app with `/artifact-app-kit:new`, or just say "make me a desktop app that …". Claude asks if you want an artifact or a Mac app.
+
+## Artifact or Mac app?
+| | Artifact | Mac app |
+|---|---|---|
+| What it is | A Claude artifact. You pick "Install as app" in the Claude desktop app | A Mac app of its own, made with Electron |
+| A change goes live | With one publish to the same artifact link | When the worker merges it: the window reloads by itself |
+| Pick it when | You want the simplest path | The app needs the **mic or the camera**, it must run **without claude.ai**, or you want a **native window** of its own |
+| Extras | Artifact comments go to the worker | Claude can see and point at the running app (`tools/app_drive.py`); your own Claude can connect to the app (Connect Claude, optional) |
 
 ## What is inside
 | Part | What it does |
 |---|---|
-| Skill `new-artifact-app` | Interviews you, scaffolds the app folder, checks it, publishes it, and tells you how to install it |
-| Skill `feedback-controls` | Adds or repairs the feedback loop in an app that already exists |
-| Skill `app-change-worker` | The steps the change worker follows for each request |
-| Skill `verify-artifact-app` | Page checks, preview screenshots in light and dark, click tests, and a look at the real installed app |
+| Skill `new-artifact-app` | Asks for the target (artifact or Mac app), interviews you, scaffolds the app folder, checks it, and publishes it or starts the Mac app |
+| Skill `feedback-controls` | Adds or repairs the feedback loop in an app that already exists, adds the 0.2 parts to a 0.1 app, or turns an artifact app into a Mac app |
+| Skill `app-change-worker` | The steps the change worker follows for each request: ask in the app with `tools/ask.py`, point with `tools/app_drive.py`, add a What's new item with a demo, check, and make the change live |
+| Skill `verify-artifact-app` | Page and file checks (each proven to fail on a broken copy), preview screenshots in light and dark, click tests, and the real Mac app with a temp HOME |
 | Command `/artifact-app-kit:new` | Starts `new-artifact-app` |
 | Command `/artifact-app-kit:feedback` | Starts `feedback-controls` |
-| `templates/` | The starter app: `index.html`, `verify.py`, `qa/` (fake desktop layer, preview, click tests), `changes.md`, `intent.md`, `README.md` |
-| `scripts/scaffold.py` | Copies the templates into a new folder and fills in the app's name and folder |
+| `templates/index.html` | The starter page: feedback controls, the Claude asks card, Claude's arrow (`#claude-cursor`), the What's new tour (fixed nav bar, blue ring, demos, Show it, catch-up list, Guide, reduced motion), and the Connect Claude panel |
+| `templates/tools/` | `ask.py` (questions in the app), `app_drive.py` (Mac app: shot, eval, click, mark, cursor), `mcp_server.py` (Mac app, optional: Connect Claude) |
+| `templates/electron/` | The Mac app shell: a frameless window with its own close, minimize, and full-screen buttons, a `window.claude` desktop shim, live reload, a debug port on 127.0.0.1, and `npm run package` |
+| `templates/qa/` | A fake desktop layer, a preview, click tests, and `mac_app.py` (the real Mac app, end to end) |
+| `scripts/scaffold.py` | Copies the templates into a new folder: `--target artifact` or `--target mac`, and `--connect` for Connect Claude |
 
 Each app you make has:
 - `intent.md`: why the app exists, what it is, what is out of scope, decisions, and how it is checked.
 - `changes.md`: the change ledger. Every request is a row. The app's Requests button shows it.
 - `verify.py --selftest`: page checks, each proven to fail on a broken page. Done means 0 FAIL.
 - `qa/`: a fake desktop layer, so the app runs in headless Chrome for screenshots and click tests.
+- `tools/ask.py`: the worker's way to ask you a question inside the app.
 
 ## Requirements
-- The Claude desktop app, with "Install as app" for artifacts.
+Both targets:
 - Claude Code (the `claude` command) on the same computer. The app runs it to start its change worker.
-- macOS first. The starter app runs its commands through `/bin/zsh`, so it does not work on Windows as is. On Windows the desktop API also has no application menu bar and no Dock tile, and commands run in cmd.exe.
 - `python3` and `node` 22 or newer for the checks. Google Chrome for screenshots.
-- Each person publishes their own copy of their app. The "full access" permission works only on an artifact from the person's own organization.
 - Before the first change, run `claude` once in the app's folder and accept the trust question. Otherwise Claude Code refuses to start the worker there ("Workspace not trusted").
+- macOS first. The starter app runs its commands through `/bin/zsh`, so it does not work on Windows as is.
+
+Artifact:
+- The Claude desktop app, with "Install as app" for artifacts.
+- Each person publishes their own copy of their app. The "full access" permission works only on an artifact from the person's own organization.
+
+Mac app:
+- `npm`. `npm install` fetches Electron (about 250 MB) from the npm registry. The versions are pinned exactly: `electron` 45.5.0 and `@electron/packager` 20.3.1.
+- Apple silicon for `npm run package` (it builds an arm64 app, signed ad hoc).
+- Python with Playwright (`pip install playwright`) for `tools/app_drive.py` and `qa/mac_app.py`. `tools/ask.py` and `tools/mcp_server.py` need only `python3`.
 
 ## What the kit runs, reads, and sends
-- **The plugin itself** runs only local commands: `python3 scripts/scaffold.py` (copies the templates into a folder you name), `git` in your app's folder, and the checks below. It fetches nothing from the network and sends nothing anywhere.
-- **The publish** is the one send: Claude publishes your app's `index.html` as an artifact on your own Claude account, with the `desktop` and `comments` capabilities. It happens only when you ask for it.
-- **Your installed app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), and `claude attach <id>` (to type a new request into that worker). It reads `changes.md` and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). The starter page loads no external script or font.
-- **The checks** run `node`, `python3`, and headless Google Chrome on a local debugging port, with a fake desktop layer. They start no real worker and read no real data. `verify.py` also runs `claude agents --json` once, read only.
-- **The change worker** (Claude Code) edits your app's folder in a git worktree, runs the checks, and publishes the page to the same artifact link.
+- **The plugin itself** runs only local commands: `python3 scripts/scaffold.py` (copies the templates into a folder you name), `git` in your app's folder, and the checks below. It sends nothing anywhere.
+- **The artifact publish** is the one send for an artifact app: Claude publishes your app's `index.html` as an artifact on your own Claude account, with the `desktop` and `comments` capabilities. It happens only when you ask for it.
+- **The Mac app install**: `npm install` in `electron/` downloads Electron and the packager from the npm registry. A Mac app publishes nothing.
+- **Your app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), and `claude attach <id>` (to type a new request into that worker). It reads `changes.md`, the `ask/` folder, and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). It writes your answers into `ask/`. The starter page loads no external script or font.
+- **The Mac app** also opens a debug port on 127.0.0.1 (for `tools/app_drive.py`), and, with Connect Claude, a second local port with a token in `.connect.json`. Neither listens on the network.
+- **The checks** run `node`, `python3`, and headless Google Chrome on a local debugging port, with a fake desktop layer. They start no real worker and read no real data. `verify.py` also runs `claude agents --json` once, read only. `qa/mac_app.py` starts the Mac app with a temp HOME and a stub `claude`.
+- **The change worker** (Claude Code) edits your app's folder in a git worktree, runs the checks, and publishes the page to the same artifact link (artifact only).
 
 ## Safety
 - **The app gets full access to your computer.** With it, the app can read and change files and run commands. Nothing asks you again before each command. Read what the app runs (the feedback code is short and marked) before you click Allow.
 - **The change worker edits your app.** It works in a git worktree and commits each change, so you can see and undo every change with git.
 - **Never let an AI click a permission dialog.** You click Allow yourself. The skills tell Claude never to click Allow, Install, or Don't Allow for you.
-- **Keep private data out of the page.** The published page is the app's code. The app reads your data from your computer when it runs. Sample data for previews must be invented.
+- **Keep private data out of the page.** The page is the app's code. The app reads your data from your computer when it runs. Sample data for previews must be invented. Questions and answers in `ask/` stay on your computer (git ignores the folder).
 - **One worker at a time.** The app reuses one worker by name, so two workers do not edit the page at once.
+- **Mac app debug port.** While the Mac app runs, any program on your computer can use its debug port (127.0.0.1 only) to drive the app. Start the app with `APP_DEBUG_PORT=off` to close it.
+- **Connect Claude is off until you add it, and read-only until you allow changes.** The channel listens on 127.0.0.1 only, on a random port, with a random token in a file only you can read (mode 600). A wrong token or a call from a web page is refused. "Allow changes" starts off. The app never edits a Claude config file.
+- **A tour demo presses nothing.** Claude's arrow only moves and shows a ripple; it cannot change your data.
 
 ## FAQ
 **Does my data go to the artifact?** No. The page holds only code. It reads files on your computer at run time.
 
-**Why does the app ask for permission again after a change?** Each new published version asks once more. That is why a worker batches changes into one publish.
+**Why does the artifact app ask for permission again after a change?** Each new published version asks once more. That is why a worker batches changes into one publish. A Mac app does not ask again.
 
 **Where do my comments go?** To one Claude Code background session named "<App name> change". See it with `claude agents`. Talk to it with `claude attach <id>`.
 
+**Where do Claude's questions come from?** The worker runs `python3 tools/ask.py ask "…" --point "#part" --wait 540`. It writes one file in `ask/`, and the app shows it within a second. Your answer goes into the same file.
+
 **The Send queue button says "Workspace not trusted".** Run `claude` once in the app's folder and accept the question. Then send again.
 
-**The worker waits on a question and my note did not go.** The app does not type into a worker that waits on a question, because Enter would pick an answer. Your note stays in the queue. Answer the question with `claude attach <id>`, then send again.
+**The worker waits on a question and my note did not go.** The app does not type into a worker that waits on a terminal question, because Enter would pick an answer. Your note stays in the queue. Answer the question with `claude attach <id>`, then send again. Workers that follow the kit ask in the app instead, so this is rare.
+
+**How do I see a tour again?** ⚙ › What's new. It lists what you have not seen, and it can replay the newest version. ? opens the Guide.
 
 **Can other people use my app?** They can open your artifact, but full access works only inside your own organization. People outside it should install this plugin and make their own app.
 
@@ -77,3 +110,4 @@ Each app you make has:
 - Check the plugin: `claude plugin validate .`
 - Check for personal data before you publish: search the files for your own names, paths, and links.
 - Test the templates with a dry run: `python3 scripts/scaffold.py --name "Test App" --dir /tmp/test-app`, then `python3 /tmp/test-app/verify.py --selftest` and `node /tmp/test-app/qa/clicks.mjs`.
+- Test the Mac target: `python3 scripts/scaffold.py --name "Test Mac" --dir /tmp/test-mac --target mac --connect`, then `npm install --prefix /tmp/test-mac/electron`, `node /tmp/test-mac/electron/node_modules/electron/install.js`, and `python3 /tmp/test-mac/qa/mac_app.py`.

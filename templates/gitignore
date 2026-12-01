@@ -3,3 +3,11 @@
 # Built by qa/build_preview.py
 qa/preview.html
 .DS_Store
+# Claude asks: one file per question and answer. They stay on this computer.
+ask/
+# Mac app: npm installs Electron here.
+electron/node_modules/
+# Connect Claude: the port and the secret token of the running app. Never commit it.
+.connect.json
+.connect.json.tmp
+__pycache__/

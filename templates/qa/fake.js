@@ -9,11 +9,15 @@
 //   window.__agents the fake `claude agents --json` list (set it to test worker reuse)
 //   window.__ledger the text of changes.md (build_preview.py fills it from the real file)
 //   window.__files  invented sample files by name, from qa/sample/ (build_preview.py fills it). Never put real data there.
+//   window.__mem    files the page writes (full path -> text), for example the Claude asks folder. Tests put questions here.
 (() => {
   const HOME = "/Users/example";
   window.__runs = []; window.__argv = []; window.__bg = []; window.__pty = []; window.__ptySpawns = 0;
   window.__agents = window.__agents || [];
   window.__waiting = window.__waiting || false; // true: the change worker waits on a question
+  window.__mem = window.__mem || {}; window.__mt = {}; window.__tick = 0;
+  // A test writes a question as tools/ask.py would, with a new mtime so the page sees it.
+  window.__put = (p, text) => { window.__mem[p] = text; window.__mt[p] = ++window.__tick; };
   const proc = (out, code = 0) => {
     const h = {};
     const p = { stdout: { on: (e, f) => (h.out = f) }, stderr: { on: (e, f) => (h.err = f) }, stdin: { write: async () => {}, end: async () => {} },
@@ -33,15 +37,21 @@
     Menu: { popup: async (items) => { window.__menu = items; }, setApplicationMenu: async () => {} },
     tray: { set: async () => true, remove: async () => {} },
     fs: {
-      exists: async (p) => p === HOME + "/.local/bin/claude" || String(p).split("/").pop() in (window.__files || {}),
+      exists: async (p) => p === HOME + "/.local/bin/claude" || p in window.__mem || String(p).split("/").pop() in (window.__files || {}),
       readFile: async (p) => {
+        if (p in window.__mem) return window.__mem[p];
         if (String(p).endsWith("/changes.md")) return window.__ledger || "# Change ledger\n\n## Rows\n| # | Request | Status | Where |\n|---|---|---|---|\n";
         if (String(p).includes("/.claude/sessions/")) return JSON.stringify({ status: window.__waiting ? "waiting" : "busy" });
         const name = String(p).split("/").pop(); // invented sample data from qa/sample/, by file name
         if (window.__files && name in window.__files) return window.__files[name];
         throw new Error("ENOENT: " + p);
       },
-      writeFile: async () => {}, readdir: async () => [], stat: async () => { throw new Error("ENOENT"); }, mkdir: async () => {},
+      // An in-memory folder: writeFile, rename, readdir and stat work on window.__mem; mtimeMs counts each write.
+      writeFile: async (p, d) => { window.__mem[p] = String(d); window.__mt[p] = ++window.__tick; },
+      rename: async (a, b) => { if (!(a in window.__mem)) throw new Error("ENOENT: " + a); window.__mem[b] = window.__mem[a]; window.__mt[b] = ++window.__tick; delete window.__mem[a]; },
+      readdir: async (d) => Object.keys(window.__mem).filter((p) => p.slice(0, p.lastIndexOf("/")) === d).map((p) => ({ name: p.split("/").pop(), isFile: true, isDirectory: false })),
+      stat: async (p) => { if (!(p in window.__mem)) throw new Error("ENOENT"); return { mtimeMs: window.__mt[p] || 1, size: window.__mem[p].length, isFile: true }; },
+      mkdir: async () => {},
     },
     childProcess: {
       exec: async (cmd) => ({ stdout: cmd.includes("command -v claude") ? HOME + "/.local/bin/claude\n" : "", stderr: "", code: 0, signal: null, truncated: false }),

@@ -1,0 +1,16 @@
+{
+  "name": "{{APP_SLUG}}",
+  "productName": "{{APP_NAME}}",
+  "version": "1.0.0",
+  "description": "{{APP_NAME}} as a Mac app (Electron). It loads index.html from the app folder.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "package": "node package.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.5.0"
+  }
+}
