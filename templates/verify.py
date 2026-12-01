@@ -1,7 +1,8 @@
-"""Checks for {{APP_NAME}}. Run: python3 verify.py   Add --selftest to prove each page check can fail.
+"""Checks for {{APP_NAME}}. Run: python3 verify.py   Add --selftest to prove each check can fail.
 
 Done means 0 FAIL. Each page check has a "break" that damages a copy of the page;
 --selftest runs every check on its broken copy and expects that check to fail.
+FILE_CHECKS do the same for the Mac app files (electron/, tools/), when the app has them.
 Add one check (with its break) for each new feature the app gets.
 """
 import json, os, re, subprocess, sys, tempfile
@@ -76,11 +77,54 @@ def c_gate(html):
     return ok, "the desktop gate, install button, or permission ask is missing"
 
 
+DEMO_OK = "const demoOk = (d) => d == null || (Array.isArray(d) && d.every((s) => s && Object.keys(s).length && Object.keys(s).every((k) => ['move', 'ripple', 'say', 'wait'].includes(k))));"
+
+
 def c_whats_new(html):
     m = re.search(r"const WHATS_NEW = (\[.*?\n\]);", script(html), re.S)
-    out = node("const W = " + (m.group(1) if m else "[]") +
-               "; const n = W[0]; console.log(n && n.v > 0 && n.items.length > 0 && n.items.every((i) => i.sel && i.title && i.text) ? 'OK' : 'BAD')")
-    return out == "OK", out[:200]
+    out = node(DEMO_OK + "const W = " + (m.group(1) if m else "[]") +
+               "; const n = W[0]; console.log(n && n.v > 0 && n.items.length > 0 && W.every((w, i) => !i || w.v < W[i - 1].v) && n.items.every((i) => i.sel && i.title && i.text && demoOk(i.demo)) ? 'OK' : 'BAD')")
+    return out == "OK", "the newest entry needs items with sel, title, text; demo steps only move, ripple, say, wait; versions newest first: " + out[:160]
+
+
+def c_guide(html):
+    m = re.search(r"const GUIDE = (\[.*?\n\]);", script(html), re.S)
+    out = node("const G = " + (m.group(1) if m else "[]") +
+               "; console.log(G.length > 0 && G.every((c) => c.id && c.title && c.steps.length && c.steps.every((s) => s.sel && s.title && s.text)) ? 'OK' : 'BAD')")
+    return out == "OK", "every GUIDE chapter needs an id, a title, and steps with sel, title, text: " + out[:120]
+
+
+def c_tour(html):
+    js = script(html)
+    ids = ["gdNav", "gdRing", "gdCard", "gdPrev", "gdNext", "gdClose", "gdShow", "gdList", "gdGuide", "gdBadge", "gdRipple"]
+    miss = [i for i in ids if f'id="{i}"' not in html]
+    keys = all(k in js for k in ['e.key === "ArrowLeft"', 'e.key === "ArrowRight"', 'e.key === "Escape"', 'e.key === "?"'])
+    return not miss and keys and "function gdListOpen(" in js and "gdAuto()" in js, f"tour parts missing: {miss}, keys ok: {keys}"
+
+
+def c_reduced_motion(html):
+    m = re.search(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\n\}", html, re.S)
+    ok = bool(m) and "#gdRing" in m.group(1) and "animation: none" in m.group(1) and "gdRM()" in script(html)
+    return ok, "reduced motion must stop the ring pulse and the ripple, and shorten the demo waits"
+
+
+def c_cursor(html):
+    fn = block(script(html), "function gdCursor(", "\nfunction gdRipple(")
+    ok = '<div id="claude-cursor"' in html and "dataset.x" in fn and '$("claude-cursor")' in fn
+    return ok, "the #claude-cursor overlay must be in the markup, and gdCursor must move it"
+
+
+def c_ask(html):
+    js = script(html)
+    ans = block(js, "async function askAnswer(", "\nfunction setupAsk(")
+    ok = 'appPath("/ask")' in js and ".page.tmp" in ans and "D.fs.rename(" in ans and "setupAsk()" in js and "setInterval(askPoll, 1000)" in js
+    return ok, "the page must read <app>/ask every second and write each answer to a temp file, then rename it"
+
+
+def c_ask_point(html):
+    fn = block(script(html), "function askSel(", "\nfunction askTarget(")
+    out = node(fn + 'console.log([askSel("<button#gearBtn.btn.ghost> \\"Settings\\""), askSel("#x .y"), askSel("<h2> \\"Title\\"")].join("|"))')
+    return out == "#gearBtn|#x .y|h2", "a point given as a Point and comment name must become a selector: " + out[:120]
 
 
 def c_feedback(html):
@@ -92,10 +136,14 @@ def c_feedback(html):
 
 def c_brief(html):
     fn = block(script(html), "function changeBrief(", "\nfunction followUp(")
-    out = node('const APP_NAME = "X", APP_DIR = "~/x";' + fn + 'console.log(changeBrief("Make it blue", "<h2>"))')
-    rules = ["changes.md", "One worker edits the page at a time", "WHATS_NEW", "verify.py --selftest", "0 FAIL",
-             "Merge main into your branch and read the live artifact", "omit capabilities", "Batch changes into one publish", "Make it blue", "<h2>"]
-    miss = [r for r in rules if r not in out]
+    out = node('const APP_NAME = "X", APP_DIR = "~/x";' + fn + 'console.log(changeBrief("Make it blue", "<h2>", false) + "\\n=====\\n" + changeBrief("Make it blue", "<h2>", true))')
+    art, _, mac = out.partition("\n=====\n")
+    both = ["changes.md", "One worker edits the page at a time", "WHATS_NEW", "with a demo", "verify.py --selftest", "0 FAIL", "Make it blue", "<h2>",
+            "tools/ask.py ask", "--point", "--wait 540", "one question at a time, 10 to 20 words"]
+    miss = [r for r in both if r not in art or r not in mac]
+    miss += [r for r in ["Merge main into your branch and read the live artifact", "omit capabilities", "Batch changes into one publish"] if r not in art]
+    miss += [r for r in ["Do not publish anything", "tools/app_drive.py"] if r not in mac]
+    miss += ["(the Mac brief must not publish)"] if "omit capabilities" in mac else []
     return not miss, "brief lacks: " + ", ".join(miss)
 
 
@@ -144,6 +192,75 @@ def c_app_dir(html):
     return ok, f"APP_DIR in the page is {m.group(1) if m else 'missing'}, but this page is in {HERE}"
 
 
+def c_connect(html):
+    js = script(html)
+    fn = block(js, "async function cnCall(", "\nfunction cnPaint(")
+    ok = ('let cnAllow = load("connect-allow", false) === true;' in js and "if (!CN_READ.includes(tool) && !cnAllow)" in fn
+          and "if (t.act && !cnAllow)" in js and 'if (!window.claude?.connect) return;' in js)
+    return ok, "Connect Claude: Allow changes must start off, and act tools (and act APP_TOOLS) must be refused while it is off"
+
+
+def c_mac_page(html):
+    js = script(html)
+    ok = 'id="winBtns"' in html and "if (window.claude?.win) setupWindowButtons(" in js and "changeBrief(text, where, MAC)" in js and "if (D.window)" in js
+    return ok, "the page must show its window buttons only in the Mac app, and tell the worker which target it is"
+
+
+# ---- Mac app files (only when the app has them): (name, file, check(text), break(text)) ----
+
+def f_debug_port(t):
+    ok = 'appendSwitch("remote-debugging-address", "127.0.0.1")' in t and 'PORT !== "off"' in t
+    return ok, "the debug port must listen on 127.0.0.1 only, and APP_DEBUG_PORT=off must turn it off"
+
+
+def f_isolation(t):
+    ok = "contextIsolation: true" in t and "nodeIntegration: false" in t and 'return { action: "deny" }' in t and '"will-navigate"' in t
+    return ok, "the page gets no Node, opens no window, and never leaves its own file"
+
+
+def f_channel(t):
+    need = ['srv.listen(0, "127.0.0.1"', "crypto.timingSafeEqual(", "if (req.headers.origin) return send(403", "{ mode: 0o600 }", "fs.chmodSync(tmp, 0o600)", "JSON.stringify(o.tool)"]
+    miss = [n for n in need if n not in t]
+    return not miss, "Connect Claude channel rules missing: " + ", ".join(miss)
+
+
+def f_pinned(t):
+    try:
+        deps = json.loads(t).get("devDependencies", {})
+    except ValueError as e:
+        return False, str(e)
+    bad = [f"{k}@{v}" for k, v in deps.items() if not re.fullmatch(r"\d+\.\d+\.\d+", v)]
+    return bool(deps) and not bad, "every npm version must be pinned exactly (no ^ or ~): " + ", ".join(bad)
+
+
+def f_ask_tool(t):
+    ok = 'APP = Path(os.path.expanduser(APP_DIR))' in t and "os.replace(tmp, path)" in t and "n > 25" in t
+    return ok, "ask.py must find the app from APP_DIR (not its own place), write files atomically, and refuse long questions"
+
+
+def f_mcp(t):
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
+        f.write(t)
+    msgs = "".join(json.dumps(m) + "\n" for m in [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}])
+    r = subprocess.run([sys.executable, f.name], input=msgs, capture_output=True, text=True, timeout=30)
+    try:
+        names = {x["name"] for x in json.loads(r.stdout.splitlines()[1])["result"]["tools"]}
+    except (ValueError, IndexError, KeyError):
+        return False, (r.stderr or r.stdout)[-200:]
+    want = {"app_status", "get_requests", "show", "ask_user", "app_call"}
+    return want <= names, f"tools/list gave {sorted(names)}"
+
+
+FILE_CHECKS = [
+    ("Mac app: the debug port is on 127.0.0.1 only and can be turned off", "electron/main.js", f_debug_port, lambda t: t.replace('"remote-debugging-address", "127.0.0.1"', '"remote-debugging-address", "0.0.0.0"', 1)),
+    ("Mac app: the page has no Node and cannot leave its file", "electron/main.js", f_isolation, lambda t: t.replace("contextIsolation: true", "contextIsolation: false", 1)),
+    ("Mac app: the Connect Claude channel keeps its security rules", "electron/main.js", f_channel, lambda t: t.replace("if (req.headers.origin) return send(403", "if (false) return send(403", 1)),
+    ("Mac app: npm versions are pinned exactly", "electron/package.json", f_pinned, lambda t: re.sub(r'"electron": "', '"electron": "^', t, count=1)),
+    ("tools/ask.py reaches the real app folder from a worktree", "tools/ask.py", f_ask_tool, lambda t: t.replace("APP = Path(os.path.expanduser(APP_DIR))", "APP = Path(__file__).resolve().parent.parent", 1)),
+    ("tools/mcp_server.py answers initialize and lists its tools", "tools/mcp_server.py", f_mcp, lambda t: t.replace('("ask_user",', '("ask_person",', 1)),
+]
+
+
 CHECKS = [
     ("page script parses", c_parses, lambda h: h.replace("const sleep =", "const sleep = =", 1)),
     ("manifest asks for full access", c_manifest, lambda h: h.replace('["full-access"]', '[]', 1)),
@@ -151,9 +268,15 @@ CHECKS = [
     ("the page has a <title> (the app's name)", c_title, lambda h: re.sub(r"<title>.*?</title>", "<title></title>", h, count=1)),
     ("the page never writes text as markup", c_no_markup, lambda h: h.replace("e.textContent = text;", "e.innerHTML = text;", 1)),
     ("desktop gate: install button outside the app, full access asked from a click", c_gate, lambda h: h.replace("D.install.request()", "D.install.ask()")),
-    ("WHATS_NEW exists and its newest entry has items", c_whats_new, lambda h: h.replace("const WHATS_NEW = [", "const WHATS_OLD = [", 1)),
+    ("WHATS_NEW exists, newest first, and its items and demos are well formed", c_whats_new, lambda h: h.replace("{ move: \"#pointBtn\" }, { ripple: true }", "{ move: \"#pointBtn\" }, { click: true }", 1)),
+    ("GUIDE chapters each have steps with a part, a title, and a text", c_guide, lambda h: h.replace("const GUIDE = [", "const GUIDE_OLD = [", 1)),
+    ("tour: fixed nav bar, ring, card, Show it, catch-up list, Guide, ← → Esc ?", c_tour, lambda h: h.replace('id="gdNav"', 'id="gdNavX"', 1)),
+    ("reduced motion stops the pulse and the ripple", c_reduced_motion, lambda h: h.replace("#gdRing, #gdRipple.go { animation: none; }", "", 1)),
+    ("Claude's pointer: one #claude-cursor overlay that the tour moves", c_cursor, lambda h: h.replace('<div id="claude-cursor"', '<div id="claude-arrow"', 1)),
+    ("Claude asks: the page reads <app>/ask and writes answers safely", c_ask, lambda h: h.replace('await D.fs.rename(p + ".page.tmp", p);\n    askFiles', 'await D.fs.writeFile(p, JSON.stringify(q), "utf8");\n    askFiles', 1)),
+    ("Claude asks: a pointed name becomes a selector for the outline", c_ask_point, lambda h: h.replace("(?:#([\\w-]+))?", "(?:#([\\w]+))?", 1).replace('m[2] ? "#" + m[2] : m[1]', "m[1]", 1)),
     ("feedback loop: --bg worker by name, comment hook, right-click menu", c_feedback, lambda h: h.replace('"onSendToClaude" in C', '"onSend" in C', 1).replace("C.onSendToClaude(", "C.onSend(", 1)),
-    ("change brief carries the ledger rules", c_brief, lambda h: h.replace("Merge main into your branch and read the live artifact before publishing. ", "", 1)),
+    ("change brief carries the ledger rules, ask.py questions, and the right publish rule for each target", c_brief, lambda h: h.replace(" --wait 540", "", 1)),
     ("comments wait in a saved queue and go as one batch", c_queue, lambda h: h.replace("`Batch of ${q.length}", "`${q.length}", 1)),
     ("a request typed into a running worker is a safe bracketed paste", c_paste, lambda h: h.replace('text.replace(/\\x1b/g, "")', "text", 1)),
     ("Requests reads only the Rows table of changes.md", c_ledger, lambda h: h.replace("if (on && /^##\\s/.test(line)) break;", "", 1)),
@@ -161,6 +284,8 @@ CHECKS = [
     ("light and dark color tokens", c_themes, lambda h: h.replace(':root[data-theme="dark"] {', ":root.dark {", 1)),
     ("text boxes opt out of AutoFill", c_no_fill, lambda h: h.replace('<textarea id="c-text" autocomplete="off"', '<textarea id="c-text"', 1)),
     ("APP_DIR in the page is this folder (or a worktree of it)", c_app_dir, lambda h: re.sub(r'const APP_DIR = ".*?";', 'const APP_DIR = "~/not-this-folder";', h, count=1)),
+    ("Connect Claude: Allow changes starts off and guards every act tool", c_connect, lambda h: h.replace("if (!CN_READ.includes(tool) && !cnAllow)", "if (false)", 1)),
+    ("Mac app parts in the page: window buttons only with claude.win, target in the brief", c_mac_page, lambda h: h.replace("if (window.claude?.win) setupWindowButtons(", "if (true) setupWindowButtons(", 1)),
 ]
 
 
@@ -177,6 +302,12 @@ def main():
     html = (HERE / "index.html").read_text()
     for name, fn, _ in CHECKS:
         ok, why = fn(html)
+        mark(ok, name, why)
+
+    # Files that only some apps have (the Mac app, Connect Claude): checked when they exist.
+    files = [c for c in FILE_CHECKS if (HERE / c[1]).exists()]
+    for name, rel, fn, _ in files:
+        ok, why = fn((HERE / rel).read_text())
         mark(ok, name, why)
 
     # The computer: the feedback loop needs the claude command and its background sessions.
@@ -196,6 +327,11 @@ def main():
             broken = brk(html)
             ok, _ = fn(broken)
             mark(broken != html and not ok, f"selftest: '{name}' fails on a broken page", "the break did not change the page" if broken == html else "the check still passed")
+        for name, rel, fn, brk in files:
+            text = (HERE / rel).read_text()
+            broken = brk(text)
+            ok, _ = fn(broken)
+            mark(broken != text and not ok, f"selftest: '{name}' fails on a broken {rel}", "the break did not change the file" if broken == text else "the check still passed")
 
     n_fail = results.count(False)
     print(f"{'✔' if not n_fail else '✖'} {len(results) - n_fail} PASS, {n_fail} FAIL")

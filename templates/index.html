@@ -1,8 +1,9 @@
 <title>{{APP_NAME}}</title>
+<meta charset="utf-8">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <style>
-/* {{APP_NAME}}: a desktop app made from a Claude artifact with artifact-app-kit.
+/* {{APP_NAME}}: a desktop app made with artifact-app-kit (a Claude artifact or a Mac app).
    Colors: Okabe-Ito based. Blue means good or working, orange means bad or needs you. Never red with green.
    Every state has a shape and a word first; color is the third signal. */
 :root {
@@ -10,7 +11,7 @@
   --good: #0072B2; --good-bg: #DCEBF5;   /* blue: done, working */
   --bad: #B35900;  --bad-bg: #F8E6D2;    /* orange: failed, needs you */
   --calm: #5A6470; --calm-bg: #E8EAED;   /* grey: idle */
-  --accent: #0072B2;
+  --accent: #0072B2; --ring: #0072B2; --ring-glow: rgb(0 114 178 / .6);
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, Menlo, Consolas, monospace;
   color-scheme: light;
@@ -18,11 +19,11 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #323B46;
   --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
-  --accent: #56B4E9; color-scheme: dark } }
+  --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #323B46;
   --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
-  --accent: #56B4E9; color-scheme: dark }
+  --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -34,18 +35,26 @@ button { cursor: pointer; }
 [hidden] { display: none !important; }
 
 /* Top bar. It is also the window's drag area; its controls are not. */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); app-region: drag; min-height: 52px; }
-.bar.inset { padding-left: 84px; } /* room for the macOS window buttons */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); app-region: drag; -webkit-app-region: drag; min-height: 52px; }
+.bar.inset { padding-left: 84px; } /* room for the macOS window buttons of the installed artifact */
 .bar h1 { font-size: 1.05rem; font-weight: 600; margin: 0 8px 0 0; white-space: nowrap; }
 .bar .grow { flex: 1; }
-.bar button, .bar .pop { app-region: no-drag; }
+.bar button, .bar .pop, .bar select { app-region: no-drag; -webkit-app-region: no-drag; }
 .btn { white-space: nowrap; font-size: .85rem; font-weight: 500; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); }
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
 .btn.ghost:hover { border-color: var(--ink); }
 .btn[aria-pressed="true"] { background: var(--good-bg); color: var(--ink); border-color: var(--good); }
 .btn:disabled { opacity: .45; cursor: default; }
-.icon { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 1rem; }
+.icon { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 1rem; position: relative; }
 .linkbtn { background: none; border: 0; padding: 2px 4px; color: var(--accent); text-decoration: underline; font-size: .85rem; }
+.badge { display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--bg); font: 700 11px/18px var(--font); text-align: center; pointer-events: none; }
+.icon .badge { position: absolute; top: -4px; right: -6px; }
+
+/* Window buttons: only in the Mac app (frameless window). Close turns orange on hover, never red. */
+.winb { display: flex; gap: 2px; margin-right: 4px; }
+.winb button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); display: grid; place-items: center; app-region: no-drag; -webkit-app-region: no-drag; }
+.winb button:hover { background: var(--calm-bg); color: var(--ink); }
+.winb #winClose:hover { background: var(--bad-bg); color: var(--bad); }
 
 /* Main area */
 main { flex: 1; overflow: auto; padding: 20px 16px 40px; }
@@ -67,9 +76,11 @@ main { flex: 1; overflow: auto; padding: 20px 16px 40px; }
 
 /* Popovers and dialogs */
 .pop { position: fixed; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .18); max-width: min(360px, calc(100vw - 16px)); }
-#reqPop, #qPop { width: min(360px, calc(100vw - 16px)); }
+#reqPop, #qPop, #gdList { width: min(360px, calc(100vw - 16px)); }
 .pop h3 { margin: 0 0 8px; font-size: .95rem; }
+.pop h4 { margin: 12px 0 4px; font-size: .8rem; color: var(--muted); }
 .pop .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.pop .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pop ul { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
 .pop li { border-top: 1px solid var(--line); padding: 8px 0; display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 .pop li:first-child { border-top: 0; }
@@ -79,28 +90,92 @@ dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--p
 dialog::backdrop { background: rgb(0 0 0 / .35); }
 dialog h3 { margin-top: 0; }
 .acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
+.code { font: .78rem/1.4 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0; white-space: pre-wrap; word-break: break-all; user-select: all; }
 
 /* Point and comment */
 body.pointing, body.pointing * { cursor: crosshair !important; }
-body.pointing .bar * { app-region: no-drag; }
+body.pointing .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
 #hl { position: fixed; z-index: 25; pointer-events: none; border: 2px dashed var(--accent); border-radius: 6px; display: none; }
 .pin { position: fixed; z-index: 26; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); color: var(--bg); font: 600 12px/22px var(--mono); text-align: center; pointer-events: none; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: .85rem; max-width: calc(100vw - 32px); }
 
-/* What's new tour */
-#tour { width: min(340px, calc(100vw - 16px)); }
-#tour .tn { font-size: .8rem; color: var(--muted); }
-#tourArrow { position: fixed; z-index: 31; width: 15px; height: 15px; background: var(--panel); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
-.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: .85rem; max-width: calc(100vw - 32px); }
+/* Claude asks: a small card at the bottom left. The part a question is about gets a dashed orange outline and a blue label. */
+#askPanel { left: 16px; bottom: 16px; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 32; }
+.askh { margin: 10px 0 4px; font-size: .78rem; color: var(--muted); }
+.askq { border-top: 1px solid var(--line); padding: 8px 0; }
+.askq p { margin: 0 0 6px; }
+.askq[data-open] .askqt { font-weight: 600; }
+.ask-who { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--muted); }
+.aska { padding-left: 10px; border-left: 3px solid var(--accent); }
+.aska .ask-who { display: block; }
+.askcs { display: flex; flex-wrap: wrap; gap: 6px; }
+.askc { border: 1px solid var(--accent); background: none; color: var(--accent); border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+.askf { display: flex; gap: 6px; }
+.askt { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 4px 8px; }
+.askpt { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 6px; border-radius: 6px; }
+
+/* Claude's pointer: one overlay arrow (not the real mouse). The tour and tools/app_drive.py cursor move it. */
+#claude-cursor { position: fixed; left: 50%; top: 50%; margin: -3px 0 0 -3px; pointer-events: none; z-index: 2147483647; opacity: 0;
+  transition: left .7s cubic-bezier(.3,.7,.3,1), top .7s cubic-bezier(.3,.7,.3,1), opacity .4s; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .4)); }
+
+/* What's new tour and Guide: a blue ring with a glow dims the rest; a fixed nav bar; a card beside the part. */
+#gdRing { position: fixed; z-index: 60; pointer-events: none; border-radius: 10px; border: 3px solid var(--ring);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / .9), 0 0 22px 8px var(--ring-glow), 0 0 0 9999px rgb(0 0 0 / .4); animation: gdPulse 1.8s ease-in-out infinite; }
+@keyframes gdPulse { 50% { box-shadow: 0 0 0 3px rgb(255 255 255 / .9), 0 0 34px 14px var(--ring-glow), 0 0 0 9999px rgb(0 0 0 / .4); } }
+#gdNav { position: fixed; z-index: 64; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(520px, calc(100vw - 16px)); display: flex; align-items: center; gap: 2px; padding: 4px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .3); }
+#gdPos { flex: 1; min-width: 0; text-align: center; line-height: 1.3; }
+#gdPos b, #gdPos span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gdPos b { font-size: .8rem; color: var(--accent); }
+.gd-b { min-width: 44px; min-height: 44px; border: 0; background: none; border-radius: 10px; font-size: 1.5rem; line-height: 1; color: var(--accent); }
+.gd-b:hover, .gd-b:focus-visible { background: var(--calm-bg); }
+.gd-b:disabled { color: var(--line); cursor: default; background: none; }
+.gd-b.gd-x { font-size: .95rem; padding: 0 10px; color: var(--ink); }
+#gdCard { z-index: 63; width: min(340px, calc(100vw - 16px)); }
+#gdCard h3 { font-size: 1rem; }
+#gdCard p { margin: 0 0 8px; }
+.gd-kick { font-size: .75rem; color: var(--muted); margin-bottom: 2px; }
+.gd-say { font-weight: 600; color: var(--accent); min-height: 1.3em; }
+#gdRipple { position: fixed; z-index: 2147483646; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid var(--ring); box-shadow: 0 0 0 2px #fff; pointer-events: none; display: none; }
+#gdRipple.go { display: block; animation: gdRip .8s ease-out; }
+@keyframes gdRip { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+#gdList { max-height: min(70vh, 560px); overflow: auto; }
+#gdList button { display: block; width: 100%; text-align: left; margin: 4px 0; }
+#gdList h4 { margin-top: 10px; }
+#gdGuide { position: fixed; z-index: 45; right: 8px; top: 64px; bottom: 8px; width: min(400px, calc(100vw - 16px)); display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .25); }
+#gdGuide .top { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 0; }
+#gdGuide h2 { margin: 0; font-size: 1.05rem; }
+#gdChaps { flex: 1; overflow: auto; padding: 0 12px; }
+.gd-ch { border-top: 1px solid var(--line); }
+.gd-ch summary { min-height: 40px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.gd-ch ol { margin: 0 0 8px; padding-left: 22px; }
+.gd-ch li { margin: 0 0 12px; }
+.gd-ch li b { display: block; }
+.gd-ft { padding: 10px 12px; border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) {
+  #gdRing, #gdRipple.go { animation: none; }
+  #claude-cursor { transition: opacity .2s; }
+}
+
+/* Connect Claude (Mac app only, optional) */
+#cnPanel { right: 12px; top: 64px; width: min(440px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 80px); overflow: auto; }
 </style>
 
 <header class="bar" id="bar">
+  <div class="winb" id="winBtns" role="group" aria-label="Window" hidden>
+    <button id="winClose" type="button" aria-label="Close window" title="Close window (⌘W)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button id="winMin" type="button" aria-label="Minimize window" title="Minimize window (⌘M)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button id="winFs" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen (⌃⌘F)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+  </div>
   <h1 id="appName">{{APP_NAME}}</h1>
   <span class="grow"></span>
   <button class="btn ghost" id="pointBtn" type="button" aria-pressed="false" hidden>Point and comment</button>
   <button class="btn ghost" id="reqBtn" type="button" aria-expanded="false" hidden>Requests</button>
   <button class="btn" id="qSend" type="button" hidden>Send queue (0)</button>
   <button class="btn ghost icon" id="qBtn" type="button" aria-label="Show the comment queue" aria-expanded="false" hidden>✎</button>
-  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" aria-expanded="false">⚙</button>
+  <button class="btn ghost" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden>◆ Questions <span class="badge" id="askBadge" hidden>0</span></button>
+  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" aria-expanded="false">⚙<span class="badge" id="gdBadge" hidden>0</span></button>
 </header>
 
 <main id="main">
@@ -136,7 +211,9 @@ body.pointing .bar * { app-region: no-drag; }
     <select id="themeSel" autocomplete="off"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
   </div>
   <div class="row"><button class="linkbtn" id="tourBtn" type="button">What's new…</button>
-    <button class="linkbtn" id="changeMenuBtn" type="button" hidden>Change this app…</button></div>
+    <button class="linkbtn" id="guideBtn" type="button">Guide (?)</button>
+    <button class="linkbtn" id="changeMenuBtn" type="button" hidden>Change this app…</button>
+    <button class="linkbtn" id="cnBtn" type="button" hidden>Connect Claude…</button></div>
 </div>
 
 <!-- Comment queue -->
@@ -178,20 +255,58 @@ body.pointing .bar * { app-region: no-drag; }
   </form>
 </dialog>
 
-<!-- What's new -->
-<div class="pop" id="tour" role="dialog" aria-label="What's new" hidden>
-  <div class="row" style="justify-content:space-between;margin-top:0"><h3 id="tourT" style="margin:0"></h3><button class="linkbtn" id="tourX" type="button" aria-label="Close">✕</button></div>
-  <div id="tourB"></div>
-  <div class="row" style="justify-content:space-between"><span class="tn" id="tourN"></span>
-    <span><button class="btn ghost" id="tourBack" type="button"></button> <button class="btn" id="tourNext" type="button"></button></span></div>
+<!-- Claude asks -->
+<div class="pop" id="askPanel" role="dialog" aria-label="Claude asks" hidden>
+  <div class="top"><h3>◆ Claude asks</h3><button class="linkbtn" id="askX" type="button" aria-label="Close Claude asks" title="Close (Esc or Q)">✕</button></div>
+  <div id="askList" aria-live="polite"></div>
 </div>
-<div id="tourArrow" hidden></div>
+
+<!-- Connect Claude (Mac app only, optional) -->
+<div class="pop" id="cnPanel" role="dialog" aria-label="Connect Claude" hidden>
+  <div class="top"><h3>Connect Claude</h3><button class="linkbtn" id="cnX" type="button" aria-label="Close Connect Claude">✕</button></div>
+  <p><span id="cnState" class="mark calm">◐ WAITING</span> <span id="cnLast" class="muted"></span></p>
+  <p class="muted">Your own Claude (Claude Code or Claude Desktop) can read this app, point at its parts, and ask you questions in it. Add it once with one of the setups below.</p>
+  <label class="row"><input type="checkbox" id="cnAllow" autocomplete="off"> Allow changes <span class="muted" id="cnAllowTxt"></span></label>
+  <h4>Claude Code (Terminal)</h4>
+  <pre class="code" id="cnCode"></pre>
+  <h4>Claude Desktop (Settings › Developer › Edit Config)</h4>
+  <pre class="code" id="cnDesk"></pre>
+  <h4>Last calls</h4>
+  <ul id="cnLog" aria-live="polite"></ul>
+</div>
+
+<!-- What's new tour, catch-up list, Guide -->
+<div id="gdRing" hidden aria-hidden="true"></div>
+<div id="gdNav" role="toolbar" aria-label="Tour steps" hidden>
+  <button class="gd-b" id="gdPrev" type="button" aria-label="Previous step" title="Previous (←)">‹</button>
+  <div id="gdPos" aria-live="polite"><b id="gdTag"></b><span id="gdNm"></span></div>
+  <button class="gd-b" id="gdNext" type="button" aria-label="Next step" title="Next (→)">›</button>
+  <button class="gd-b gd-x" id="gdClose" type="button" title="Close (Esc)">Close</button>
+</div>
+<div class="pop" id="gdCard" role="dialog" aria-label="Tour step" hidden>
+  <div class="gd-kick" id="gdKick"></div>
+  <h3 id="gdT"></h3>
+  <p id="gdTx"></p>
+  <p class="gd-say" id="gdSay" aria-live="polite"></p>
+  <p class="muted" id="gdMiss" hidden></p>
+  <button class="btn" id="gdShow" type="button" hidden>Show it</button>
+</div>
+<div class="pop" id="gdList" role="dialog" aria-label="What's new" hidden></div>
+<aside id="gdGuide" role="dialog" aria-label="Guide" hidden>
+  <div class="top"><h2>Guide</h2><button class="linkbtn" id="gdGuideX" type="button">Close</button></div>
+  <p class="muted" style="margin:4px 12px 8px">Short chapters. Press Show me, and a blue arrow points at the part. Press ? to open or close this guide.</p>
+  <div id="gdChaps"></div>
+  <div class="gd-ft"><button class="btn" id="gdQuick" type="button">Take the tour</button></div>
+</aside>
+<div id="gdRipple" aria-hidden="true"></div>
+<div id="claude-cursor" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#0072B2" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
 
 <script type="module">
 // ---- basics -----------------------------------------------------------------
 const APP_NAME = "{{APP_NAME}}";
 const APP_DIR = "{{APP_DIR}}";        // the app's folder on this computer: index.html, changes.md, intent.md, verify.py
 const KEY = "{{APP_SLUG}}-";          // prefix for this app's saved settings
+const MAC = !!window.claude?.isMacApp; // true in the Mac app (electron/), false in the installed artifact
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Build elements with text only. The page never writes text as markup.
@@ -200,6 +315,9 @@ function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v ==
 function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} }
 function toast(text) { const t = el("div", "toast", text); document.body.append(t); setTimeout(() => t.remove(), 4000); }
 let D = null; // the desktop API, or null outside the installed app
+let HOME = "~";
+const appPath = (p) => APP_DIR.replace(/^~(?=\/|$)/, HOME) + p; // a full path in the app's folder
+window.__app = {}; // hooks for tests, tools/app_drive.py, and the Connect Claude channel
 
 // State marks: shape and word first, color third. Use these in the app's own screens.
 const STATES = {
@@ -235,66 +353,238 @@ function setupSettings() {
   $("tsUp").onclick = () => { scale += 0.05; applySettings(); };
   $("tsReset").onclick = () => { scale = 1; applySettings(); };
   $("themeSel").onchange = () => { theme = $("themeSel").value; applySettings(); };
-  $("tourBtn").onclick = () => { popToggle($("gearPop"), $("gearBtn"), false); startTour(); };
+  $("tourBtn").onclick = gdListOpen;
+  $("guideBtn").onclick = () => { popToggle($("gearPop"), $("gearBtn"), false); gdGuideOpen(true); };
   if (location.hash.includes("dark")) theme = "dark"; // for preview screenshots
   if (location.hash.includes("light")) theme = "light";
   applySettings();
 }
 
-// ---- What's new: a short tour after each update (seen version saved) --------
-// Add one entry for every change the person can see, newest first. They learn about changes in the app, not in chat.
+// ---- What's new tour, catch-up list, and Guide ------------------------------
+// One engine runs every tour. Add one WHATS_NEW entry for every change the person can see, newest version first.
+// They learn about changes in the app, not in chat. An item: { sel, title, text, hint?, needs?, demo? }.
+//   demo: a list of steps. { move: "css" } glides Claude's arrow there, { ripple: true } shows a click ripple at the arrow,
+//   { say: "text" } writes a line in the card, { wait: ms } waits. With no demo the arrow glides to sel, then a ripple.
+//   A demo only moves the arrow. It never presses anything, so it cannot change data.
+//   needs: the name of a GD_NEED entry, when the part is hidden until a panel opens ("Show it" opens it).
+//   hint: what the card says when the part is not on screen.
+// An item's seen id is "version.index". Never reorder the items of an old version.
 const WHATS_NEW = [
-  { v: 1, date: "{{DATE}}", items: [
-    { sel: "#pointBtn", title: "Point and comment", text: "Click Point and comment, then click any part of the app and write what should change. Your comments wait in a queue." },
+  { v: 1, name: "Change this app from inside it", date: "{{DATE}}", items: [
+    { sel: "#pointBtn", title: "Point and comment", text: "Click Point and comment, then click any part of the app and write what should change. Your comments wait in a queue.",
+      demo: [{ move: "#pointBtn" }, { ripple: true }, { say: "Click it, then click a part" }, { move: "#starter h2" }, { ripple: true }] },
     { sel: "#qSend", title: "Send queue", text: "Send queue sends every waiting comment to one Claude Code worker as one request. ✎ shows the list first.", hint: "(This shows after you add a comment.)" },
+    { sel: "#askBtn", title: "Claude asks", text: "When the worker has a question, a small card opens at the bottom left. The part it is about gets a dashed orange outline. Answer with a button or a few words.", hint: "(This shows when Claude has a question.)" },
     { sel: "#reqBtn", title: "Requests", text: "Requests lists every change you asked for and its state, from changes.md in the app's folder." },
-    { sel: "#gearBtn", title: "Settings", text: "⚙ sets the text size and the theme. Right-click anywhere and pick Change this app… to ask for a change at once." },
+    { sel: "#themeSel", title: "Theme and text size", text: "⚙ sets the theme and the text size. It also has What's new, the Guide, and Change this app….", needs: "settings" },
   ] },
 ];
-let tourIx = -1, tourOn = false;
-function tourTarget(sel) { return [...document.querySelectorAll(sel)].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || null; }
-function startTour() { tourIx = -1; tourOn = true; showTour(); }
-function endTour() { tourOn = false; $("tour").hidden = $("tourArrow").hidden = true; $("hl").style.display = "none"; save("seen", WHATS_NEW[0].v); }
-function showTour() {
-  const w = WHATS_NEW[0]; $("tour").hidden = false;
-  if (tourIx < 0) {
-    $("tourT").textContent = `What's new in version ${w.v}`;
-    const ul = el("ul"); w.items.forEach((i) => ul.append(el("li", null, i.title)));
-    $("tourB").replaceChildren(el("p", null, "Here is what changed. Show me points at each part."), ul);
-    $("tourN").textContent = w.date; $("tourBack").textContent = "Dismiss"; $("tourNext").textContent = "Show me ›";
-    placeTour(null); return;
+const GUIDE = [
+  { id: "change", title: "Change this app", steps: [
+    { sel: "#pointBtn", title: "Point at a part", text: "Click Point and comment, click a part of the app, and write what should change." },
+    { sel: "#qSend", title: "Send your comments", text: "Send queue sends every comment to one Claude Code worker. It changes the app and checks it.", hint: "(This shows after you add a comment.)" },
+    { sel: "#reqBtn", title: "Follow your requests", text: "Requests shows each change with a shape and a word: ○ QUEUED, ◐ WORKING, ◆ NEEDS YOU, ✔ DONE." },
+  ] },
+  { id: "asks", title: "When Claude asks", steps: [
+    { sel: "#askBtn", title: "Answer in the app", text: "The worker asks one short question at a time. Pick a button or type a few words. Q opens and closes the card.", hint: "(This shows when Claude has a question.)" },
+  ] },
+  { id: "news", title: "What's new and this Guide", steps: [
+    { sel: "#gearBtn", title: "Catch up", text: "⚙ › What's new lists every change you have not seen. The number on ⚙ counts them." },
+    { sel: "#themeSel", title: "Your look", text: "Pick light, dark, or the system theme. The text size is above it.", needs: "settings" },
+  ] },
+];
+// Show it: a hidden part can need a panel open first. Each "on" opens it and returns a function that closes it again.
+const GD_NEED = {
+  settings: { on: () => { if ($("gearPop").hidden) { popToggle($("gearPop"), $("gearBtn"), true); return () => popToggle($("gearPop"), $("gearBtn"), false); } } },
+};
+const gdRM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const gdAll = () => WHATS_NEW.flatMap((w) => w.items.map((it, k) => ({ ...it, v: w.v, vname: w.name, id: w.v + "." + k })));
+const gdUnseen = () => gdAll().filter((i) => !gdSeen.has(i.id));
+let gdSeen = new Set(load("guide-seen", []));
+{ const old = Number(load("seen", 0)); if (old) gdAll().filter((i) => i.v <= old).forEach((i) => gdSeen.add(i.id)); } // apps from kit 0.1 saved one version number
+const gd = { on: false, items: [], ix: 0, tag: "", kind: "wn", tok: 0, undo: [], back: null, target: null, rect: null, loop: 0 };
+const gdOver = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+const gdPad = (r, p) => ({ left: r.left - p, top: r.top - p, right: r.right + p, bottom: r.bottom + p });
+function gdSave() { save("guide-seen", [...gdSeen]); gdBadge(); }
+function gdBadge() {
+  const n = gdUnseen().length;
+  $("gdBadge").hidden = !n; $("gdBadge").textContent = n > 99 ? "99+" : String(n);
+  $("tourBtn").textContent = n ? `What's new… (${n})` : "What's new…";
+  $("gearBtn").setAttribute("aria-label", n ? `Settings, ${n} new thing${n === 1 ? "" : "s"} to see` : "Settings");
+  if (!$("gdList").hidden) gdListRender();
+}
+// A part is "visible" when it has a size. A comma list picks the first visible match.
+function gdVisible(sel) {
+  if (!sel) return null;
+  try { return [...document.querySelectorAll(sel)].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; }) || null; } catch { return null; }
+}
+function gdCursor(x, y) { // the same overlay arrow as tools/app_drive.py cursor
+  const c = $("claude-cursor");
+  c.style.opacity = "1"; c.dataset.x = Math.round(x); c.dataset.y = Math.round(y); c.style.left = x + "px"; c.style.top = y + "px";
+  clearTimeout(c._fade);
+}
+function gdRipple() { // a ring that grows and fades; with reduced motion it stays a still ring for a moment
+  const c = $("claude-cursor"), r = $("gdRipple");
+  r.style.left = c.dataset.x + "px"; r.style.top = c.dataset.y + "px";
+  r.classList.remove("go"); void r.offsetWidth; r.classList.add("go");
+  clearTimeout(r._t); r._t = setTimeout(() => r.classList.remove("go"), 900);
+}
+const gdSay = (t) => { $("gdSay").textContent = t ? "▶ " + t : ""; };
+async function gdDemo(it, tok) {
+  for (const st of it.demo || [{ move: it.sel }, { ripple: true }]) {
+    if (tok !== gd.tok) return;
+    if (st.say != null) gdSay(st.say);
+    if (st.move) {
+      const e = st.move === it.sel ? gd.target : gdVisible(st.move);
+      if (e) { const r = e.getBoundingClientRect(); gdCursor(r.left + r.width / 2, r.top + r.height / 2); await sleep(gdRM() ? 60 : 760); }
+    }
+    if (tok !== gd.tok) return;
+    if (st.ripple && $("claude-cursor").dataset.x) { gdRipple(); await sleep(gdRM() ? 60 : 700); }
+    if (st.wait) await sleep(st.wait);
   }
-  const it = w.items[tourIx], target = tourTarget(it.sel);
-  $("tourT").textContent = it.title;
-  $("tourB").replaceChildren(el("p", null, it.text), ...(target ? [] : [el("p", "muted", it.hint || "(This part is not on screen now.)")]));
-  $("tourN").textContent = `${tourIx + 1} of ${w.items.length}`;
-  $("tourBack").textContent = "‹ Back"; $("tourNext").textContent = tourIx === w.items.length - 1 ? "Done" : "Next ›";
-  placeTour(target);
 }
-function placeTour(target) {
-  const t = $("tour"), a = $("tourArrow"), hl = $("hl"), M = 8, G = 14, W = t.offsetWidth, H = t.offsetHeight;
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  if (!target) { t.style.left = Math.max(M, (innerWidth - W) / 2) + "px"; t.style.top = Math.max(M, (innerHeight - H) / 3) + "px"; a.hidden = true; hl.style.display = "none"; return; }
-  const r = target.getBoundingClientRect();
-  Object.assign(hl.style, { display: "block", left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + 6 + "px", height: r.height + 6 + "px" });
-  const below = r.bottom + G + H <= innerHeight - M, x = clamp(r.left + r.width / 2 - W / 2, M, innerWidth - W - M), y = below ? r.bottom + G : Math.max(M, r.top - G - H);
-  t.style.left = x + "px"; t.style.top = y + "px";
-  a.hidden = false; a.style.left = clamp(r.left + r.width / 2, x + 18, x + W - 18) - 7.5 + "px"; a.style.top = (below ? y : y + H) - 7.5 + "px";
+function gdRingPlace() {
+  const ring = $("gdRing"), t = gd.target;
+  const r = t && t.isConnected ? t.getBoundingClientRect() : null;
+  if (!r || !r.width || !r.height) { ring.hidden = true; return null; }
+  ring.hidden = false;
+  Object.assign(ring.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
+  return r;
 }
-function setupTour() {
-  $("tourX").onclick = endTour;
-  $("tourBack").onclick = () => { if (tourIx < 0) endTour(); else { tourIx--; showTour(); } };
-  $("tourNext").onclick = () => { if (tourIx >= WHATS_NEW[0].items.length - 1) endTour(); else { tourIx++; showTour(); } };
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tourOn) endTour(); });
+// The card goes beside the part: the first spot that covers neither the part nor the nav bar, else the least overlap.
+function gdCardPlace(r) {
+  const c = $("gdCard"), nav = $("gdNav").getBoundingClientRect(), W = c.offsetWidth, H = c.offsetHeight, M = 8, G = 16, vw = innerWidth, vh = innerHeight;
+  const fit = (x, y) => [Math.max(M, Math.min(vw - W - M, x)), Math.max(M, Math.min(vh - H - M, y))];
+  let cands = [[(vw - W) / 2, (vh - H) / 3]];
+  if (r) {
+    const R = gdPad(r, 8), cx = r.left + r.width / 2 - W / 2, cy = r.top + r.height / 2 - H / 2, top = $("bar").getBoundingClientRect().bottom + 8;
+    cands = [[cx, R.bottom + G], [cx, R.top - G - H], [R.right + G, cy], [R.left - G - W, cy], [M, top], [vw - W - M, top], [M, nav.top - 8 - H], [vw - W - M, nav.top - 8 - H]];
+  }
+  let best = null, bs = Infinity;
+  for (const [x0, y0] of cands) {
+    const [x, y] = fit(x0, y0), b = { left: x, top: y, right: x + W, bottom: y + H };
+    const s = (r ? gdOver(b, gdPad(r, 8)) * 10 : 0) + gdOver(b, nav);
+    if (s < bs) { bs = s; best = [x, y]; if (s === 0) break; }
+  }
+  c.style.left = best[0] + "px"; c.style.top = best[1] + "px";
 }
-// Shown once per version. Test hashes (#dark, #qa) skip it so screenshots stay clean; #tour forces it.
-function maybeTour() { if (location.hash.includes("tour") || (!location.hash && Number(load("seen", 0)) < WHATS_NEW[0].v)) setTimeout(startTour, 400); }
+function gdFill(it, tg) {
+  $("gdTag").textContent = `${it.v ? "v" + it.v : gd.tag} · ${gd.ix + 1} of ${gd.items.length}`; $("gdNm").textContent = it.title;
+  $("gdPrev").disabled = gd.ix === 0;
+  const last = gd.ix === gd.items.length - 1;
+  $("gdNext").textContent = last ? "✔" : "›"; $("gdNext").setAttribute("aria-label", last ? "Finish" : "Next step");
+  $("gdKick").textContent = it.v ? `Version ${it.v}${it.vname ? " · " + it.vname : ""}` : (it.ch || gd.tag);
+  $("gdT").textContent = it.title; $("gdTx").textContent = it.text; gdSay("");
+  $("gdMiss").hidden = !!tg; $("gdMiss").textContent = it.hint || "(This part is not on screen now.)";
+  $("gdShow").hidden = !!tg || !GD_NEED[it.needs];
+}
+async function gdStep(ix) {
+  const it = gd.items[ix]; if (!it) return;
+  gd.ix = ix; const tok = ++gd.tok;
+  if (gd.kind === "wn" && it.id && !gdSeen.has(it.id)) { gdSeen.add(it.id); gdSave(); }
+  gd.target = gdVisible(it.sel);
+  gd.target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  gdFill(it, gd.target);
+  gd.rect = gdRingPlace(); gdCardPlace(gd.rect);
+  await gdDemo(it, tok);
+}
+function gdTrack(id) { // keep the ring on its part while the layout moves
+  if (!gd.on || id !== gd.loop) return;
+  const it = gd.items[gd.ix];
+  if (it && (!gd.target || !gd.target.isConnected || !gd.target.getBoundingClientRect().width)) gd.target = gdVisible(it.sel);
+  const r = gdRingPlace(), o = gd.rect;
+  if (!r !== !o || (r && o && (Math.abs(r.left - o.left) > 3 || Math.abs(r.top - o.top) > 3 || Math.abs(r.width - o.width) > 3))) { gd.rect = r; gdCardPlace(r); }
+  requestAnimationFrame(() => gdTrack(id));
+}
+function gdStart(o) {
+  if (gd.on) gdClose(true);
+  $("gdList").hidden = $("gdGuide").hidden = true; popToggle($("gearPop"), $("gearBtn"), false);
+  Object.assign(gd, { on: true, items: o.items, tag: o.tag || "", kind: o.kind || "wn", back: o.back || null, undo: [], target: null, rect: null });
+  $("gdNav").hidden = $("gdCard").hidden = false;
+  gdStep(o.ix || 0); const id = ++gd.loop; requestAnimationFrame(() => gdTrack(id));
+}
+function gdClose(silent) {
+  if (!gd.on) return;
+  gd.on = false; gd.tok++; gd.target = null;
+  $("gdNav").hidden = $("gdCard").hidden = $("gdRing").hidden = true;
+  const c = $("claude-cursor"); clearTimeout(c._fade); c._fade = setTimeout(() => { c.style.opacity = "0"; }, 600);
+  while (gd.undo.length) { try { gd.undo.pop()(); } catch {} }
+  const b = gd.back; gd.back = null; if (!silent && b) b();
+}
+function gdGo(d) { const n = gd.ix + d; if (n < 0) return; if (n >= gd.items.length) gdClose(); else gdStep(n); }
+async function gdShowIt() {
+  const nd = GD_NEED[gd.items[gd.ix]?.needs]; if (!nd) return;
+  const u = nd.on(); if (u) gd.undo.push(u);
+  await sleep(200); if (gd.on) gdStep(gd.ix);
+}
+const gdNewest = () => gdAll().filter((i) => i.v === WHATS_NEW[0].v);
+// The catch-up list: every unseen item, newest first.
+function gdListRender() {
+  const un = gdUnseen(), btn = (text, id, onclick) => { const b = el("button", "btn ghost", text); b.type = "button"; if (id) b.id = id; b.onclick = onclick; return b; };
+  const parts = [el("h3", null, "What's new"), el("p", "muted", un.length ? `${un.length} change${un.length === 1 ? "" : "s"} you have not seen yet, newest first.` : "✔ You have seen everything.")];
+  if (un.length) {
+    parts.push(btn(`▶ Play all unseen (${un.length})`, "gdPlayAll", () => gdStart({ items: un })),
+      btn("Mark all as seen", "gdMarkAll", () => { un.forEach((i) => gdSeen.add(i.id)); gdSave(); }));
+    let lastV = null;
+    un.forEach((i, k) => {
+      if (i.v !== lastV) { lastV = i.v; parts.push(el("h4", null, `v${i.v}${i.vname ? " · " + i.vname : ""}`)); }
+      const b = btn(i.title, null, () => gdStart({ items: un, ix: k })); b.className = "linkbtn"; parts.push(b);
+    });
+  }
+  parts.push(el("h4", null, "More"), btn(`↻ Replay version ${WHATS_NEW[0].v}`, "gdReplay", () => gdStart({ items: gdNewest() })),
+    btn("Open the Guide", null, () => { $("gdList").hidden = true; gdGuideOpen(true); }));
+  $("gdList").replaceChildren(...parts);
+}
+function gdListOpen() { popToggle($("gearPop"), $("gearBtn"), false); gdListRender(); popToggle($("gdList"), $("gearBtn"), true); ($("gdPlayAll") || $("gdReplay")).focus(); }
+// The Guide: short chapters. Show me runs the same glide-and-glow demo, then comes back here.
+function gdGuideOpen(on) {
+  if (!on) { $("gdGuide").hidden = true; return; }
+  if (gd.on) gdClose(true);
+  $("gdList").hidden = true;
+  $("gdChaps").replaceChildren(...GUIDE.map((ch, ci) => {
+    const d = el("details", "gd-ch"), ol = el("ol"); d.open = ci === 0;
+    d.append(el("summary", null, `${ci + 1} · ${ch.title}`));
+    ch.steps.forEach((st, k) => {
+      const li = el("li"), b = el("button", "btn ghost", "Show me"); b.type = "button"; b.setAttribute("aria-label", "Show me: " + st.title);
+      b.onclick = () => gdStart({ kind: "guide", tag: "Guide · " + ch.title, items: ch.steps.map((s) => ({ ...s, ch: ch.title })), ix: k, back: () => gdGuideOpen(true) });
+      li.append(el("b", null, st.title), el("span", null, st.text + " "), b); ol.append(li);
+    });
+    d.append(ol); return d;
+  }));
+  $("gdGuide").hidden = false; $("gdGuideX").focus();
+}
+function setupGuide() {
+  $("gdPrev").onclick = () => gdGo(-1); $("gdNext").onclick = () => gdGo(1); $("gdClose").onclick = () => gdClose(); $("gdShow").onclick = gdShowIt;
+  $("gdGuideX").onclick = () => gdGuideOpen(false);
+  $("gdQuick").onclick = () => gdStart({ kind: "guide", tag: "Tour", items: GUIDE.map((c) => ({ ...c.steps[0], ch: c.title })) });
+  document.addEventListener("keydown", (e) => {
+    const t = e.target, typing = t?.matches?.("input, textarea, select, [contenteditable]"), plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    if (gd.on) { // the tour keys win over the app's own keys while a tour runs
+      if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); gdClose(); }
+      else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !typing && plain) { e.preventDefault(); e.stopImmediatePropagation(); gdGo(e.key === "ArrowRight" ? 1 : -1); }
+      return;
+    }
+    if (e.key === "Escape" && !$("gdList").hidden) { $("gdList").hidden = true; return; }
+    if (e.key === "Escape" && !$("gdGuide").hidden && $("gdGuide").contains(t)) { e.preventDefault(); gdGuideOpen(false); return; }
+    if (e.key === "?" && !typing && plain && !document.querySelector("dialog[open]")) { e.preventDefault(); gdGuideOpen($("gdGuide").hidden); }
+  }, true);
+  document.addEventListener("pointerdown", (e) => { if (!$("gdList").hidden && !$("gdList").contains(e.target) && !$("gearPop").contains(e.target)) $("gdList").hidden = true; });
+  addEventListener("resize", () => { if (gd.on) { gd.rect = gdRingPlace(); gdCardPlace(gd.rect); } });
+  gdBadge();
+  window.__app.guide = { start: gdStart, close: gdClose, list: gdListOpen, open: gdGuideOpen, on: () => gd.on, unseen: () => gdUnseen().map((i) => i.id), newest: gdNewest, state: () => ({ ix: gd.ix, n: gd.items.length, id: gd.items[gd.ix]?.id }) };
+}
+// Automatic start (inside the app only): one tour of the unseen items of the newest version. #tour forces it; other test hashes (#qa, #dark) skip it.
+function gdAuto() {
+  if (location.hash.includes("tour")) { setTimeout(() => gdStart({ items: gdNewest() }), 400); return; }
+  const un = gdUnseen().filter((i) => i.v === WHATS_NEW[0].v);
+  if (!location.hash && un.length) setTimeout(() => { if (!gd.on) gdStart({ items: un }); }, 600);
+}
 
 // ---- feedback: start ----------------------------------------------------------
 // The built-in feedback loop. Every path (Point and comment, Send queue, right-click "Change this app…",
 // and an artifact comment sent to Claude) starts or reuses ONE Claude Code change worker.
 const CHANGE_NAME = APP_NAME + " change";
-let CLAUDE = null, HOME = "~";
+let CLAUDE = null;
 // Run a program with its arguments through a login shell, so PATH is the person's own. Arguments are never shell text.
 function run(file, args = [], cwd = "~/") {
   return new Promise((resolve) => {
@@ -314,25 +604,32 @@ async function findClaude() {
   const p = r?.stdout?.trim().split("\n").pop();
   return p && p.startsWith("/") ? p : null;
 }
-// The brief every new change worker gets. It carries the ledger rules (changes.md).
-function changeBrief(text, where) {
+// The brief every new change worker gets. It carries the ledger rules (changes.md). mac: the app is the Mac app, so nothing is published.
+function changeBrief(text, where, mac) {
   return [
-    `Change request for the ${APP_NAME} app (a desktop app made from a Claude artifact)${where ? `. The person pointed at: ${where}` : ""}:`,
+    `Change request for the ${APP_NAME} app (${mac ? "a Mac app: electron/ runs index.html from this folder" : "a desktop app made from a Claude artifact"})${where ? `. The person pointed at: ${where}` : ""}:`,
     "", text, "",
-    `The app's folder is ${APP_DIR}. The artifact link is in README.md there. If the artifact-app-kit plugin is installed, follow its app-change-worker skill.`,
+    `The app's folder is ${APP_DIR}. ${mac ? "" : "The artifact link is in README.md there. "}If the artifact-app-kit plugin is installed, follow its app-change-worker skill.`,
     "Steps:",
-    "1. Read changes.md and intent.md first. Add or update one row in changes.md for this request. If it is outside intent.md, ask one QUESTION and wait.",
+    "1. Read changes.md and intent.md first. Add or update one row in changes.md for this request. If it is outside intent.md, ask one question in the app (see Questions below) and wait.",
     "2. One worker edits the page at a time. Make the change to index.html in a git worktree of the app's folder.",
-    "3. Add a WHATS_NEW entry in index.html for every visible change.",
-    "4. Run python3 verify.py --selftest. It must show 0 FAIL. Run python3 qa/build_preview.py and look at light and dark screenshots.",
-    "5. Merge main into your branch and read the live artifact before publishing. Publish index.html to the same link once, and omit capabilities so the app keeps them.",
-    "6. Batch changes into one publish, because each publish re-asks the desktop permission.",
+    "3. Add a WHATS_NEW entry in index.html for every visible change, with a demo that moves the arrow to the new part.",
+    "4. Run python3 verify.py --selftest. It must show 0 FAIL. Run node qa/clicks.mjs and look at light and dark screenshots (node qa/desk.mjs).",
+    ...(mac ? [
+      "5. Do not publish anything. This is the Mac app: it reloads by itself when index.html in the app's folder changes on main.",
+      "6. To see the running app or point at a part, run python3 tools/app_drive.py shot, eval, click, mark, or cursor.",
+    ] : [
+      "5. Merge main into your branch and read the live artifact before publishing. Publish index.html to the same link once, and omit capabilities so the app keeps them.",
+      "6. Batch changes into one publish, because each publish re-asks the desktop permission.",
+    ]),
     "7. Commit, fast-forward main, remove your worktree, and mark the changes.md row DONE with the commit.",
     "8. End with one result line that says what changed.",
+    'Questions: ask the person inside the app, not in this terminal. Run: python3 tools/ask.py ask "QUESTION" --point "#css-selector" --choices "A|B" --row N --wait 540',
+    "It prints the answer. If the wait runs out, read the answer later with: python3 tools/ask.py answers. Ask one question at a time, 10 to 20 words. Add --point when the question is about a part of the screen, and --choices when there are clear options.",
     "Stay in this one session for every later change request. If a job is large, hand parts to sub-agents.",
   ].join("\n");
 }
-function followUp(text, where) { return `Another change request${where ? `. The person pointed at: ${where}` : ""}:\n${text}\nUse the same steps as before.`; }
+function followUp(text, where) { return `Another change request${where ? `. The person pointed at: ${where}` : ""}:\n${text}\nUse the same steps as before. Ask questions in the app with tools/ask.py, one at a time.`; }
 // The live change worker, if one runs: `claude agents --json` lists background sessions by name.
 async function findWorker() {
   const r = await run(CLAUDE, ["agents", "--json"]);
@@ -366,7 +663,7 @@ async function startChange(text, where) {
     if (!(await attachSend(w.id, followUp(text, where)))) throw new Error(`Could not reach the change worker ${w.id}.`);
     return w.id;
   }
-  const r = await run(CLAUDE, ["--bg", "-n", CHANGE_NAME, changeBrief(text, where)], APP_DIR);
+  const r = await run(CLAUDE, ["--bg", "-n", CHANGE_NAME, changeBrief(text, where, MAC)], APP_DIR);
   const id = (r.out.match(/claude attach ([0-9a-f]{8})/) || [])[1];
   // The full message matters, for example "Workspace not trusted. Run `claude` in <folder> once…"
   if (r.code !== 0 || !id) throw new Error((r.err || r.out).trim().slice(0, 600) || "No session id came back from Claude Code.");
@@ -500,15 +797,235 @@ async function setupComments() {
     D.Menu.popup(items).catch(() => openChange(nameOf(target)));
   });
 }
+
+// Claude asks: the change worker asks short questions through files (tools/ask.py), one JSON file per question in
+// <app folder>/ask/. The page reads the folder every second and writes the answer into the same file (a temp file, then a rename).
+const askDir = () => appPath("/ask");
+const askFiles = new Map(); // file name -> { mt, q } (q is null for a broken file, which is skipped)
+let askSeen = new Set(load("askSeen", [])), askRows = {}, askBusy = false;
+async function askPoll() {
+  if (askBusy) return; askBusy = true;
+  try {
+    let ents = [];
+    try { ents = await D.fs.readdir(askDir()); } catch {}
+    const names = new Set((ents || []).map((e) => (typeof e === "string" ? e : e?.isFile === false ? "" : e?.name)).filter((n) => /^[\w-]{1,80}\.json$/.test(n || "")));
+    let changed = false;
+    for (const n of [...askFiles.keys()]) if (!names.has(n)) { askFiles.delete(n); changed = true; }
+    for (const n of names) {
+      let mt = 0;
+      try { mt = (await D.fs.stat(`${askDir()}/${n}`)).mtimeMs || 0; } catch {}
+      const old = askFiles.get(n);
+      if (old && mt && old.mt === mt) continue;
+      let q = null;
+      try { const d = JSON.parse(await D.fs.readFile(`${askDir()}/${n}`, "utf8")); if (d && typeof d === "object" && typeof d.text === "string" && d.text.trim()) q = d; } catch {}
+      if (!old || JSON.stringify(old.q) !== JSON.stringify(q)) changed = true;
+      askFiles.set(n, { mt, q });
+    }
+    if (changed) await askRender();
+  } catch {} finally { askBusy = false; }
+}
+// The questions, oldest first. The id is always the file name (checked above), never the id inside the file.
+const askList = () => [...askFiles].filter(([, v]) => v.q).map(([n, v]) => ({ ...v.q, id: n.slice(0, -5) })).sort((a, b) => String(a.created || "").localeCompare(String(b.created || "")));
+// A point is a CSS selector, or a name as Point and comment records it: <button#gearBtn.btn> "Settings" -> #gearBtn.
+function askSel(point) {
+  const s = String(point || "").trim(), m = s.match(/^<([a-z][\w-]*)(?:#([\w-]+))?[^>]*>/i);
+  return m ? (m[2] ? "#" + m[2] : m[1]) : s;
+}
+function askTarget(point) {
+  try { return [...document.querySelectorAll(askSel(point))].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || null; } catch { return null; }
+}
+// The same dashed orange outline and blue label as tools/app_drive.py mark.
+function askMark(q, label = "Claude asks about this", ms = 6000) {
+  const e = askTarget(q.point);
+  if (!e) { if (!q.quiet) toast("◆ The part this question is about is not on screen now."); return false; }
+  e.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const r = e.getBoundingClientRect(), box = el("div", "claude-mark"), t = el("div", null, "◆ " + label);
+  Object.assign(box.style, { position: "fixed", left: r.left - 4 + "px", top: r.top - 4 + "px", width: r.width + 8 + "px", height: r.height + 8 + "px",
+    outline: "3px dashed #E69F00", borderRadius: "6px", pointerEvents: "none", zIndex: 2147483646 });
+  Object.assign(t.style, { position: "absolute", ...(r.left + 230 > innerWidth ? { right: "0" } : { left: "0" }), top: r.top > 30 ? "-28px" : "calc(100% + 4px)", background: "#0072B2", color: "#fff",
+    font: "600 13px system-ui", padding: "3px 8px", borderRadius: "4px", whiteSpace: "nowrap" });
+  box.append(t); document.body.append(box); setTimeout(() => box.remove(), ms);
+  return true;
+}
+function askOpen(on, focus) {
+  $("askPanel").hidden = !on; $("askBtn").setAttribute("aria-expanded", String(on));
+  if (on && focus) $("askList").querySelector(".askt, .askc, .askpt")?.focus();
+}
+async function askRender() {
+  const qs = askList(), open = qs.filter((q) => q.answer == null);
+  $("askBtn").hidden = !qs.length;
+  $("askBadge").hidden = !open.length; $("askBadge").textContent = String(open.length);
+  $("askBtn").setAttribute("aria-label", `Claude asks: ${open.length} open question${open.length === 1 ? "" : "s"}`);
+  if (qs.some((q) => Number.isInteger(q.request) && !(q.request in askRows))) {
+    try { for (const r of parseLedger(await D.fs.readFile(APP_DIR + "/changes.md", "utf8"))) askRows[r.n] = r.text; } catch {}
+  }
+  // keep what the person typed (and the focus) across a repaint
+  const drafts = {}, foc = document.activeElement?.closest?.("#askList [data-q]")?.dataset.q;
+  $("askList").querySelectorAll(".askt").forEach((i) => { drafts[i.closest("[data-q]").dataset.q] = i.value; });
+  const groups = new Map();
+  for (const q of qs) { const k = Number.isInteger(q.request) ? q.request : ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); }
+  const parts = [];
+  for (const [k, list] of groups) { // one thread per request row
+    const row = askRows[k];
+    parts.push(el("h4", "askh", k === "" ? "Other questions" : `Request ${k}${row ? ": " + row.slice(0, 70) + (row.length > 70 ? "…" : "") : ""}`));
+    for (const q of list) {
+      const box = el("div", "askq"); box.dataset.q = q.id; if (q.answer == null) box.dataset.open = "";
+      const who = el("div", "ask-who"); who.append(el("span", null, "Claude"));
+      if (q.point) { const b = el("button", "askpt", "⌖ Show"); b.type = "button"; b.title = "Show the part this question is about"; b.onclick = () => askMark(q); who.append(b); }
+      box.append(who, el("p", "askqt", q.text));
+      if (q.answer != null) { const a = el("p", "aska"); a.append(el("span", "ask-who", "You"), el("span", null, String(q.answer))); box.append(a); }
+      else if (Array.isArray(q.choices) && q.choices.length) {
+        const cs = el("div", "askcs");
+        for (const c of q.choices.slice(0, 4)) { const b = el("button", "askc", String(c)); b.type = "button"; b.onclick = () => askAnswer(q.id, String(c)); cs.append(b); }
+        box.append(cs);
+      } else {
+        const f = el("form", "askf"), i = el("input", "askt"), s = el("button", "btn", "Send");
+        i.type = "text"; i.maxLength = 500; i.autocomplete = "off"; i.setAttribute("aria-label", "Your answer"); i.placeholder = "Your answer"; i.value = drafts[q.id] || ""; s.type = "submit";
+        f.onsubmit = (ev) => { ev.preventDefault(); const v = i.value.trim(); if (v) askAnswer(q.id, v); else i.focus(); };
+        f.append(i, s); box.append(f);
+      }
+      parts.push(box);
+    }
+  }
+  $("askList").replaceChildren(...(parts.length ? parts : [el("p", "muted", "No questions from Claude yet.")]));
+  if (foc) $("askList").querySelector(`[data-q="${foc}"] .askt, [data-q="${foc}"] .askc`)?.focus();
+  // A new open question: open the card (no focus taken), outline its part, and notify if the Mac app is in the background.
+  const fresh = open.filter((q) => !askSeen.has(q.id));
+  if (fresh.length) {
+    fresh.forEach((q) => askSeen.add(q.id)); save("askSeen", [...askSeen].slice(-300));
+    askOpen(true, false);
+    const pt = [...fresh].reverse().find((x) => x.point);
+    if (pt) askMark(pt);
+    Promise.resolve(window.claude?.notify?.("Claude asks", fresh[fresh.length - 1].text)).catch(() => {});
+  }
+}
+async function askAnswer(id, answer) {
+  const p = `${askDir()}/${id}.json`;
+  try {
+    const q = JSON.parse(await D.fs.readFile(p, "utf8"));
+    if (!q || typeof q !== "object") throw new Error("the question file is broken");
+    q.answer = answer; q.answeredAt = new Date().toISOString();
+    await D.fs.writeFile(p + ".page.tmp", JSON.stringify(q, null, 1), "utf8"); // a temp file, then a rename: ask.py never reads half a file
+    await D.fs.rename(p + ".page.tmp", p);
+    askFiles.delete(id + ".json"); await askPoll();
+    toast("✔ Claude has your answer");
+  } catch (e) { toast("✖ The answer was not saved: " + String(e.message || e).split("\n")[0]); }
+}
+function setupAsk() {
+  $("askBtn").onclick = () => askOpen($("askPanel").hidden, true);
+  $("askX").onclick = () => { askOpen(false); $("askBtn").focus(); };
+  // Escape closes the card only from inside it: the card opens by itself, so Escape elsewhere stays the app's.
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("askPanel").hidden && $("askPanel").contains(e.target) && !pointing && !gd.on) { e.preventDefault(); askOpen(false); $("askBtn").focus(); } });
+  document.addEventListener("keydown", (e) => {
+    if (String(e.key).toLowerCase() !== "q" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat || document.querySelector("dialog[open]") || e.target?.matches?.("input, textarea, select, [contenteditable]")) return;
+    e.preventDefault(); askOpen($("askPanel").hidden, true);
+  });
+  askRender(); askPoll(); setInterval(askPoll, 1000);
+  window.__app.askDir = askDir;
+}
+// ask_user (Connect Claude) writes a question the same way tools/ask.py does, then waits up to 50 s. With only an id it reads that answer.
+async function cnAsk(a) {
+  if (a.id != null) {
+    const id = String(a.id);
+    if (!/^[\w-]{1,80}$/.test(id)) throw new Error("No question with that id");
+    let q; try { q = JSON.parse(await D.fs.readFile(`${askDir()}/${id}.json`, "utf8")); } catch { throw new Error("No question with id " + id); }
+    return q.answer != null ? { answer: q.answer, id } : { status: "waiting", id };
+  }
+  const text = String(a.question || "").split(/\s+/).filter(Boolean).join(" "), n = text ? text.split(" ").length : 0;
+  if (!n || n > 25) throw new Error(`The question has ${n} words. Use 1 to 25 (best: 10 to 20).`);
+  const q = { id: "q-" + new Date().toISOString().replace(/\D/g, "").slice(0, 14) + "-" + Math.random().toString(16).slice(2, 6), text };
+  if (a.choices != null) {
+    const c = Array.isArray(a.choices) ? a.choices.map((x) => String(x).trim()).filter(Boolean) : [];
+    if (c.length < 2 || c.length > 4 || c.some((x) => x.length > 40)) throw new Error("choices: give 2 to 4 short choices (40 characters each at most)");
+    q.choices = c;
+  }
+  if (a.point) q.point = String(a.point).slice(0, 200);
+  q.created = new Date().toISOString();
+  const p = `${askDir()}/${q.id}.json`;
+  await D.fs.mkdir(askDir(), { recursive: true });
+  await D.fs.writeFile(p + ".page.tmp", JSON.stringify(q, null, 1), "utf8"); await D.fs.rename(p + ".page.tmp", p);
+  askPoll();
+  const end = Date.now() + Math.min(50, Math.max(0, Number(a.wait ?? 20) || 0)) * 1000;
+  while (Date.now() < end) {
+    await sleep(500);
+    try { const d = JSON.parse(await D.fs.readFile(p, "utf8")); if (d.answer != null) return { answer: d.answer, id: q.id }; } catch {}
+  }
+  return { status: "waiting", id: q.id, note: "Call ask_user again with only this id to read the answer." };
+}
+
+// Connect Claude (Mac app only, optional): the person's own Claude calls the app through tools/mcp_server.py.
+// electron/main.js listens on 127.0.0.1 and runs window.__app.connect.call(tool, args) with plain JSON values.
+// Read tools always work. Act tools (show, ask_user, and APP_TOOLS marked act) need "Allow changes", which is off by default.
+const CN_READ = ["app_status", "get_requests", "app_call"]; // app_call checks each app tool's own act flag
+let cnAllow = load("connect-allow", false) === true;
+const cnLog = [];
+const CN = {
+  app_status: () => ({ running: true, app: APP_NAME, mac_app: MAC, open_questions: askList().filter((q) => q.answer == null).length, queue: queue.length, allow_changes: cnAllow,
+    app_tools: Object.entries(APP_TOOLS).map(([name, t]) => ({ name, description: String(t.description || ""), act: !!t.act })) }),
+  get_requests: async () => ({ rows: parseLedger(await D.fs.readFile(APP_DIR + "/changes.md", "utf8")) }),
+  show: (a) => {
+    const secs = Math.min(30, Math.max(1, Number(a.seconds) || 5));
+    if (!askMark({ point: String(a.selector || ""), quiet: true }, String(a.label || "Claude points here").slice(0, 60), secs * 1000)) throw new Error(`No part on screen matches ${JSON.stringify(a.selector)}.`);
+    return { ok: true, shown: a.selector, seconds: secs };
+  },
+  ask_user: (a) => cnAsk(a),
+  app_call: async (a) => {
+    const name = String(a.tool || ""), t = Object.hasOwn(APP_TOOLS, name) ? APP_TOOLS[name] : null;
+    if (!t) throw new Error(`No app tool named ${JSON.stringify(name)}. app_status lists them.`);
+    if (t.act && !cnAllow) throw new Error("Changes are off. In the app, open ⚙ › Connect Claude… and turn on Allow changes.");
+    return await t.run(a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {});
+  },
+};
+async function cnCall(tool, args) {
+  let r;
+  try {
+    if (!Object.hasOwn(CN, tool)) throw new Error("No tool named " + tool);
+    if (!CN_READ.includes(tool) && !cnAllow) throw new Error("Changes are off. In the app, open ⚙ › Connect Claude… and turn on Allow changes. Read tools still work.");
+    r = await CN[tool](args && typeof args === "object" && !Array.isArray(args) ? args : {});
+    if (r == null || typeof r !== "object") r = { result: r ?? null };
+  } catch (e) { r = { error: String(e?.message || e) }; }
+  cnLog.unshift({ tool, ok: !r.error, at: Date.now() }); cnLog.length = Math.min(cnLog.length, 20); cnPaint();
+  return r;
+}
+function cnPaint() {
+  if ($("cnPanel").hidden) return;
+  const L = cnLog[0], time = (ms) => new Date(ms).toLocaleTimeString();
+  $("cnState").className = "mark " + (L ? "good" : "calm"); $("cnState").textContent = L ? "✔ CONNECTED" : "◐ WAITING";
+  $("cnLast").textContent = L ? `Last call ${time(L.at)} · ${L.tool}` : "No call from Claude yet";
+  $("cnAllowTxt").textContent = cnAllow ? "(on: Claude can point and ask)" : "(off: Claude can only read)";
+  $("cnLog").replaceChildren(...(cnLog.length ? cnLog.map((x) => el("li", null, `${x.ok ? "✔" : "✖"} ${x.tool} · ${time(x.at)}`)) : [el("li", "muted", "No calls yet.")]));
+}
+function cnOpen(on) {
+  $("cnPanel").hidden = !on; if (!on) return;
+  popToggle($("gearPop"), $("gearBtn"), false);
+  const srv = appPath("/tools/mcp_server.py"), name = KEY.slice(0, -1), q = (x) => (/^[\w/.~-]+$/.test(x) ? x : `'${x.replace(/'/g, "'\\''")}'`);
+  $("cnCode").textContent = `claude mcp add ${name} -- /usr/bin/python3 ${q(srv)}`;
+  $("cnDesk").textContent = JSON.stringify({ mcpServers: { [name]: { command: "/usr/bin/python3", args: [srv] } } }, null, 2);
+  $("cnAllow").checked = cnAllow; cnPaint(); $("cnX").focus();
+}
+function setupConnect() {
+  window.__app.connect = { call: cnCall, open: cnOpen, get allow() { return cnAllow; } };
+  if (!window.claude?.connect) return; // only a Mac app whose main process runs the channel
+  $("cnBtn").hidden = false; $("cnBtn").onclick = () => cnOpen(true);
+  $("cnX").onclick = () => cnOpen(false);
+  $("cnAllow").onchange = (e) => { cnAllow = e.target.checked; save("connect-allow", cnAllow); cnPaint(); };
+  $("cnPanel").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); cnOpen(false); } });
+}
 function setupFeedback() {
   for (const id of ["pointBtn", "reqBtn"]) $(id).hidden = false;
   $("reqBtn").addEventListener("click", () => { if (!$("reqPop").hidden) showRequests(); });
-  setupQueue(); setupPointing(); setupChange(); setupComments();
+  setupQueue(); setupPointing(); setupChange(); setupComments(); setupAsk(); setupConnect();
 }
 // ---- feedback: end ------------------------------------------------------------
 
 // ---- the app's own code -------------------------------------------------------
 // APP CODE START: the app's own logic goes here. Read data at run time with D.fs or run(); never put private data in the page.
+// APP_TOOLS: tools the person's own Claude can call through Connect Claude (the app_call tool). Each one:
+//   name: { description: "what it does", act: false, run: async (args) => ({ ...a plain JSON result }) }
+//   act: true means it changes something, so it runs only when the person turned on Allow changes.
+const APP_TOOLS = {
+  list_states: { description: "The state marks this app uses (shape, word, tone).", act: false, run: () => ({ states: STATES }) },
+};
 function startAppContent() {
   $("legend").replaceChildren(...Object.keys(STATES).map((k) => { const li = el("li"); li.append(mark(k)); return li; }));
 }
@@ -527,6 +1044,13 @@ function drawIcon() {
   x.fillText((APP_NAME.trim()[0] || "A").toUpperCase(), 128, 138);
   return c.toDataURL("image/png");
 }
+// The Mac app's window has no title bar: the page draws close, minimize, and full screen (window.claude.win from electron/preload.js).
+function setupWindowButtons(w) {
+  $("winBtns").hidden = false;
+  const fsSet = (on) => { $("winFs").setAttribute("aria-pressed", String(!!on)); $("winFs").setAttribute("aria-label", on ? "Leave full screen" : "Full screen"); };
+  $("winClose").onclick = () => w.do("close"); $("winMin").onclick = () => w.do("minimize"); $("winFs").onclick = () => w.do("fullscreen");
+  w.onFullScreen(fsSet); w.do("state").then(fsSet).catch(() => {});
+}
 async function startApp() {
   $("gate").hidden = true; $("app").hidden = false;
   HOME = await D.os.homedir().catch(() => "~");
@@ -534,10 +1058,10 @@ async function startApp() {
   setupFeedback();
   if (!CLAUDE) toast("◆ Claude Code was not found. Feedback controls need the claude command on this computer.");
   startAppContent();
-  maybeTour();
+  gdAuto();
 }
 async function boot() {
-  setupPops(); setupSettings(); setupTour();
+  setupPops(); setupSettings(); setupGuide();
   D = window.__deskFake || (window.claude?.use ? await window.claude.use("desktop").catch(() => null) : null);
   if (!D?.fs) {
     const st = D?.install ? await D.install.state().catch(() => "unavailable") : "unavailable";
@@ -546,11 +1070,12 @@ async function boot() {
     else gate(`${APP_NAME} runs as a desktop app`, "Open this page in the Claude desktop app to install it.");
     return;
   }
-  if ((await D.os.platform().catch(() => "")) === "darwin") $("bar").classList.add("inset");
+  if (window.claude?.win) setupWindowButtons(window.claude.win);
+  else if ((await D.os.platform().catch(() => "")) === "darwin") $("bar").classList.add("inset");
   // Pass the same options every time: different options rebuild the window and reload the page.
   const want = { titleBarStyle: "hiddenInset", resizable: true, width: 1000, height: 700, minWidth: 380, minHeight: 420 };
-  D.window.getOptions().then((o) => { if (Object.keys(want).some((k) => o?.options?.[k] !== want[k])) return D.window.setOptions(want); }).catch(() => D.window.setOptions(want).catch(() => {}));
-  D.app.dock.setIcon(drawIcon()).catch(() => {});
+  if (D.window) D.window.getOptions().then((o) => { if (Object.keys(want).some((k) => o?.options?.[k] !== want[k])) return D.window.setOptions(want); }).catch(() => D.window.setOptions(want).catch(() => {}));
+  D.app?.dock?.setIcon(drawIcon()).catch(() => {});
   const p = await D.permissions.state().catch(() => ({}));
   if (p["full-access"] === "granted") { startApp(); return; }
   // Ask only from a click. The person answers the system dialog themselves.
