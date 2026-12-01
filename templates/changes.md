@@ -5,13 +5,24 @@ One list of every change the person asked for. Each request gets one row, one st
 ## Rules for every worker
 1. Read this file and intent.md first. Do only the rows your brief names.
 2. One worker edits the page at a time. Do not start a second change worker while one runs.
+<!-- artifact -->
 3. Merge main into your branch and read the live artifact before publishing. Someone may have published since you started.
-4. Add a WHATS_NEW entry in index.html for every visible change. The person learns about changes in the app, not in chat.
+<!-- /artifact -->
+<!-- mac -->
+3. Do not publish. This is a Mac app: it reloads by itself when index.html on main changes.
+<!-- /mac -->
+4. Add a WHATS_NEW entry in index.html for every visible change, with a demo that moves Claude's arrow to the new part. The person learns about changes in the app, not in chat.
+<!-- artifact -->
 5. Batch changes into one publish, because each publish re-asks the desktop permission. Never publish twice for one batch.
-6. Run `python3 verify.py --selftest` before you publish. It must show 0 FAIL.
+<!-- /artifact -->
+<!-- mac -->
+5. Merge one finished change into main at a time. Each merge reloads the person's window.
+<!-- /mac -->
+6. Run `python3 verify.py --selftest` and `node qa/clicks.mjs` before you finish. Both must show 0 FAIL.
 7. Name the part the person means in plain words. Quote their words in the Request column.
 8. When you finish a row, set its status to DONE and add the version and the commit in Where.
 9. Never click a permission dialog for the person. They click Allow themselves.
+10. Ask the person questions inside the app, not in the terminal: `python3 tools/ask.py ask "QUESTION" --point "#css" --choices "A|B" --row N --wait 540`. Ask one question at a time, 10 to 20 words. While you wait, set the row to NEEDS YOU.
 
 Status words: QUEUED, WORKING, NEEDS YOU, DONE, DROPPED. The app shows each with a shape: ○ QUEUED, ◐ WORKING, ◆ NEEDS YOU, ✔ DONE, ✖ DROPPED.
 

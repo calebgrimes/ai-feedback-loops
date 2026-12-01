@@ -1,5 +1,5 @@
 ---
-description: Add or repair the built-in feedback controls (Point and comment, queue, Change this app…, Requests) in an artifact desktop app.
+description: Add or repair the built-in feedback controls (Point and comment, queue, Change this app…, Requests, Claude asks, What's new tour) in a kit app, or turn an artifact app into a Mac app.
 argument-hint: "[path to the app folder]"
 ---
 
