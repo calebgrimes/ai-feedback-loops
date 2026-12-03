@@ -141,5 +141,5 @@ Mac app:
 - Check the plugin: `claude plugin validate .`
 - Check for personal data before you publish: search the files for your own names, paths, and links.
 - Test the templates with a dry run: `python3 scripts/scaffold.py --name "Test App" --dir /tmp/test-app`, then `python3 /tmp/test-app/verify.py --selftest` and `node /tmp/test-app/qa/clicks.mjs`.
-- Test the Site Review: `python3 scripts/site_review.py --selftest`. It builds a fake site, checks it, then breaks it and expects each check to fail. Then `node scripts/site_clicks.mjs` (click tests in headless Google Chrome, 0 FAIL) and `node scripts/site_clicks.mjs --break` (three runs, each with one feature broken; each must fail its check).
+- Test the Site Review: `python3 scripts/site_review.py --selftest`. It builds a fake site, checks it, then breaks it and expects each check to fail. Then `node scripts/site_clicks.mjs` (click tests in headless Google Chrome, 0 FAIL) and `node scripts/site_clicks.mjs --break` (four runs, each with one feature broken; each must fail its check).
 - Test the Mac target: `python3 scripts/scaffold.py --name "Test Mac" --dir /tmp/test-mac --target mac --connect`, then `npm install --prefix /tmp/test-mac/electron`, `node /tmp/test-mac/electron/node_modules/electron/install.js`, and `python3 /tmp/test-mac/qa/mac_app.py`.

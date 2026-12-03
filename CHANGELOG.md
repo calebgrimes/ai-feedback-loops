@@ -9,7 +9,8 @@ One Send button. Your notes go by themselves, and Claude asks before a large cha
 - **Drag select and group select.** In pointing mode, drag a frame over parts: each part gets its own select box with corner handles. Shift-click builds a group. One note for the whole group, with a pin on each part.
 - **Claude asks back with a highlight and a small animation.** Claude's arrow glides from the card to the part, the outline pulses, and `ask.py --demo "dx,dy,dw,dh"` (and `demo` in `ask_user`) shows a ghost of the part that moves or grows.
 - **Site Review gets the whole loop,** and Claude asks in the page: `make` copies `ask.py` into the review folder, and the page reads `ask/` after full access. Until full access, the chip asks for one click ("● Click to send").
-- **Site Review fixes.** `make` prints the one-time trust step with the exact folder. `files` never lists `changes.md`.
+- **Site Review fixes.** `make` prints the one-time trust step with the exact folder, and keeps `ask/` out of git. `files` never lists `changes.md`. A page with full access from an earlier visit connects at load, so the size check and Claude asks work at once.
+- **Drag on a link.** While pointing, a drag that starts on a link or an image draws the frame; the native drag is off.
 - **Tests.** New click tests for the timer, the stop while the list is open, Edit, Delete, the size mark, a held note, drag select, a nested part, and group select (`qa/clicks.mjs`). New page checks with breaks in `verify.py`. `desk.mjs` gets `drag`, `shiftclick`, `frame:` selectors, and `--url`. New `scripts/site_clicks.mjs` with `--break`.
 
 ## 0.3.0 (2026-12-03)
