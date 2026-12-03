@@ -1,7 +1,8 @@
 // site_clicks.mjs: click tests for the Site Review page, in real headless Chrome with the fake desktop layer. No real worker starts.
 // It builds a fake site, runs site_review.py make, serves the review folder on 127.0.0.1, and drives it with templates/qa/desk.mjs.
 //   node scripts/site_clicks.mjs           Done means 0 FAIL. SHOTS=<folder> also saves two screenshots there.
-//   node scripts/site_clicks.mjs --break   Three runs, each with one feature broken (auto-send, Delete, drag select); each run must fail its check.
+//   node scripts/site_clicks.mjs --break   Four runs, each with one feature broken (auto-send, Delete, drag select, Edit); each run must fail its check.
+// Limit: headless Chrome starts no native drag from test events, so the guard against a link drag is not proven here.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +24,6 @@ const BREAKS = [
   ["rm.onclick = () => { queue.splice(i, 1); saveQueue(); };", "rm.onclick = () => {};", "✕ Delete removes the note and its pin"],
   [".filter((e) => !inside.has(e.parentElement))", "", "a part inside a picked part is not picked again"],
   ["if (v && v !== x.text) { x.text = v;", "if (v && v !== x.text) {", "Edit saves the new text"],
-  ['d.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0) ev.preventDefault(); }, true);', "", "a drag that starts on a link draws the frame"],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
