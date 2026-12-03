@@ -13,6 +13,7 @@
 //   shiftclick=CSS      click the element with Shift held (group select)
 //   drag=CSS            real mouse drag of a frame around the element, 12 px outside each corner (drag select)
 //   drag=A::B           real mouse drag from 6 px above-left of A to 6 px below-right of B (A and B are CSS)
+//   drag=@A::B          real mouse drag from the center of A (for example a link) to 6 px below-right of B
 //   drag=X1,Y1,X2,Y2    real mouse drag between two points
 //   wait=MS             wait
 //   text=CSS            print the visible text of the element
@@ -93,7 +94,7 @@ try {
       else { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x: c[0], y: c[1], button: "left", clickCount: 1, modifiers: 8 }); await sleep(250); console.log("✔ shiftclick " + val); }
     }
     else if (name === "drag") {
-      let p = /^[\d.]+,[\d.]+,[\d.]+,[\d.]+$/.test(val) ? val.split(",").map(Number) : await ev(`(() => { const [a, b] = ${JSON.stringify(val.split("::"))}.map((s) => s.startsWith("frame:") ? document.querySelector("iframe")?.contentDocument?.querySelector(s.slice(6)) : document.querySelector(s)); if (!a) return null; const r = ${RECT}(a), q = ${RECT}(b || a), o = b ? 6 : 12; return [r.left - o, r.top - o, q.right + o, q.bottom + o]; })()`);
+      let p = /^[\d.]+,[\d.]+,[\d.]+,[\d.]+$/.test(val) ? val.split(",").map(Number) : await ev(`(() => { const [a, b] = ${JSON.stringify(val.replace(/^@/, "").split("::"))}.map((s) => s.startsWith("frame:") ? document.querySelector("iframe")?.contentDocument?.querySelector(s.slice(6)) : document.querySelector(s)); if (!a) return null; const r = ${RECT}(a), q = ${RECT}(b || a), o = b ? 6 : 12; return ${JSON.stringify(val.startsWith("@"))} ? [(r.left + r.right) / 2, (r.top + r.bottom) / 2, q.right + 6, q.bottom + 6] : [r.left - o, r.top - o, q.right + o, q.bottom + o]; })()`);
       if (!p) { console.log(`✖ drag ${val}: nothing visible matches`); code = 1; }
       else {
         await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: p[0], y: p[1] });

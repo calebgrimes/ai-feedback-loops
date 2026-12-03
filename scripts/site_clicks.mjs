@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), kit = join(here, ".."), BREAK = process.argv.includes("--break");
 const t = mkdtempSync(join(tmpdir(), "site-clicks-")), site = join(t, "site"), out = join(t, "review");
 const pages = {
-  "index.html": '<!doctype html><title>Home</title><body style="font:18px system-ui;padding:24px"><h1 id="title">Example</h1><p class="lead">Lead text for the page.</p><ul id="list"><li>One</li><li>Two</li></ul><a href="/about/">About</a></body>',
+  "index.html": '<!doctype html><title>Home</title><body style="font:18px system-ui;padding:24px"><h1 id="title">Example</h1><p class="lead">Lead text for the page.</p><ul id="list"><li>One</li><li>Two</li></ul><nav style="display:inline-block"><a href="/about/">About</a><br><span id="tag" style="margin-left:60px">New</span></nav></body>',
   "about/index.html": '<!doctype html><title>About</title><body style="font:18px system-ui;padding:24px"><h2 id="team">Team</h2><p>We make things.</p></body>',
 };
 for (const [rel, body] of Object.entries(pages)) { mkdirSync(dirname(join(site, rel)), { recursive: true }); writeFileSync(join(site, rel), body); }
@@ -22,13 +22,15 @@ const BREAKS = [
   ['if (ready) sendAll(); else', 'if (false) sendAll(); else', "the notes go by themselves after the wait"],
   ["rm.onclick = () => { queue.splice(i, 1); saveQueue(); };", "rm.onclick = () => {};", "✕ Delete removes the note and its pin"],
   [".filter((e) => !inside.has(e.parentElement))", "", "a part inside a picked part is not picked again"],
+  ["if (v && v !== x.text) { x.text = v;", "if (v && v !== x.text) {", "Edit saves the new text"],
+  ['d.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0) ev.preventDefault(); }, true);', "", "a drag that starts on a link draws the frame"],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
-function preview(brk) { // the fake desktop layer and a stand-in for window.claude.use, then the page itself
+function preview(brk, granted) { // the fake desktop layer and a stand-in for window.claude.use, then the page itself
   let page = base;
   if (brk) { if (!page.includes(brk[0])) throw new Error("break not found: " + brk[0]); page = page.replace(brk[0], brk[1]); }
-  writeFileSync(join(out, "preview.html"), page.replace('<html lang="en">', '<html lang="en"><script>' + fake.replace(/<\//g, "<\\/") + "</script>"));
+  writeFileSync(join(out, "preview.html"), page.replace('<html lang="en">', '<html lang="en"><script>' + (granted ? "" : "window.__granted = false;\n") + fake.replace(/<\//g, "<\\/") + "</script>"));
 }
 
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
@@ -58,6 +60,9 @@ const steps = [
   check("drag select inside the page puts a select box on each part", `${F}.querySelectorAll(".__rv-sel").length === 2 && document.getElementById("popWhat").textContent.startsWith("2 parts")`),
   ...(process.env.SHOTS ? [`shot=${join(process.env.SHOTS, "site-drag.png")}`] : []),
   "click=#popCancel",
+  "drag=@frame:a::frame:#tag",
+  check("a drag that starts on a link draws the frame and picks what is inside", `${F}.querySelectorAll(".__rv-sel").length === 1 && document.getElementById("popWhat").textContent.includes("<span#tag") && !${F}.querySelector(".__rv-marq")`),
+  "click=#popCancel",
   "drag=frame:#list",
   check("a part inside a picked part is not picked again", `${F}.querySelectorAll(".__rv-sel").length === 1 && document.getElementById("popWhat").textContent.includes("<ul#list")`),
   "click=#popCancel",
@@ -67,7 +72,7 @@ const steps = [
   check("a plain click on the last part opens one comment box for the group", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent.startsWith("3 parts")`),
   "click=#popCancel", "key=Escape",
   `eval=__put(__review.askDir() + "/q-1.json", JSON.stringify({ id: "q-1", text: "Should the team heading be larger?", point: '/about/ · <h2#team> "Team"', choices: ["Make it larger", "Keep it"], demo: { dx: 0, dy: 0, dw: 60, dh: 10 }, created: "2026-01-01T00:00:00Z" })), "ok"`,
-  "wait=2200",
+  "wait=1800",
   check("a question opens the card and goes to the page it is about", `!document.getElementById("askPanel").hidden && document.getElementById("page").value === "about/" && document.getElementById("askBadge").textContent === "1"`),
   check("the part gets the outline, Claude's arrow, and a ghost of the idea", `!!${F}.querySelector(".__rv-mark") && !!${F}.querySelector(".__rv-ghost") && document.getElementById("claude-cursor").style.opacity === "1"`),
   ...(process.env.SHOTS ? [`shot=${join(process.env.SHOTS, "site-ask.png")}`] : []),
@@ -77,10 +82,18 @@ const steps = [
 
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });
 const port = await new Promise((res, rej) => { let s = ""; const on = (c) => { s += c; const m = s.match(/port (\d+)/); if (m) res(m[1]); }; server.stdout.on("data", on); server.stderr.on("data", on); setTimeout(() => rej(new Error("the test server did not start")), 8000); });
-function runOnce(brk) { // the result lines of one run: only the step and check lines, never the echoed command
-  preview(brk);
+// A second visit: full access was given before, so the page connects at load. Notes then go with no click, sized.
+const visit2 = [
+  `eval=__review.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`, "wait=400",
+  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Make the title bigger", "click=#popGo", "wait=400",
+  check("with full access from an earlier visit, the size check runs at once", `__sizeAsks.length === 1 && __review.queue()[0].size === "large"`),
+  "key=Escape", "wait=2300",
+  check("and the notes go by themselves, large first, with no click", `__bg.length === 1 && __bg[0].includes("(large)") && document.getElementById("qSend").hidden`),
+];
+function runOnce(brk, granted = false, list = steps) { // the result lines of one run: only the step and check lines, never the echoed command
+  preview(brk, granted);
   let txt = "";
-  try { txt = execFileSync("node", [join(kit, "templates", "qa", "desk.mjs"), "--url", `http://127.0.0.1:${port}/preview.html`, ...steps], { encoding: "utf8" }); }
+  try { txt = execFileSync("node", [join(kit, "templates", "qa", "desk.mjs"), "--url", `http://127.0.0.1:${port}/preview.html`, ...list], { encoding: "utf8" }); }
   catch (e) { txt = String(e.stdout || "") + `\n✖ desk.mjs stopped (exit ${e.status})`; }
   return txt.split("\n").filter((l) => /^(✔ PASS|✖ )/.test(l));
 }
@@ -94,7 +107,7 @@ try {
       code ||= ok ? 0 : 1;
     }
   } else {
-    const lines = runOnce(null), failed = lines.filter((l) => l.startsWith("✖"));
+    const lines = [...runOnce(null), ...runOnce(null, true, visit2)], failed = lines.filter((l) => l.startsWith("✖"));
     console.log(lines.join("\n"));
     console.log(`${failed.length ? "✖" : "✔"} ${lines.length - failed.length} PASS, ${failed.length} FAIL`);
     code = failed.length ? 1 : 0;

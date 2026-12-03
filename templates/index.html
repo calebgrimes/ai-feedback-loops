@@ -848,6 +848,10 @@ function setupPointing() {
     drawBoxes(); openPop(ev.clientX, ev.clientY);
   }, true);
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && pointing) setPointing(false); });
+  // A drag that starts on a link or an image must draw the frame, not drag the link.
+  document.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0 && !mine(ev.target)) ev.preventDefault(); }, true); // no native drag, no text selection
+  document.addEventListener("dragstart", (ev) => { if (pointing) ev.preventDefault(); }, true);
+  document.addEventListener("pointercancel", () => { drag = null; $("marq").style.display = "none"; }, true);
   $("pop-cancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
   $("pop-go").onclick = () => {
     const text = $("pop-text").value.trim(), t = popTarget;
@@ -970,7 +974,7 @@ function askShow(r, demo) {
   const c = $("claude-cursor"), p = $("askPanel").hidden ? null : $("askPanel").getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   c.style.transition = "none"; gdCursor(p ? p.right - 20 : innerWidth / 2, p ? p.top + 20 : innerHeight / 2); void c.offsetWidth; c.style.transition = "";
   setTimeout(() => gdCursor(x, y), 30);
-  setTimeout(() => { gdRipple(); c._fade = setTimeout(() => { c.style.opacity = "0"; }, 1200); }, gdRM() ? 80 : 800);
+  setTimeout(() => { gdRipple(); c._fade = setTimeout(() => { c.style.opacity = "0"; }, 2500); }, gdRM() ? 80 : 800);
   if (!demo || typeof demo !== "object") return;
   const n = (v) => Math.max(-2000, Math.min(2000, Number(v) || 0)), g = el("div", "claude-ghost");
   Object.assign(g.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });

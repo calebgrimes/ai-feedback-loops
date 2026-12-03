@@ -124,6 +124,10 @@ def make(o):
         (out / "README.md").write_text(README.format(name=name, repo=tilde(repo), review=tilde(out)))
     if ASK_TOOL.is_file():  # the worker asks in the page through this copy; its folder is this review folder
         (out / "ask.py").write_text(ASK_TOOL.read_text().replace("{{APP_DIR}}", tilde(out)).replace("{{APP_NAME}}", name + " Site Review"))
+    gi = out / ".gitignore"  # questions and answers stay on this computer, even if the review folder is in a public repo
+    lines = gi.read_text().splitlines() if gi.exists() else []
+    if "ask/" not in lines:
+        gi.write_text("\n".join(lines + ["# Claude asks: questions and answers stay on this computer", "ask/"]) + "\n")
     print(f"✔ Site Review written to {out}: {len(data['pages'])} pages, {len(files)} files")
     print(f"◆ NOTE Claude Code asks once to trust a new folder. Before the first send, run `claude` in {repo} and accept,\n"
           f"  or the first send fails with \"Workspace not trusted\".")
@@ -176,6 +180,7 @@ def selftest():
         expect("make runs", made == 0)
         expect("make warns about the one-time trust question, with the exact folder", "Workspace not trusted" in buf.getvalue() and f"run `claude` in {tilde(site.resolve())}" in buf.getvalue())
         ask = (out / "ask.py").read_text() if (out / "ask.py").is_file() else ""
+        expect("make keeps ask/ out of git", "ask/" in (out / ".gitignore").read_text().splitlines() if (out / ".gitignore").is_file() else False)
         expect("ask.py is copied, and its folder is the review folder", f'APP_DIR = "{tilde(out.resolve())}"' in ask and "{{" not in ask)
         data = read_site(out / "review.html")
         expect("pages are home, about/, notes.html", [k for k, _ in data["pages"]] == ["", "about/", "notes.html"])

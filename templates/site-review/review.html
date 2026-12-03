@@ -143,6 +143,10 @@ function wire(d) {
   d.addEventListener("pointerdown", pointDown, true);
   d.addEventListener("pointermove", pointMove, true);
   d.addEventListener("pointerup", pointUp, true);
+  // A drag that starts on a link or an image must draw the frame, not drag the link.
+  d.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0) ev.preventDefault(); }, true); // no native drag, no text selection
+  d.addEventListener("dragstart", (ev) => { if (pointing) ev.preventDefault(); }, true);
+  d.addEventListener("pointercancel", () => { drag = null; d.querySelector(".__rv-marq")?.remove(); }, true);
   d.addEventListener("keydown", (ev) => { if (ev.key === "Escape") setPointing(false); });
   d.addEventListener("scroll", () => { $("hl").style.display = "none"; }, true);
 }
@@ -459,7 +463,7 @@ function askMark(q) {
   const f = $("view").getBoundingClientRect(), c = $("claude-cursor"), a = $("askPanel").getBoundingClientRect(), x = f.left + r.left + r.width / 2, y = f.top + r.top + r.height / 2;
   c.style.transition = "none"; c.style.left = a.right - 20 + "px"; c.style.top = a.top + 20 + "px"; c.style.opacity = "1"; void c.offsetWidth; c.style.transition = "";
   setTimeout(() => { c.style.left = x + "px"; c.style.top = y + "px"; }, 30);
-  setTimeout(() => { const rp = $("ripple"); rp.style.left = x + "px"; rp.style.top = y + "px"; rp.classList.remove("go"); void rp.offsetWidth; rp.classList.add("go"); setTimeout(() => { c.style.opacity = "0"; }, 1200); }, calm() ? 80 : 800);
+  setTimeout(() => { const rp = $("ripple"); rp.style.left = x + "px"; rp.style.top = y + "px"; rp.classList.remove("go"); void rp.offsetWidth; rp.classList.add("go"); setTimeout(() => { c.style.opacity = "0"; }, 2500); }, calm() ? 80 : 800);
   // demo {dx, dy, dw, dh} in pixels: a ghost of the part moves or grows to show the idea, three times.
   const d = q.demo; if (!d || typeof d !== "object") return;
   const n = (v) => Math.max(-2000, Math.min(2000, Number(v) || 0)), g = inDoc("div", "__rv-ghost", r, "border:2px dashed #E69F00;border-radius:6px;background:#E69F001f;transform-origin:0 0;box-sizing:border-box");
@@ -521,6 +525,10 @@ $("askX").onclick = () => { $("askPanel").hidden = true; $("askBtn").setAttribut
 addEventListener("keydown", (ev) => { if (ev.key === "Escape") { setPointing(false); $("qPop").hidden = $("reqPop").hidden = true; paintChip(); } });
 renderQueue(); if (queue.length) arm(); setInterval(sendTick, 250);
 go(load("page", ""));
-(window.claude?.use ? window.claude.use("desktop") : Promise.resolve(null)).then((d) => { D = d; }).catch(() => {});
+// Full access given on an earlier visit: connect at load, with no request, so the size check and Claude asks work at once.
+(window.claude?.use ? window.claude.use("desktop") : Promise.resolve(null)).then(async (d) => {
+  D = d;
+  if (D?.fs && D.permissions && (await D.permissions.state().catch(() => ({})))["full-access"] === "granted") connect().catch(() => {});
+}).catch(() => {});
 Object.assign(window.__review, { go, queue: () => queue, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll });
 </script>

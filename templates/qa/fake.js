@@ -29,7 +29,8 @@
   };
   window.__deskFake = {
     install: { state: async () => "installed", request: async () => "installed" },
-    permissions: { state: async () => ({ "full-access": "granted" }), request: async () => ({ "full-access": "granted" }), manage: async () => {} },
+    // window.__granted = false before load: full access starts off, and a request (from a click) turns it on
+    permissions: { state: async () => ({ "full-access": window.__granted === false ? "prompt" : "granted" }), request: async () => { window.__granted = true; return { "full-access": "granted" }; }, manage: async () => {} },
     window: { setOptions: async () => ({ applied: "now", reloading: false }), getOptions: async () => ({ options: {}, applied: {} }),
       getBounds: async () => ({ x: 0, y: 0, width: 1000, height: 700 }), place: async (p) => ({ width: p.width || 1000, height: p.height || 700 }) },
     app: { dock: { setIcon: async () => ({ written: false }), setBadge: async () => true } },
