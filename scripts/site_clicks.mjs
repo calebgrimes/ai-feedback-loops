@@ -1,7 +1,7 @@
 // site_clicks.mjs: click tests for the Site Review page, in real headless Chrome with the fake desktop layer. No real worker starts.
 // It builds a fake site, runs site_review.py make, serves the review folder on 127.0.0.1, and drives it with templates/qa/desk.mjs.
 //   node scripts/site_clicks.mjs           Done means 0 FAIL. SHOTS=<folder> also saves two screenshots there.
-//   node scripts/site_clicks.mjs --break   Six runs, each with one feature broken (auto-send, Delete, drag select, Edit, size before send, read from this Mac); each run must fail its check.
+//   node scripts/site_clicks.mjs --break   Eleven runs, each with one feature broken (auto-send, Delete, drag select, Edit, size before send, read from this Mac, eight handles, plain name, ◐ SENT, orange arrow, DONE stamp); each run must fail its check.
 // Limit: headless Chrome starts no native drag from test events, so the guard against a link drag is not proven here.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } from "node:fs";
@@ -20,12 +20,20 @@ execFileSync("python3", [join(here, "site_review.py"), "make", "--site", site, "
 cpSync(site, join(out, "site"), { recursive: true });
 // Each break damages one feature in a copy of the page; its check (the name on the right) must then fail.
 const BREAKS = [
+  ["body.labels .lb{display:inline}", "body.labels .lb{display:none}", "the toggle shows the words"],
+  [".lb{display:none}", ".lb{display:inline}", "the bar shows no words by default"],
+  ['aria-label="Point and comment" title="Point and comment">', 'title="Point and comment">', "each icon button has an aria-label"],
   ['if (ready) sendAll(); else', 'if (false) sendAll(); else', "the notes go by themselves after the wait"],
   ["rm.onclick = () => { queue.splice(i, 1); saveQueue(); };", "rm.onclick = () => {};", "✕ Delete removes the note and its pin"],
   [".filter((e) => !inside.has(e.parentElement))", "", "a part inside a picked part is not picked again"],
   ["if (v && v !== x.text) { x.text = v;", "if (v && v !== x.text) {", "Edit saves the new text"],
   ["await Promise.all(q.map(sizeOf)); ", "", "notes added before full access are sized before they go"],
   ["const live = () => ready && !!D?.fs;", "const live = () => false;", "with full access the page reads the site from this Mac"],
+  ["for (const [x, y] of [[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]]) {", "for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {", "drag select inside the page puts a select box with EIGHT handles"],
+  ["? humanName(es[0]) :", "? nameOf(es[0]) :", "the comment box names the part in plain words"],
+  ['go.className = "btn sent"; go.textContent = "◐ SENT";', 'go.className = "btn"; go.textContent = "Send";', "Send shows ◐ SENT"],
+  ['fill="#FF9F0A" stroke="#fff" stroke-width="2.4"', 'fill="#0072B2" stroke="#fff" stroke-width="2.4"', "Claude's arrow is ORANGE"],
+  ["st.done > x.done0 && st.open === 0", "st.done > 999", "when the change is DONE, a tilted"],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -38,19 +46,33 @@ function preview(brk, granted) { // the fake desktop layer and a stand-in for wi
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
 const F = 'document.querySelector("iframe").contentDocument';
 const steps = [
+  check("the bar shows no words by default: only icons, counts, and numbers", `["pointBtn", "reqBtn", "gearBtn"].every((id) => !/[A-Za-z]{3,}/.test(document.getElementById(id).innerText))`),
   `eval=__review.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`, "wait=400",
-  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Make the title bigger", "click=#popGo",
-  check("one Send: the note waits, the chip counts down, and a pin shows in the page", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").textContent) && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
+  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Make the title bigger",
+  check("the comment box names the part in plain words, no code", `(() => { const t = document.getElementById("popWhat").textContent; return t.length > 0 && !t.includes("<") && !t.includes("#") && document.getElementById("pop").dataset.what.includes("<h1#title") && !!${F}.querySelector(".__rv-out.__rv-pick") && document.querySelector(".gpill").textContent === "1 part"; })()`),
+  "click=#popGo",
+  check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
+  check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".btn:not(.sent)").hidden && document.getElementById("pop").hidden; })()`),
+  check("one Send: the note waits, the chip counts down, and a pin shows in the page", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
   "wait=2300",
-  check("without full access the timer asks for one click, and starts nothing", `document.getElementById("qSend").textContent === "● Click to send 1 note" && __bg.length === 0`),
+  check("without full access the timer asks for one click, and starts nothing", `document.getElementById("qSend").title === "● Click to send 1 note" && __bg.length === 0`),
   "click=#qSend", "wait=700",
   check("notes added before full access are sized before they go", `__bg.length === 1 && __bg[0].includes("(large)")`),
   check("that click sends the note to ONE new worker, with the ask.py rule in its brief", `__runs.filter((r) => r.startsWith("claude --bg -n Test Site change")).length === 1 && __bg[0].includes("Make the title bigger") && __bg[0].includes("/ask.py ask") && document.getElementById("qSend").hidden`),
+  `eval=(document.getElementById("lblChk").click(), "ok")`,
+  check("the toggle shows the words: Show word labels puts a word beside each icon", `document.body.classList.contains("labels") && /Point/.test(document.getElementById("pointBtn").innerText) && document.getElementById("reqBtn").innerText.includes("Requests") && document.getElementById("qSend").innerText.includes("Notes")`),
+  `eval=(document.getElementById("lblChk").click(), "ok")`,
+  check("the pin keeps ◐ until the change is DONE", `${F}.querySelectorAll(".__rv-pin i").length === 1`),
+  // The worker marks its row DONE: the stamp lands on the part (Site Review has no tour), then the marks fade.
+  `eval=window.__ledger = "# L\\n\\n## Rows\\n| # | Request | Status | Where |\\n|---|---|---|---|\\n| 1 | Make the title bigger | DONE abc1234 | |\\n", "ok"`, "wait=1600",
+  check("when the change is DONE, a tilted ✔ DONE stamp lands on the changed part", `(() => { const s = ${F}.querySelector(".__rv-stamp"); return !!s && s.textContent === "✔ DONE" && getComputedStyle(s).borderTopColor === "rgb(255, 255, 255)" && s.getBoundingClientRect().height > 0; })()`),
+  "wait=2400",
+  check("then the stamp and the ◐ pin are gone", `!${F}.querySelector(".__rv-stamp") && ${F}.querySelectorAll(".__rv-pin i").length === 0`),
   "click=frame:p.lead", "type=#popText::Delete me", "click=#popGo",
   "click=frame:#title", "type=#popText::Edit me", "click=#popGo", "wait=400",
   check("after full access the Haiku size check marks each note", `__sizeAsks.length >= 2 && __review.queue().every((x) => x.size === "large")`),
   "click=#qSend", "wait=2300",
-  check("the wait stops while the list is open", `__ptySpawns === 0 && __runs.filter((r) => r.includes("--bg")).length === 1 && document.getElementById("qSend").textContent === "⏸ 2 notes wait"`),
+  check("the wait stops while the list is open", `__ptySpawns === 0 && __runs.filter((r) => r.includes("--bg")).length === 1 && document.getElementById("qSend").title === "⏸ 2 notes wait"`),
   `click=[aria-label="Delete note 1"]`,
   check("✕ Delete removes the note and its pin", `__review.queue().length === 1 && __review.queue()[0].text === "Edit me" && ${F}.querySelectorAll(".__rv-pin").length === 1`),
   `click=[aria-label="Edit note 1"]`, `eval=(document.querySelector("#qList textarea") || {}).value = "The title in blue", "ok"`, `click=[aria-label="Edit note 1"]`,
@@ -60,23 +82,24 @@ const steps = [
   check("the notes go by themselves after the wait, into the running worker, large first", `__ptySpawns === 1 && __pty[0].includes("The title in blue") && __pty[0].includes("(large)") && __pty[0].includes("ask the person one question in the page")`),
   "clicktext=Point and comment",
   "drag=frame:#title::frame:p.lead",
-  check("drag select inside the page puts a select box on each part", `${F}.querySelectorAll(".__rv-sel").length === 2 && document.getElementById("popWhat").textContent.startsWith("2 parts")`),
+  check("drag select inside the page puts a select box with EIGHT handles on each part", `${F}.querySelectorAll(".__rv-sel").length === 2 && [...${F}.querySelectorAll(".__rv-sel")].every((b) => b.querySelectorAll("i").length === 8) && document.getElementById("popWhat").textContent.startsWith("2 parts") && document.querySelector(".gpill").textContent === "2 selected"`),
   ...(process.env.SHOTS ? [`shot=${join(process.env.SHOTS, "site-drag.png")}`] : []),
   "click=#popCancel",
   "drag=@frame:a::frame:#tag",
-  check("a drag that starts on a link draws the frame and picks what is inside", `${F}.querySelectorAll(".__rv-sel").length === 1 && document.getElementById("popWhat").textContent.includes("<span#tag") && !${F}.querySelector(".__rv-marq")`),
+  check("a drag that starts on a link draws the frame and picks what is inside", `${F}.querySelectorAll(".__rv-sel").length === 1 && document.getElementById("pop").dataset.what.includes("<span#tag") && !${F}.querySelector(".__rv-marq")`),
   "click=#popCancel",
   "drag=frame:#list",
-  check("a part inside a picked part is not picked again", `${F}.querySelectorAll(".__rv-sel").length === 1 && document.getElementById("popWhat").textContent.includes("<ul#list")`),
+  check("a part inside a picked part is not picked again", `${F}.querySelectorAll(".__rv-sel").length === 1 && document.getElementById("pop").dataset.what.includes("<ul#list")`),
   "click=#popCancel",
   "shiftclick=frame:#title", "shiftclick=frame:#list",
-  check("Shift-click builds a group with no comment box yet", `${F}.querySelectorAll(".__rv-sel").length === 2 && document.getElementById("pop").hidden`),
+  check("Shift-click builds a group, with an outline on each part, a Group of 2 pill, and no comment box yet", `${F}.querySelectorAll(".__rv-out.__rv-pick").length === 2 && document.querySelector(".gpill").textContent === "Group of 2" && document.getElementById("pop").hidden`),
   "click=frame:p.lead",
   check("a plain click on the last part opens one comment box for the group", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent.startsWith("3 parts")`),
   "click=#popCancel", "key=Escape",
   `eval=__put(__review.askDir() + "/q-1.json", JSON.stringify({ id: "q-1", text: "Should the team heading be larger?", point: '/about/ · <h2#team> "Team"', choices: ["Make it larger", "Keep it"], demo: { dx: 0, dy: 0, dw: 60, dh: 10 }, created: "2026-01-01T00:00:00Z" })), "ok"`,
   "wait=1800",
   check("a question opens the card and goes to the page it is about", `!document.getElementById("askPanel").hidden && document.getElementById("page").value === "about/" && document.getElementById("askBadge").textContent === "1"`),
+  check("Claude's arrow is ORANGE and carries a Claude tag, and the asked part has the orange long-short dash outline", `getComputedStyle(document.querySelector("#claude-cursor path")).fill === "rgb(255, 159, 10)" && document.querySelector("#claude-cursor span").textContent === "Claude" && getComputedStyle(${F}.querySelector(".__rv-mark .__rv-out.claude .dash")).strokeDasharray.split(/[ ,]+/).length === 4`),
   check("the part gets the outline, Claude's arrow, and a ghost of the idea", `!!${F}.querySelector(".__rv-mark") && !!${F}.querySelector(".__rv-ghost") && document.getElementById("claude-cursor").style.opacity === "1"`),
   ...(process.env.SHOTS ? [`shot=${join(process.env.SHOTS, "site-ask.png")}`] : []),
   "clicktext=Keep it", "wait=600",

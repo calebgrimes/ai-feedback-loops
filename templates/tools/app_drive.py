@@ -19,10 +19,10 @@ MARK_JS = """([sel, label, secs]) => {
   const r = e.getBoundingClientRect(), box = document.createElement("div");
   box.className = "claude-mark";
   Object.assign(box.style, {position: "fixed", left: r.left - 4 + "px", top: r.top - 4 + "px", width: r.width + 8 + "px", height: r.height + 8 + "px",
-    outline: "3px dashed #E69F00", borderRadius: "6px", pointerEvents: "none", zIndex: 2147483646});
+    outline: "3px dashed #FF9F0A", background: "rgba(255,159,10,.16)", borderRadius: "10px", pointerEvents: "none", zIndex: 2147483646});
   if (label) { const t = document.createElement("div"); t.textContent = "◆ " + label;
-    Object.assign(t.style, {position: "absolute", left: "0", top: r.top > 30 ? "-28px" : "calc(100% + 4px)", background: "#0072B2", color: "#fff",
-      font: "600 13px system-ui", padding: "3px 8px", borderRadius: "4px", whiteSpace: "nowrap"}); box.append(t); }
+    Object.assign(t.style, {position: "absolute", left: "0", top: r.top > 30 ? "-28px" : "calc(100% + 4px)", background: "#FF9F0A", color: "#10141C",
+      font: "800 11px system-ui", padding: "2px 8px", borderRadius: "12px", whiteSpace: "nowrap"}); box.append(t); }
   document.body.append(box); setTimeout(() => box.remove(), secs * 1000);
   return "marked " + sel + " at " + [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(",");
 }"""

@@ -1,6 +1,8 @@
 // clicks.mjs: click tests for the feedback controls, with the fake desktop layer. No real worker starts.
-// Run: node qa/clicks.mjs   Done means 0 FAIL.
+// Run: node qa/clicks.mjs   Done means 0 FAIL.   node qa/clicks.mjs --break proves the look checks can fail.
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,18 +10,23 @@ const here = dirname(fileURLToPath(import.meta.url));
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
 const steps = [
   check("the app starts inside the fake desktop app", `!document.getElementById("app").hidden && !document.getElementById("pointBtn").hidden`),
+  check("the bar shows no words by default: only icons, counts, and numbers", `["pointBtn", "reqBtn", "gearBtn"].every((id) => !/[A-Za-z]{3,}/.test(document.getElementById(id).innerText))`),
   `eval=__app.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`,
   "clicktext=Point and comment",
   "click=#starter h2",
   "type=#pop-text::Make the title bigger",
+  check("the comment box names the part in plain words, no code", `(() => { const t = document.getElementById("pop-what").textContent; return t.length > 0 && !t.includes("<") && !t.includes("#") && document.getElementById("pop").dataset.what.startsWith("<h2") && !!document.querySelector(".pcout.pcx") && !!document.querySelector(".gpill") && document.querySelector(".gpill").textContent === "1 part"; })()`),
   "click=#pop-go",
-  check("one Send: the note waits, the chip counts down, and a pin shows", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").textContent) && document.querySelectorAll(".pin").length === 1 && __bg.length === 0 && !document.getElementById("c-queue")`),
+  check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".ghost").hidden && document.getElementById("pop").hidden; })()`),
+  check("one Send: the note waits, the chip counts down, and a pin shows", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && document.querySelectorAll(".pin").length === 1 && __bg.length === 0 && !document.getElementById("c-queue")`),
+  check("the notes chip is an icon with the count and the countdown, and no words", `/^◐ 1 · \\d s$/.test(document.getElementById("qSend").innerText.trim()) && !/[A-Za-z]{3,}/.test(document.getElementById("qSend").innerText)`),
+  check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "askBtn", "qSend", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
   "wait=300",
   check("the Haiku size check runs with no tools and marks the note", `__runs.some((r) => r.startsWith("claude -p --model haiku --tools  --no-session-persistence")) && __app.notes.list()[0].size === "large"`),
   // a second note, then the list: edit one, delete one. The wait stops while the list is open.
   "click=#starter p", "type=#pop-text::Delete me", "click=#pop-go",
   "click=#qSend", "wait=2500",
-  check("the wait stops while the list is open", `__bg.length === 0 && document.getElementById("qSend").textContent === "⏸ 2 notes wait"`),
+  check("the wait stops while the list is open", `__bg.length === 0 && document.getElementById("qSend").title === "⏸ 2 notes wait"`),
   `click=[aria-label="Delete note 2"]`,
   check("✕ Delete removes the note and its pin", `__app.notes.list().length === 1 && document.querySelectorAll(".pin").length === 1 && !document.getElementById("qList").textContent.includes("Delete me")`),
   `click=[aria-label="Edit note 1"]`,
@@ -30,7 +37,12 @@ const steps = [
   check("20 s after the last note (here 1.5 s) the notes go by themselves to ONE new worker", `__runs.filter((r) => r.startsWith("claude --bg -n " + document.title + " change")).length === 1`),
   check("the brief carries the ledger rules", `["One worker edits the page at a time", "Merge main into your branch and read the live artifact", "WHATS_NEW", "Batch changes into one publish", "verify.py --selftest"].every((t) => __bg[0].includes(t))`),
   check("the brief holds the note, what it pointed at, and the large-change rule", `__bg[0].includes("(large) Pointed at: <h2") && __bg[0].includes("Make the title much bigger") && __bg[0].includes("ask the person one question in the app") && !__bg[0].includes("Delete me")`),
-  check("the list and the pins clear after the send", `document.getElementById("qSend").hidden && !document.querySelector(".pin")`),
+  check("the list clears after the send, and the pin keeps ◐ until the change is DONE", `document.getElementById("qSend").hidden && document.querySelectorAll(".pin").length >= 1 && [...document.querySelectorAll(".pin")].every((p) => p.querySelector("i")?.textContent === "◐")`),
+  // The worker marks its row DONE: the stamp lands on the part, then the marks fade.
+  `eval=window.__ledger += "| 2 | Make the title much bigger | DONE abc1234 | |\\n", "ok"`, "wait=1600",
+  check("when the change is DONE, a tilted ✔ DONE stamp lands on the changed part", `(() => { const s = document.querySelector(".pcstamp"); return !!s && s.textContent === "✔ DONE" && getComputedStyle(s).borderTopColor === "rgb(255, 255, 255)" && s.getBoundingClientRect().height > 0; })()`),
+  "wait=2400",
+  check("then the stamp and the pins are gone", `!document.querySelector(".pcstamp") && !document.querySelector(".pin") && !document.querySelector(".pcout")`),
   // A worker by that name now runs: the next notes go into it, not into a new one.
   `eval=window.__agents = [{ id: "f0f0f0f0", pid: 4242, name: document.title + " change", state: "working" }], window.__haiku = "", "ok"`,
   "key=Escape",
@@ -47,7 +59,8 @@ const steps = [
   `eval=window.__waiting = true, "ok"`,
   "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Another change", "click=#pop-go", "key=Escape",
   "wait=2500",
-  check("a failed send holds the note and shows why", `__ptySpawns === 1 && document.getElementById("qSend").textContent === "✖ 1 note not sent" && document.getElementById("qErr").textContent.includes("waits on a question")`),
+  check("the ◐ SENT picture closes after about 1 s", `document.querySelectorAll(".pcsent").length === 0`),
+  check("a failed send holds the note and shows why", `__ptySpawns === 1 && document.getElementById("qSend").title === "✖ 1 note not sent" && document.getElementById("qErr").textContent.includes("waits on a question")`),
   `eval=window.__n = __runs.length, "ok"`, "wait=2500",
   check("a held note is not sent again by the timer", `__runs.length === __n`),
   "click=#qClear",
@@ -55,15 +68,15 @@ const steps = [
   // Drag select and group select: each part gets a select box; one note for the group.
   "clicktext=Point and comment",
   "drag=#starter h2::#starter p.muted",
-  check("drag select picks each part inside the frame (not the card around them)", `document.querySelectorAll(".selbox").length === 3 && document.getElementById("pop-what").textContent.startsWith("3 parts")`),
-  check("each select box sits on its part, with four corner handles", `(() => { const b = document.querySelector(".selbox").getBoundingClientRect(), t = document.querySelector("#starter h2").getBoundingClientRect(); return Math.abs(b.left - t.left) <= 4 && Math.abs(b.top - t.top) <= 4 && document.querySelectorAll(".selbox i").length === 12; })()`),
+  check("drag select picks each part inside the frame (not the card around them)", `document.querySelectorAll(".selbox").length === 3 && document.getElementById("pop-what").textContent.startsWith("3 parts") && document.querySelector(".gpill").textContent === "3 selected"`),
+  check("each select box sits on its part, with EIGHT handles (4 corners, 4 sides)", `(() => { const b = document.querySelector(".selbox").getBoundingClientRect(), t = document.querySelector("#starter h2").getBoundingClientRect(); return Math.abs(b.left - t.left) <= 4 && Math.abs(b.top - t.top) <= 4 && [...document.querySelectorAll(".selbox")].every((x) => x.querySelectorAll("i").length === 8); })()`),
   "click=#pop-cancel",
   check("Cancel clears the select boxes", `!document.querySelector(".selbox") && document.getElementById("pop").hidden`),
   "drag=#legend",
-  check("a part inside a picked part is not picked again (the list, not each of its items)", `document.querySelectorAll(".selbox").length === 1 && document.getElementById("pop-what").textContent.startsWith("<ul#legend")`),
+  check("a part inside a picked part is not picked again (the list, not each of its items)", `document.querySelectorAll(".selbox").length === 1 && document.getElementById("pop").dataset.what.startsWith("<ul#legend") && document.getElementById("pop-what").textContent === "State marks this app uses"`),
   "click=#pop-cancel",
   "shiftclick=#starter h2", "shiftclick=#legend",
-  check("Shift-click builds a group, with a select box on each part and no comment box yet", `document.querySelectorAll(".selbox").length === 2 && document.getElementById("pop").hidden`),
+  check("Shift-click builds a group, with an outline on each part, a Group of 2 pill, and no comment box yet", `document.querySelectorAll(".pcout.pcx").length === 2 && document.querySelector(".gpill").textContent === "Group of 2" && document.getElementById("pop").hidden`),
   "click=#starter p.muted",
   check("a plain click on the last part opens one comment box for the group", `!document.getElementById("pop").hidden && document.getElementById("pop-what").textContent.startsWith("3 parts")`),
   "type=#pop-text::Line these up", "click=#pop-go",
@@ -85,6 +98,10 @@ const steps = [
   check("a question shows in the Claude asks card, and a broken file is skipped", `!document.getElementById("askPanel").hidden && document.querySelectorAll("#askList [data-q]").length === 1 && document.getElementById("askList").textContent.includes("Should Requests move")`),
   check("the pointed part gets the dashed outline and label", `(() => { const m = [...document.querySelectorAll(".claude-mark")].pop(), t = document.getElementById("reqBtn").getBoundingClientRect(); if (!m) return false; const r = m.getBoundingClientRect(); return Math.abs(r.left - t.left) <= 6 && Math.abs(r.top - t.top) <= 6 && m.textContent.includes("◆"); })()`),
   check("Claude's arrow goes to the part, and a ghost shows the idea", `document.getElementById("claude-cursor").style.opacity === "1" && !!document.querySelector(".claude-ghost") && document.querySelector(".claude-mark").classList.contains("pulse")`),
+  `eval=(window.__th = document.documentElement.dataset.theme, document.documentElement.dataset.theme = "light", "ok")`,
+  check("Claude's arrow is ORANGE in light mode and carries a Claude tag", `getComputedStyle(document.querySelector("#claude-cursor path")).fill === "rgb(255, 159, 10)" && document.querySelector("#claude-cursor span").textContent === "Claude"`),
+  check("the asked part has the orange long-short dash outline", `(() => { const d = document.querySelector(".claude-mark .pcout.claude .dash"); return !!d && getComputedStyle(d).strokeDasharray.split(/[ ,]+/).length === 4 && getComputedStyle(d).stroke === "rgb(255, 159, 10)"; })()`),
+  `eval=(document.documentElement.dataset.theme = window.__th, "ok")`,
   check("the badge counts one open question", `document.getElementById("askBadge").textContent === "1" && !document.getElementById("askBadge").hidden`),
   "clicktext=Move it", "wait=500",
   check("a choice is written into the same question file", `JSON.parse(__mem[__app.askDir() + "/q-1.json"]).answer === "Move it" && !(__app.askDir() + "/q-1.json.page.tmp" in __mem)`),
@@ -98,6 +115,10 @@ const steps = [
   "key=q",
   check("Q opens the card again", `!document.getElementById("askPanel").hidden`),
   "key=q",
+  `eval=(document.getElementById("lblChk").click(), "ok")`,
+  check("the toggle shows the words: Show word labels puts a word beside each icon", `document.body.classList.contains("labels") && document.getElementById("pointBtn").innerText.includes("Point and comment") && document.getElementById("reqBtn").innerText.includes("Requests") && document.getElementById("askBtn").innerText.includes("Questions")`),
+  `eval=(document.getElementById("lblChk").click(), "ok")`,
+  check("and turning it off takes the words away again", `!document.body.classList.contains("labels") && !/[A-Za-z]{3,}/.test(document.getElementById("pointBtn").innerText)`),
   // The What's new tour: nav bar, ring, Claude's arrow, keys, Show it, the catch-up list, and the Guide.
   check("every item starts unseen, and the gear shows the count", `__app.guide.unseen().length === __app.guide.newest().length && document.getElementById("gdBadge").textContent === String(__app.guide.newest().length)`),
   `eval=__app.guide.start({ items: __app.guide.newest() }), "ok"`,
@@ -123,9 +144,32 @@ const steps = [
   "key=Escape", "key=?", "wait=200",
   check("? opens the Guide", `!document.getElementById("gdGuide").hidden && document.querySelectorAll("#gdChaps details").length >= 2`),
 ];
-let out = "";
-try { out = execFileSync("node", [join(here, "desk.mjs"), "--hash", "qa", ...steps], { encoding: "utf8" }); }
-catch (e) { out = String(e.stdout || "") + String(e.message || e); }
+// --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
+const BREAKS = [
+  ["body.labels .lb { display: inline; }", "body.labels .lb { display: none; }", "the toggle shows the words"],
+  [".lb { display: none; }", ".lb { display: inline; }", "the bar shows no words by default"],
+  ['aria-label="Point and comment" title="Point and comment" hidden>', 'title="Point and comment" hidden>', "each icon button has an aria-label"],
+  ['[[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]].forEach(', "[[0, 0], [1, 0], [1, 1], [0, 1]].forEach(", "each select box sits on its part, with EIGHT handles"],
+  ["? humanName(es[0]) :", "? nameOf(es[0]) :", "the comment box names the part in plain words"],
+  ['go.className = "btn sent"; go.textContent = "◐ SENT";', 'go.className = "btn"; go.textContent = "Send";', "Send shows ◐ SENT"],
+  ["setTimeout(() => c.remove(), 1000);", "setTimeout(() => {}, 1000);", "the ◐ SENT picture closes"],
+  ['style="fill: var(--pc-or)"', 'style="fill: var(--accent)"', "Claude's arrow is ORANGE"],
+  ["st.done > x.done0 && st.open === 0", "st.done > 999", "when the change is DONE, a tilted"],
+];
+const desk = (extra) => { try { return execFileSync("node", [join(here, "desk.mjs"), ...extra, "--hash", "qa", ...steps], { encoding: "utf8" }); } catch (e) { return String(e.stdout || "") + String(e.message || e); } };
+if (process.argv.includes("--break")) {
+  const base = execFileSync("python3", ["-c", `import sys; sys.path.insert(0, ${JSON.stringify(here)}); import build_preview as b; sys.stdout.write(b.build())`], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const dir = mkdtempSync(join(tmpdir(), "clicks-break-")); let code = 0;
+  for (const [a, b, name] of BREAKS) {
+    if (!base.includes(a)) { console.log(`✖ FAIL break not found: ${a}`); code = 1; continue; }
+    writeFileSync(join(dir, "p.html"), base.replace(a, b));
+    const fails = desk(["--url", "file://" + join(dir, "p.html")]).split("\n").filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+    const ok = fails.some((f) => f.startsWith(name));
+    console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${a.slice(0, 50)}" makes "${name}" fail`); code ||= ok ? 0 : 1;
+  }
+  rmSync(dir, { recursive: true, force: true }); process.exit(code);
+}
+const out = desk([]);
 const lines = out.split("\n").filter((l) => /PASS|FAIL|✖/.test(l));
 console.log(lines.join("\n"));
 const fails = lines.filter((l) => l.includes("✖")).length, passes = lines.filter((l) => l.includes("✔ PASS")).length;

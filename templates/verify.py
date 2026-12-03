@@ -179,6 +179,56 @@ def c_box_select(html):
     return ok, "drag select must keep the outermost parts, skip the kit's own UI, eat the click after a drag, and take Shift-click"
 
 
+def c_handles(html):
+    js = script(html)
+    ok = "[[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]]" in js and 'el("div", "selbox")' in js
+    return ok, "a drag select box must have eight handles: four corners and four sides"
+
+
+def c_plain_name(html):
+    js = script(html)
+    pop = block(js, "function openPop(", "\n// Send: the box shows")
+    ok = "humanName(es[0])" in pop and 'what: names.join(" + ")' in pop and "const names = group.map((g) => nameOf(g.el))" in pop and 'replace(/[<>]/g, "")' in block(js, "function humanName(", "\n// A short CSS selector")
+    return ok, "the box header must show a plain name (never code); the brief keeps the code name"
+
+
+def c_sent_box(html):
+    fn = block(script(html), "function flashSent(", "\nfunction setupPointing(")
+    ok = "◐ SENT" in fn and "c.remove(), 1000" in fn and "flashSent(text);" in script(html) and ".hidden = true" in fn
+    return ok, "Send must show a ◐ SENT copy of the box (Cancel hidden) for about 1 s, then close it"
+
+
+def c_arrow_orange(html):
+    m = re.search(r'<div id="claude-cursor".*?</div>', html, re.S)
+    ok = bool(m) and "var(--pc-or)" in m.group(0) and "<span>Claude</span>" in m.group(0)
+    return ok, "Claude's arrow must be orange (the --pc-or token) and carry a Claude tag"
+
+
+def c_done_stamp(html):
+    js = script(html)
+    ok = "✔ DONE" in block(js, "async function landDone(", "\nlet sentBusy") and "if (await sentTick()) await sleep(" in js and js.index("if (await sentTick())") < js.index("\n  gdAuto();\n}", js.index("if (await sentTick())"))
+    return ok, "a DONE stamp must land on the changed part first, and the tour starts after it"
+
+
+def c_film_colors(html):
+    root = html[html.index(":root {"):html.index("@media (prefers-color-scheme: dark)")]
+    dark = html[html.index(':root[data-theme="dark"]'):html.index("* { box-sizing")]
+    light_ok = all(c in root for c in ("--pc-blue: #0A84FF", "--pc-or: #FF9F0A", "--pc-wait: #B25000", "--pc-label: #0A6CFF", "--pc-ink: #10141C"))
+    return light_ok and "--pc-or: #E69F00" in dark and "--pc-blue: #56B4E9" in dark, "light mode must use the film colors, dark mode the Okabe-Ito colors"
+
+
+def c_icon_bar(html):
+    bad = [i for i in ("pointBtn", "reqBtn", "askBtn", "gearBtn") if not re.search(rf'<button[^>]*id="{i}"[^>]*aria-label="[^"]{{3,}}"[^>]*title="[^"]{{3,}}"|<button[^>]*id="{i}"[^>]*title="[^"]{{3,}}"[^>]*aria-label="[^"]{{3,}}"', html)]
+    ok = not bad and ".lb { display: none; }" in html and 'class="lb"' in html
+    return ok, "each top-bar button must be an icon with an aria-label and a title (the words), and its word must be hidden by default: " + ", ".join(bad)
+
+
+def c_labels_toggle(html):
+    js = script(html)
+    ok = 'id="lblChk"' in html and "body.labels .lb { display: inline; }" in html and 'classList.toggle("labels"' in js and 'save("labels"' in js and 'load("labels"' in js
+    return ok, "Settings must have a saved Show word labels toggle that puts a word beside each icon"
+
+
 def c_paste(html):
     fn = block(script(html), "async function attachSend(", "\nasync function startChange(")
     ok = r'"\x1b[200~" + text.replace(/\x1b/g, "") + "\x1b[201~"' in fn and r'p.write("\r")' in fn and "p.kill()" in fn
@@ -306,6 +356,14 @@ CHECKS = [
     ("one Send; the notes go by themselves after 20 s, one send at a time, no retry loop", c_send_timer, lambda h: h.replace("if (sending || !queue.length) return;", "if (!queue.length) return;", 1)),
     ("the Haiku size check runs with no tools, settings or MCP servers", c_size, lambda h: h.replace('"--tools", "", ', "", 1)),
     ("drag select keeps the outermost parts; Shift-click builds a group", c_box_select, lambda h: h.replace(".filter((e) => !inside.has(e.parentElement))", "", 1)),
+    ("drag select boxes have eight handles", c_handles, lambda h: h.replace("[1, .5], [1, 1], [.5, 1], ", "[1, 1], ", 1)),
+    ("the comment box header is a plain name, not code", c_plain_name, lambda h: h.replace("humanName(es[0])", "nameOf(es[0])", 1)),
+    ("Send shows ◐ SENT for about 1 s, then closes", c_sent_box, lambda h: h.replace('go.textContent = "◐ SENT"', 'go.textContent = "Send"', 1)),
+    ("Claude's arrow is orange and tagged Claude", c_arrow_orange, lambda h: h.replace('style="fill: var(--pc-or)"', 'style="fill: var(--accent)"', 1)),
+    ("a ✔ DONE stamp lands on the changed part before the tour", c_done_stamp, lambda h: h.replace("if (await sentTick()) await sleep(", "if (false) await sleep(", 1)),
+    ("light mode uses the film colors, dark mode keeps Okabe-Ito", c_film_colors, lambda h: h.replace("--pc-or: #FF9F0A;", "--pc-or: #E69F00;", 1)),
+    ("the top bar is icons with aria-label and title; words are hidden by default", c_icon_bar, lambda h: h.replace('id="reqBtn" type="button" aria-expanded="false" aria-label="Requests"', 'id="reqBtn" type="button" aria-expanded="false"', 1)),
+    ("Settings has a saved Show word labels toggle", c_labels_toggle, lambda h: h.replace('id="lblChk"', 'id="lblChkX"', 1)),
     ("a request typed into a running worker is a safe bracketed paste", c_paste, lambda h: h.replace('text.replace(/\\x1b/g, "")', "text", 1)),
     ("Requests reads only the Rows table of changes.md", c_ledger, lambda h: h.replace("if (on && /^##\\s/.test(line)) break;", "", 1)),
     ("every state mark has a shape and a word, not color alone", c_states, lambda h: h.replace('word: "FAILED"', 'word: ""', 1)),

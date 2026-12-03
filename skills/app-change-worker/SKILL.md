@@ -15,7 +15,7 @@ Warning: one worker edits the page at a time. If another worker edits the same a
   python3 tools/ask.py ask "Should the search box sit above the list, or in the top bar?" --point "#list" --choices "Above the list|Top bar" --row 4 --wait 540
   ```
 - Ask one question at a time, 10 to 20 words. ask.py refuses more than 25 words.
-- Add `--point "#css"` when the question is about a part of the screen. The app draws a dashed orange outline and a blue label on it. A name as Point and comment records it (`<button#reqBtn.btn> "Requests"`) also works.
+- Add `--point "#css"` when the question is about a part of the screen. The app draws the orange long-short dash outline and a small orange tag on it. A name as Point and comment records it (`<button#reqBtn.btn> "Requests"`) also works.
 - Add `--choices "A|B"` (2 to 4 short choices) when there are clear options. Without it the app shows a text box.
 - Add `--row N` (the changes.md row), so the question joins that request's thread.
 - Add `--demo "dx,dy,dw,dh"` (pixels) with `--point` to show the idea as a small animation: a ghost of the part moves right and down by dx, dy and grows by dw, dh. For example, `--demo "0,0,0,40"` shows the part 40 px taller. The app also glides Claude's arrow to the part.

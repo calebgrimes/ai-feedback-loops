@@ -14,16 +14,22 @@
   --accent: #0072B2; --ring: #0072B2; --ring-glow: rgb(0 114 178 / .6);
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, Menlo, Consolas, monospace;
+  --pc-blue: #0A84FF; --pc-label: #0A6CFF; --pc-or: #FF9F0A; --pc-wait: #B25000; --pc-waitb: #E08A2E; --pc-ink: #10141C; --pc-on-ink: #FFFFFF; --pc-on-blue: #FFFFFF;
+  --pc-quiet: #5B6577; --pc-ph: #A9B2C2; --pc-field: #F6F9FF; --pc-gb: #CFD6E2; --pc-gt: #39424F; --pc-hi: #FFF1D9; --pc-surf: #FFFFFF; --pc-blue-rgb: 10 132 255; --pc-or-rgb: 255 159 10;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #323B46;
   --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
-  --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark } }
+  --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
+  --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620;
+  --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; } }
 :root[data-theme="dark"] {
   --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #323B46;
   --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
-  --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark }
+  --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
+  --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620;
+  --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -92,46 +98,114 @@ dialog h3 { margin-top: 0; }
 .acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
 .code { font: .78rem/1.4 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0; white-space: pre-wrap; word-break: break-all; user-select: all; }
 
-/* Point and comment */
+/* The top bar shows icons, not words. aria-label and title carry the words; Settings > Show word labels adds them beside each icon. */
+.ibtn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; }
+.ibtn .ic { width: 18px; height: 18px; flex: none; }
+.ibtn .qm { font: 800 17px/1 var(--font); }
+.lb { display: none; }
+body.labels .lb { display: inline; }
+/* Point and comment: the look of the reel film. Colors are the --pc-* tokens (film colors in light, Okabe-Ito in dark).
+   Sizes are the film's sizes divided by about 2.4. Every state has a shape and a word: ◐ SENT, ✔ DONE, ◆ Claude asks. */
 body.pointing, body.pointing * { cursor: crosshair !important; }
 body.pointing .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
-#hl { position: fixed; z-index: 25; pointer-events: none; border: 2px dashed var(--accent); border-radius: 6px; display: none; }
-.pin { position: fixed; z-index: 26; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); color: var(--bg); font: 600 12px/22px var(--mono); text-align: center; pointer-events: none; }
 body.pointing { user-select: none; -webkit-user-select: none; }
-/* Drag select and group select: a drag frame, then one select box with corner handles on each part */
-#marq { position: fixed; z-index: 27; pointer-events: none; border: 1.5px solid var(--accent); background: var(--good-bg); display: none; }
-.selbox { position: fixed; z-index: 26; pointer-events: none; border: 2px solid var(--accent); border-radius: 3px; }
-.selbox i { position: absolute; width: 9px; height: 9px; background: var(--panel); border: 2px solid var(--accent); }
-.selbox i:nth-child(1) { left: -6px; top: -6px; } .selbox i:nth-child(2) { right: -6px; top: -6px; } .selbox i:nth-child(3) { left: -6px; bottom: -6px; } .selbox i:nth-child(4) { right: -6px; bottom: -6px; }
+#pointBtn[aria-pressed="true"] { background: var(--pc-label); border-color: var(--pc-label); color: var(--pc-on-blue); font-weight: 700; }
+/* the hover hint */
+#hl { position: fixed; z-index: 25; pointer-events: none; border: 2px dashed var(--pc-blue); border-radius: 6px; background: rgb(var(--pc-blue-rgb) / .06); display: none; }
+/* the click ring: 25% to 125% and fade, 0.34 s */
+.pcring { position: fixed; z-index: 2147483000; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; border: 3px solid var(--pc-blue); pointer-events: none; animation: pcRing .34s ease-out forwards; }
+@keyframes pcRing { from { transform: scale(.25); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+/* the outline of a picked part: thick dashes on a white halo, light fill, the dashes move slowly, it snaps on 1.2 to 1 in 0.2 s */
+.pcout { position: fixed; z-index: 26; pointer-events: none; overflow: visible; animation: pcSnap .2s cubic-bezier(.34,1.56,.64,1) both; }
+.pcout.still { animation: none; }
+.pcout rect { fill: none; }
+.pcout .halo { stroke: #fff; stroke-opacity: .85; stroke-width: 5.5; }
+.pcout .dash { stroke: var(--pc-blue); stroke-width: 3; stroke-dasharray: 12 7.5; fill: rgb(var(--pc-blue-rgb) / .10); animation: pcMarch .67s linear infinite; }
+.pcout.claude .dash { stroke: var(--pc-or); stroke-dasharray: 19 6 3.4 6; fill: rgb(var(--pc-or-rgb) / .16); animation-name: pcMarchC; animation-duration: 1.2s; }
+.pcout.fade { animation: pcFade .15s forwards; }
+@keyframes pcSnap { from { transform: scale(1.2); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
+@keyframes pcMarch { to { stroke-dashoffset: -19.5; } }
+@keyframes pcMarchC { to { stroke-dashoffset: -34.4; } }
+@keyframes pcFade { to { opacity: 0; } }
+/* the pin: a white ring and a shadow; ◐ marks a note that was sent and waits for its change */
+.pin { position: fixed; z-index: 28; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--pc-blue); color: var(--pc-on-blue); font: 800 14px/26px var(--font); text-align: center; pointer-events: none;
+  box-shadow: 0 0 0 2.5px #fff, 0 4px 10px rgb(3 8 20 / .35); animation: pcPop .2s cubic-bezier(.34,1.56,.64,1) both; }
+.pin.still { animation: none; }
+.pin.fade { animation: pcFade .15s forwards; }
+.pin i { position: absolute; right: -10px; bottom: -10px; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: var(--pc-wait); font: 800 10px/16px var(--font); font-style: normal; box-shadow: 0 0 0 1.5px var(--pc-waitb); }
+@keyframes pcPop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* the pills: "1 part", "Group of 2", "4 selected" */
+.gpill { position: fixed; z-index: 29; pointer-events: none; font: 700 13px var(--font); background: var(--pc-ink); color: var(--pc-on-ink); border-radius: 21px; padding: 5px 12px; white-space: nowrap; box-shadow: 0 6px 16px rgb(3 8 20 / .35); transform-origin: 0 50%; }
+.bump { animation: pcBump .28s ease-out; }
+@keyframes pcBump { 40% { transform: scale(1.16); } }
+/* drag select: the frame, then one select box on each part with eight handles */
+#marq { position: fixed; z-index: 27; pointer-events: none; border: 1.5px solid var(--pc-blue); background: rgb(var(--pc-blue-rgb) / .16); box-shadow: 0 0 0 2px rgb(255 255 255 / .7); display: none; }
+.selbox { position: fixed; z-index: 26; pointer-events: none; border: 2.5px solid var(--pc-blue); border-radius: 3px; background: rgb(var(--pc-blue-rgb) / .07);
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / .8), inset 0 0 0 1.5px rgb(255 255 255 / .8); animation: pcSnapS .2s cubic-bezier(.34,1.56,.64,1) both; }
+.selbox.still { animation: none; }
+@keyframes pcSnapS { from { transform: scale(1.14); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
+.selbox i { position: absolute; width: 10px; height: 10px; margin: -6.5px 0 0 -6.5px; background: #fff; border: 2px solid var(--pc-blue); border-radius: 2.5px; }
+/* the comment box */
+.pcbox { padding: 0; width: min(340px, calc(100vw - 16px)); max-width: none; border: 0; border-radius: 15px; background: var(--pc-surf); transform-origin: 0 0;
+  box-shadow: 0 17px 38px rgb(3 8 20 / .35), 0 0 0 1px rgb(10 20 40 / .12); animation: pcBox .2s .1s cubic-bezier(.34,1.56,.64,1) both; }
+.pcbox.pcsent { animation: none; pointer-events: none; }
+@keyframes pcBox { from { transform: scale(.82); opacity: 0; } 35% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
+.pcbox h3 { margin: 0; padding: 11px 15px 0; font: 600 13px var(--font); color: var(--pc-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcbox h3 b { color: var(--pc-label); font-weight: 700; }
+.pcbox textarea { display: block; width: calc(100% - 26px); margin: 7px 13px 0; padding: 8px 11px; min-height: 46px; resize: none; border: 2px solid var(--pc-blue); border-radius: 9px; background: var(--pc-field); color: var(--ink); caret-color: var(--pc-blue); font: 600 20px/1.16 var(--font); letter-spacing: -.01em; field-sizing: content; max-height: 130px; }
+.pcbox textarea::placeholder { color: var(--pc-ph); }
+.pcbox .err { padding: 0 15px; }
+.pcbox .acts { gap: 8px; margin: 0; padding: 9px 13px 12px; align-items: center; }
+.pcbox .btn { font-weight: 700; font-size: 15px; padding: 6px 15px; border-width: 1.5px; }
+.pcbox .btn.ghost { background: var(--pc-surf); border-color: var(--pc-gb); color: var(--pc-gt); }
+.pcbox .btn:not(.ghost):not(.sent) { background: var(--pc-ink); border-color: var(--pc-ink); color: var(--pc-on-ink); }
+.pcbox .btn.sent { background: var(--pc-surf); border-color: var(--pc-waitb); color: var(--pc-wait); }
+/* the notes chip: white, with an orange ◐; it bumps when a note joins */
+#qSend { background: var(--pc-surf); color: var(--ink); border-color: var(--line); font-weight: 700; box-shadow: 0 4px 12px rgb(3 8 20 / .15); transform-origin: 0 50%; }
+#qSend b { color: var(--pc-wait); font-weight: 800; }
+/* the DONE stamp: white on blue, a white border, turned 5 degrees; it lands 2.2 to 1 in 0.3 s */
+.pcstamp { position: fixed; z-index: 2147483000; pointer-events: none; font: 900 27px var(--font); letter-spacing: .02em; color: var(--pc-on-blue); background: var(--pc-label); border: 2.5px solid #fff; border-radius: 9px; padding: 4px 13px; white-space: nowrap; box-shadow: 0 8px 22px rgb(0 0 0 / .4); transform: translate(-50%, -50%) rotate(-5deg); animation: pcStamp .3s cubic-bezier(.2,.9,.3,1.2) both; }
+.pcstamp.fade { animation: pcFade .3s forwards; }
+@keyframes pcStamp { from { transform: translate(-50%, -50%) rotate(-5deg) scale(2.2); opacity: 0; } 30% { opacity: 1; } to { transform: translate(-50%, -50%) rotate(-5deg) scale(1); opacity: 1; } }
 /* The waiting notes: Edit, ✕ Delete, Send now */
 #qList li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #qList .qsz { display: block; font: 600 .72rem var(--mono); color: var(--muted); }
 #qList textarea { min-height: 60px; }
 .qacts { display: flex; gap: 4px; flex: none; }
 /* Claude asks: the pulse on the part, and the ghost that shows the idea */
+.claude-mark { position: fixed; pointer-events: none; z-index: 2147483646; }
+.claude-mark .pcout { position: absolute; }
 .claude-mark.pulse { animation: askPulse 1s ease-in-out 3; }
-@keyframes askPulse { 50% { outline-offset: 4px; } }
-.claude-ghost { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px dashed #E69F00; border-radius: 6px; background: rgb(230 159 0 / .12); transform-origin: 0 0; }
+@keyframes askPulse { 50% { filter: drop-shadow(0 0 6px var(--pc-or)); } }
+.tagc { position: absolute; font: 800 11px var(--font); background: var(--pc-or); color: #10141C; border-radius: 12px; padding: 2px 8px; white-space: nowrap; }
+.claude-ghost { position: fixed; z-index: 2147483645; pointer-events: none; border: 1.5px dashed var(--pc-or); border-radius: 6px; background: rgb(var(--pc-or-rgb) / .16); transform-origin: 0 0; }
 .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: .85rem; max-width: calc(100vw - 32px); }
 
-/* Claude asks: a small card at the bottom left. The part a question is about gets a dashed orange outline and a blue label. */
-#askPanel { left: 16px; bottom: 16px; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 32; }
+/* Claude asks: a small card at the bottom left. The part a question is about gets the orange long-short dash outline and a small orange tag. */
+#askPanel { left: 16px; bottom: 16px; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 32; border: 3px solid var(--pc-or); border-radius: 15px; padding: 0 15px 12px; transform-origin: 0 100%; box-shadow: 0 17px 38px rgb(3 8 20 / .35); animation: pcBox .2s cubic-bezier(.34,1.56,.64,1) both; }
+#askPanel .top { padding-top: 9px; }
+#askPanel h3 { margin: 0 0 2px; font: 800 13px var(--font); letter-spacing: .02em; color: var(--pc-wait); }
 .askh { margin: 10px 0 4px; font-size: .78rem; color: var(--muted); }
 .askq { border-top: 1px solid var(--line); padding: 8px 0; }
 .askq p { margin: 0 0 6px; }
+.askqt { font: 600 17px/1.14 var(--font); letter-spacing: -.01em; }
 .askq[data-open] .askqt { font-weight: 600; }
 .ask-who { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--muted); }
-.aska { padding-left: 10px; border-left: 3px solid var(--accent); }
+.aska { padding-left: 10px; border-left: 3px solid var(--pc-blue); }
 .aska .ask-who { display: block; }
-.askcs { display: flex; flex-wrap: wrap; gap: 6px; }
-.askc { border: 1px solid var(--accent); background: none; color: var(--accent); border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+.askcs { display: flex; gap: 8px; }
+.askc { flex: 1; min-width: 0; text-align: center; border: 2px solid var(--pc-gb); background: none; color: var(--pc-gt); border-radius: 999px; padding: 6px 8px; font-weight: 700; }
+.askc:hover, .askc:focus-visible { border-color: var(--pc-or); background: var(--pc-hi); color: var(--ink); }
+.askc.ok { background: var(--pc-label); border-color: var(--pc-label); color: var(--pc-on-blue); }
 .askf { display: flex; gap: 6px; }
 .askt { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 4px 8px; }
 .askpt { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 6px; border-radius: 6px; }
 
 /* Claude's pointer: one overlay arrow (not the real mouse). The tour and tools/app_drive.py cursor move it. */
-#claude-cursor { position: fixed; left: 50%; top: 50%; margin: -3px 0 0 -3px; pointer-events: none; z-index: 2147483647; opacity: 0;
-  transition: left .7s cubic-bezier(.3,.7,.3,1), top .7s cubic-bezier(.3,.7,.3,1), opacity .4s; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .4)); }
+#claude-cursor { position: fixed; left: 50%; top: 50%; margin: -2px 0 0 -2px; pointer-events: none; z-index: 2147483647; opacity: 0;
+  transition: left .7s cubic-bezier(.3,.7,.3,1), top .7s cubic-bezier(.3,.7,.3,1), opacity .4s; filter: drop-shadow(0 3px 4px rgb(0 0 0 / .4)); }
+#claude-cursor svg { display: block; }
+#claude-cursor span { position: absolute; left: 22px; top: 32px; font: 800 11px var(--font); background: var(--pc-or); color: #10141C; border-radius: 12px; padding: 2px 8px; white-space: nowrap; }
 
 /* What's new tour and Guide: a blue ring with a glow dims the rest; a fixed nav bar; a card beside the part. */
 #gdRing { position: fixed; z-index: 60; pointer-events: none; border-radius: 10px; border: 3px solid var(--ring);
@@ -174,6 +248,8 @@ body.touring .toast { bottom: 84px; }
 @media (prefers-reduced-motion: reduce) {
   #gdRing, #gdRipple.go { animation: none; }
   .claude-mark.pulse { animation: none; }
+  .pcout, .pcout .dash, .selbox, .pin, .pcstamp, #pop, #askPanel, .bump { animation: none; }
+  .pcring { display: none; }
   #claude-cursor { transition: opacity .2s; }
 }
 
@@ -189,11 +265,11 @@ body.touring .toast { bottom: 84px; }
   </div>
   <h1 id="appName">{{APP_NAME}}</h1>
   <span class="grow"></span>
-  <button class="btn ghost" id="pointBtn" type="button" aria-pressed="false" hidden>Point and comment</button>
-  <button class="btn ghost" id="reqBtn" type="button" aria-expanded="false" hidden>Requests</button>
-  <button class="btn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" title="Notes that wait to go to Claude. Click to edit, delete, or send now." hidden></button>
-  <button class="btn ghost" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden>◆ Questions <span class="badge" id="askBadge" hidden>0</span></button>
-  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" aria-expanded="false">⚙<span class="badge" id="gdBadge" hidden>0</span></button>
+  <button class="btn ghost ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 8.8L12.0 1.5M13.9 9.4L16.7 5.5M15.0 11.0L22.0 8.8M15.0 13.0L19.6 14.5M13.9 14.6L18.2 20.5M12.0 15.2L12.0 20.0M10.1 14.6L5.8 20.5M9.0 13.0L4.4 14.5M9.0 11.0L2.0 8.8M10.1 9.4L7.3 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
+  <button class="btn ghost ibtn" id="reqBtn" type="button" aria-expanded="false" aria-label="Requests" title="Requests" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7l1.8 1.8L9.5 5.5M12.5 7.5H20M4.5 16l1.8 1.8 3.2-3.3M12.5 16.5H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <button class="btn ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
+  <button class="btn ghost ibtn" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
+  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false">⚙<span class="badge" id="gdBadge" hidden>0</span></button>
 </header>
 
 <main id="main">
@@ -225,6 +301,7 @@ body.touring .toast { bottom: 84px; }
     <button class="btn ghost icon" id="tsUp" type="button" aria-label="Larger text">+</button>
     <button class="linkbtn" id="tsReset" type="button">Reset</button>
   </div>
+  <div class="row"><label><input type="checkbox" id="lblChk" autocomplete="off"> Show word labels</label></div>
   <div class="row"><label for="themeSel">Theme</label>
     <select id="themeSel" autocomplete="off"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
   </div>
@@ -250,9 +327,9 @@ body.touring .toast { bottom: 84px; }
 </div>
 
 <!-- Point and comment popover -->
-<div class="pop" id="pop" role="dialog" aria-label="Comment on this part" hidden>
-  <h3>Comment on <span id="pop-what" class="muted"></span></h3>
-  <textarea id="pop-text" autocomplete="off" placeholder="What should change here?"></textarea>
+<div class="pop pcbox" id="pop" role="dialog" aria-label="Comment on this part" hidden>
+  <h3>Comment on <b id="pop-what"></b></h3>
+  <textarea id="pop-text" rows="1" autocomplete="off" placeholder="What should change here?"></textarea>
   <div class="err" id="pop-err"></div>
   <div class="acts"><button class="btn ghost" id="pop-cancel" type="button">Cancel</button><button class="btn" id="pop-go" type="button">Send</button></div>
 </div>
@@ -312,12 +389,12 @@ body.touring .toast { bottom: 84px; }
 <div class="pop" id="gdList" role="dialog" aria-label="What's new" hidden></div>
 <aside id="gdGuide" role="dialog" aria-label="Guide" hidden>
   <div class="top"><h2>Guide</h2><button class="linkbtn" id="gdGuideX" type="button">Close</button></div>
-  <p class="muted" style="margin:4px 12px 8px">Short chapters. Press Show me, and a blue arrow points at the part. Press ? to open or close this guide.</p>
+  <p class="muted" style="margin:4px 12px 8px">Short chapters. Press Show me, and an orange arrow with a Claude tag points at the part. Press ? to open or close this guide.</p>
   <div id="gdChaps"></div>
   <div class="gd-ft"><button class="btn" id="gdQuick" type="button">Take the tour</button></div>
 </aside>
 <div id="gdRipple" aria-hidden="true"></div>
-<div id="claude-cursor" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#0072B2" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+<div id="claude-cursor" aria-hidden="true"><svg width="30" height="43" viewBox="0 0 28 40"><path d="M2 2 L2 31 L9.4 24.2 L14.6 36.6 L19.4 34.5 L14.3 22.4 L24.5 22.4 Z" style="fill: var(--pc-or)" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg><span>Claude</span></div>
 
 <script type="module">
 // ---- basics -----------------------------------------------------------------
@@ -371,6 +448,8 @@ function setupSettings() {
   $("tsUp").onclick = () => { scale += 0.05; applySettings(); };
   $("tsReset").onclick = () => { scale = 1; applySettings(); };
   $("themeSel").onchange = () => { theme = $("themeSel").value; applySettings(); };
+  { const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
+  $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
   $("tourBtn").onclick = gdListOpen;
   $("guideBtn").onclick = () => { popToggle($("gearPop"), $("gearBtn"), false); gdGuideOpen(true); };
   if (location.hash.includes("dark")) theme = "dark"; // for preview screenshots
@@ -703,9 +782,9 @@ function queueBrief(q) {
   return `Batch of ${q.length} change request${q.length > 1 ? "s" : ""}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n`
     + list.map((x, i) => `${i + 1}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`).join("\n\n") + largeRule(list);
 }
-function addNote(text, where, pins) {
-  const x = { text, where, pins: pins || [], size: null, at: new Date().toISOString() };
-  queue.push(x); held = false; saveQueue(); arm(); sizeOf(x);
+function addNote(text, where, pins, sels) {
+  const x = { text, where, pins: pins || [], sels: sels || [], size: null, at: new Date().toISOString() };
+  queue.push(x); held = false; saveQueue(); arm(); sizeOf(x); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
 }
 function saveQueue() { save("queue", queue); renderQueue(); }
 const arm = () => { due = queue.length ? Date.now() + window.__app.sendWait : 0; paintChip(); };
@@ -713,7 +792,10 @@ const waitStops = () => !$("qPop").hidden || !$("pop").hidden || $("chgDlg").ope
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
   c.hidden = !n; if (!n) return;
-  c.textContent = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
+  const s = Math.max(0, Math.ceil((due - Date.now()) / 1000));
+  const t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${s} s`; // the words: title and aria-label
+  const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n} · ${s} s`;       // the bar shows only the shape and the numbers
+  if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(...(short[0] === "◐" ? [el("b", null, "◐"), short.slice(1)] : [short])); c.replaceChildren(qt, el("span", "lb", "Notes")); } // the ◐ is orange
 }
 function sendTick() {
   if (due && !sending && waitStops()) due = Date.now() + window.__app.sendWait; // the wait starts again when the person closes the list
@@ -724,7 +806,12 @@ function sendTick() {
 async function sendAll() { // 0.4.1: every note is sized before it goes, even one added before full access
   if (sending || !queue.length) return;
   const q = queue.slice(); sending = true; due = 0; $("qErr").textContent = ""; paintChip();
-  try { await Promise.all(q.map(sizeOf)); sentNote(await startChange(queueBrief(q), "")); queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); } // clear only what went, only after it went
+  try {
+    await Promise.all(q.map(sizeOf)); const st = await ledgerStat().catch(() => ({ done: 0 }));
+    sentNote(await startChange(queueBrief(q), ""));
+    const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done, no: queue.indexOf(x) + 1 }))); save("sent", sent); // the pins keep ◐ until DONE
+    queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue();
+  } // clear only what went, only after it went
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); popToggle($("qPop"), $("qSend"), true); }
   finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
 }
@@ -745,10 +832,55 @@ function renderQueue() {
   }));
   drawPins(); paintChip();
 }
-// Pins come from the list, so a deleted note takes its pins with it.
+// The marks of every note that has not finished: an outline and a pin on each of its parts. They come from the lists, so a deleted note takes
+// its marks with it. A note that was sent shows ◐ on its pin until its change is DONE.
 function drawPins() {
-  document.querySelectorAll(".pin").forEach((p) => p.remove());
-  queue.forEach((x, i) => (x.pins || []).forEach(([px, py]) => { const pin = el("div", "pin", String(i + 1)); pin.style.left = px + "px"; pin.style.top = py + "px"; document.body.append(pin); }));
+  document.querySelectorAll(".pcm").forEach((p) => p.remove());
+  const paint = (x, n, wait) => {
+    const es = (x.sels || []).map((q) => { try { return document.querySelector(q); } catch { return null; } });
+    (x.sels?.length ? x.sels : x.pins || []).forEach((_, k) => {
+      const e = es[k], r = e?.isConnected ? e.getBoundingClientRect() : null;
+      if (r && r.width && r.height) { const o = outlineBox(e); o.classList.add("pcm", "still"); document.body.append(o); }
+      const at = r && r.width ? [Math.min(innerWidth - 8, r.right), Math.max(8, r.top)] : (x.pins || [])[k];
+      if (!at) return;
+      const pin = el("div", "pin pcm still", String(n)); if (wait) pin.append(el("i", null, "◐"));
+      pin.style.left = at[0] + "px"; pin.style.top = at[1] + "px"; document.body.append(pin);
+    });
+  };
+  sent.forEach((x) => paint(x, x.no, true));
+  queue.forEach((x, i) => paint(x, i + 1, false));
+}
+// Notes that were sent wait here (saved) until the change is DONE. The change is DONE when changes.md shows more DONE rows than at the send and no open row.
+// shortcut: a batch is matched to the ledger by counting, not by id (the worker briefs have no note id); upgrade if the brief gets a note id per row.
+let sent = load("sent", []); sent = Array.isArray(sent) ? sent.filter((x) => x && typeof x.text === "string") : [];
+async function ledgerStat() {
+  const rows = parseLedger(await D.fs.readFile(APP_DIR + "/changes.md", "utf8").catch(() => ""));
+  return { done: rows.filter((r) => ledgerState(r.status) === "done").length, open: rows.filter((r) => !["done", "failed"].includes(ledgerState(r.status))).length };
+}
+// The DONE stamp lands on the changed part (2.2 to 1 in 0.3 s), then the marks of that batch fade.
+async function landDone(notes) {
+  const rm = gdRM(); let k = 0;
+  for (const x of notes.slice(0, 1)) { // one stamp for the batch, on the first note's part, as in the film
+    const e = (x.sels || []).map((q) => { try { return document.querySelector(q); } catch { return null; } }).find((n) => n?.isConnected && n.getBoundingClientRect().width);
+    const r = e?.getBoundingClientRect(), st = el("div", "pcstamp", "✔ DONE");
+    Object.assign(st.style, { left: (r ? Math.min(innerWidth - 80, Math.max(80, r.right - 20)) : innerWidth / 2) + "px", top: (r ? Math.max(30, r.top + 6) : 120) + "px", animationDelay: k++ * 0.15 + "s" });
+    document.body.append(st);
+    setTimeout(() => { st.classList.add("fade"); st.style.animationDelay = "0s"; setTimeout(() => st.remove(), 320); }, rm ? 1800 : 2000 + k * 150);
+  }
+  setTimeout(() => { document.querySelectorAll(".pcm").forEach((m) => m.classList.add("fade")); }, rm ? 0 : 300);
+  sent = sent.filter((x) => !notes.includes(x)); save("sent", sent);
+  await sleep(rm ? 50 : 500); drawPins();
+}
+let sentBusy = false;
+async function sentTick() { // true when a DONE stamp landed
+  if (sentBusy || !sent.length || !D?.fs) return false;
+  sentBusy = true;
+  try {
+    const st = await ledgerStat();
+    const batches = [...new Set(sent.filter((x) => st.done > x.done0 && st.open === 0).map((x) => x.b))];
+    for (const b of batches) await landDone(sent.filter((x) => x.b === b));
+    return batches.length > 0;
+  } catch { return false; } finally { sentBusy = false; }
 }
 // A quick model (Haiku) marks each note small or large, so the worker gets the large ones first. It runs with no tools,
 // no settings and no MCP servers. If it fails or is slow, the note goes with no mark: the send never waits for it.
@@ -765,32 +897,82 @@ function setupQueue() {
   $("qNow").onclick = () => { held = false; sendAll(); };
   if (queue.length) arm(); // notes from the last visit wait their full time again
   setInterval(sendTick, 250);
+  setInterval(() => { sentTick().then((d) => { if (d) sleep(gdRM() ? 100 : 1900).then(gdAuto); }); }, 1000); // DONE: the stamp first, then the What's new tour
   renderQueue();
   window.__app.notes = { list: () => queue, sendNow: sendAll, due: () => due };
 }
 
-// Point and comment: click a part, write a note, click Send. Drag a frame over parts, or Shift-click parts, to comment on a group:
-// each part gets its own select box. The note waits in the list above.
-let pointing = false, popTarget = null, group = [], drag = null, ateClick = false;
+// Point and comment: click a part, write a note, click Send. Drag a frame over parts, or Shift-click parts, to comment on a group.
+// A click gives the part a dashed outline and a pin. A drag gives each part a select box with eight handles. The note waits in the list above.
+let pointing = false, popTarget = null, group = [], drag = null, ateClick = false, pillN = 0;
+// The code name of a part: it goes in the brief to the worker (the worker needs it to find the part), never on screen.
 function nameOf(e) {
   const t = (e.getAttribute?.("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
   return `<${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.classList?.length ? "." + [...e.classList].join(".") : ""}>${t ? ` "${t}"` : ""}`;
 }
-// The kit's own overlays are never a part to comment on.
-const KIT_UI = "#pop, #pointBtn, #qSend, #qPop, #hl, #marq, .pin, .selbox, .claude-mark, .claude-ghost, #claude-cursor, #gdRing, #gdRipple, #gdNav, #gdCard, .toast, dialog";
-const mine = (t) => !!t.closest?.(KIT_UI);
-function drawBoxes() {
-  document.querySelectorAll(".selbox").forEach((b) => b.remove());
-  for (const g of group) {
-    const r = g.el.getBoundingClientRect(), b = el("div", "selbox");
-    Object.assign(b.style, { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px" });
-    b.append(el("i"), el("i"), el("i"), el("i")); document.body.append(b);
+// The plain name of a part, for the comment box: its label, or its first words, or a role word. Never code.
+const ROLES = { BUTTON: "button", A: "link", IMG: "image", SVG: "graphic", CANVAS: "graphic", VIDEO: "video", INPUT: "field", TEXTAREA: "text field", SELECT: "menu", UL: "list", OL: "list", LI: "list item", TABLE: "table", FORM: "form", NAV: "menu bar", HEADER: "header", FOOTER: "footer", MAIN: "page", SECTION: "section", ARTICLE: "section", ASIDE: "panel", P: "paragraph", H1: "heading", H2: "heading", H3: "heading", H4: "heading", H5: "heading", H6: "heading", SPAN: "text", LABEL: "label" };
+const roleOf = (e) => ROLES[e.tagName] || "part";
+function humanName(e) {
+  const clean = (v) => String(v || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
+  const lab = clean(e.getAttribute?.("aria-label") || e.getAttribute?.("alt") || e.getAttribute?.("title") || e.getAttribute?.("placeholder"));
+  if (lab) return lab.length > 28 ? lab.slice(0, 27) + "…" : lab;
+  const words = clean(e.textContent).split(" ").filter(Boolean);
+  if (words.length && e.children.length < 2 && !/^(UL|OL|TABLE|FORM|NAV|MAIN|SECTION|ARTICLE|ASIDE|HEADER|FOOTER)$/.test(e.tagName)) { const t = words.slice(0, 3).join(" "); return t.length > 28 ? t.slice(0, 27) + "…" : t + (words.length > 3 ? "…" : ""); }
+  return roleOf(e);
+}
+// A short CSS selector that finds a part again later (an id, or a path of child positions). The pins and the DONE stamp use it.
+function selOf(e) {
+  const path = [];
+  let n = e;
+  for (; n && n !== document.body && n.parentElement; n = n.parentElement) {
+    if (n.id && /^[\w-]+$/.test(n.id)) { path.unshift("#" + n.id); return path.join(" > "); }
+    path.unshift(`${n.tagName.toLowerCase()}:nth-child(${[...n.parentElement.children].indexOf(n) + 1})`);
   }
+  return "body > " + path.join(" > ");
+}
+// The kit's own overlays are never a part to comment on.
+const KIT_UI = "#pop, .pcbox, #pointBtn, #qSend, #qPop, #hl, #marq, .pin, .pcout, .pcx, .pcm, .pcring, .pcstamp, .gpill, .selbox, .claude-mark, .claude-ghost, #claude-cursor, #gdRing, #gdRipple, #gdNav, #gdCard, .toast, dialog";
+const mine = (t) => !!t.closest?.(KIT_UI);
+// The outline of a part: a rounded shape that follows the part's own corners. claude: the orange long-short dashes. local: placed inside its parent.
+function outlineBox(e, cls, local) {
+  const r = e.getBoundingClientRect(), p = 6, w = r.width + 2 * p, h = r.height + 2 * p, rad = getComputedStyle(e).borderTopLeftRadius;
+  const rx = Math.min(rad.includes("%") ? (parseFloat(rad) / 100) * Math.min(r.width, r.height) + p : (parseFloat(rad) || 0) + p, Math.min(w, h) / 2);
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", "pcout " + (cls || "")); s.setAttribute("width", w); s.setAttribute("height", h);
+  s.style.left = local ? "0" : r.left - p + "px"; s.style.top = local ? "0" : r.top - p + "px";
+  for (const c of ["halo", "dash"]) { const q = document.createElementNS("http://www.w3.org/2000/svg", "rect"); q.setAttribute("class", c); q.setAttribute("width", w); q.setAttribute("height", h); q.setAttribute("rx", rx); s.append(q); }
+  return s;
+}
+// The picked parts: an outline and a pin on each (a click), or a select box with eight handles (a drag), and one pill with the count.
+function drawBoxes() {
+  document.querySelectorAll(".pcx").forEach((b) => b.remove());
+  for (const g of group) {
+    const r = g.el.getBoundingClientRect(); let b;
+    if (g.drag) {
+      b = el("div", "selbox"); Object.assign(b.style, { left: r.left - 3.5 + "px", top: r.top - 3.5 + "px", width: r.width + 7 + "px", height: r.height + 7 + "px" });
+      [[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]].forEach(([x, y]) => { const i = el("i"); i.style.left = x * 100 + "%"; i.style.top = y * 100 + "%"; b.append(i); });
+    } else {
+      b = outlineBox(g.el);
+      const pin = el("div", "pin pcx" + (g.shown ? " still" : ""), String(queue.length + 1)); Object.assign(pin.style, { left: Math.min(innerWidth - 8, r.right) + "px", top: Math.max(8, r.top) + "px" }); document.body.append(pin);
+    }
+    b.classList.add("pcx"); if (g.shown) b.classList.add("still"); g.shown = true; document.body.append(b);
+  }
+  drawPill();
+}
+function drawPill() {
+  document.querySelectorAll(".gpill").forEach((b) => b.remove());
+  if (!group.length) { pillN = 0; return; }
+  const n = group.length, rs = group.map((g) => g.el.getBoundingClientRect()), left = Math.min(...rs.map((r) => r.left)), top = Math.min(...rs.map((r) => r.top));
+  const p = el("div", "gpill", group.some((g) => g.drag) ? `${n} selected` : n === 1 ? "1 part" : `Group of ${n}`);
+  Object.assign(p.style, { left: Math.max(8, left) + "px", top: Math.max(8, top - 34) + "px" }); if (pillN && n !== pillN) p.classList.add("bump");
+  pillN = n; document.body.append(p);
 }
 const clearGroup = () => { group = []; drawBoxes(); };
+function ring(x, y) { const r = el("div", "pcring"); Object.assign(r.style, { left: x + "px", top: y + "px" }); document.body.append(r); setTimeout(() => r.remove(), 400); }
 function setPointing(on) {
   pointing = on; document.body.classList.toggle("pointing", on);
-  $("pointBtn").setAttribute("aria-pressed", String(on)); $("pointBtn").textContent = on ? "✔ Pointing: click or drag over parts (Esc ends)" : "Point and comment";
+  $("pointBtn").setAttribute("aria-pressed", String(on)); $("pointBtn").title = on ? "✔ Pointing: click or drag over parts (Esc ends)" : "Point and comment"; $("pointBtn").querySelector(".lb").textContent = on ? "✔ Pointing" : "Point and comment";
   if (!on) { $("pop").hidden = true; $("hl").style.display = "none"; $("marq").style.display = "none"; drag = null; clearGroup(); }
 }
 // The parts fully inside the frame, outermost first: a part whose parent is also inside counts as part of that parent.
@@ -803,14 +985,24 @@ function partsIn(m) {
   return [...inside].filter((e) => !inside.has(e.parentElement)).slice(0, 30);
 }
 function openPop(x, y) {
-  const names = group.map((g) => nameOf(g.el));
-  popTarget = { what: names.join(" + "), pins: group.map((g) => [g.x, g.y]) };
-  $("pop-what").textContent = names.length === 1 ? names[0] : `${names.length} parts: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ", …" : ""}`;
+  const names = group.map((g) => nameOf(g.el)), es = group.map((g) => g.el), same = es.length > 1 && es.every((e) => roleOf(e) === roleOf(es[0])) && roleOf(es[0]) !== "part";
+  popTarget = { what: names.join(" + "), pins: group.map((g) => [g.x, g.y]), sels: es.map(selOf) };
+  $("pop").dataset.what = popTarget.what; // the code names, for the brief and the tests
+  $("pop-what").textContent = es.length === 1 ? humanName(es[0]) : `${es.length} ${same ? roleOf(es[0]) + "s" : "parts"}`;
   $("pop-err").textContent = ""; $("pop-text").value = "";
   const pop = $("pop"); pop.hidden = false;
   pop.style.left = Math.max(8, Math.min(x, innerWidth - pop.offsetWidth - 8)) + "px";
   pop.style.top = Math.max(8, Math.min(y + 12, innerHeight - pop.offsetHeight - 8)) + "px";
   $("pop-text").focus();
+}
+// Send: the box shows ◐ SENT for about 1 s, then closes. The note is already in the list; this copy of the box is only a picture.
+function flashSent(text) {
+  const c = $("pop").cloneNode(true);
+  c.removeAttribute("id"); c.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id")); c.classList.add("pcsent"); c.hidden = false;
+  c.querySelector("textarea").value = text; c.querySelector("textarea").readOnly = true;
+  c.querySelector(".btn.ghost").hidden = true; c.querySelector(".err").textContent = "";
+  const go = c.querySelector(".btn:not(.ghost)"); go.className = "btn sent"; go.textContent = "◐ SENT";
+  document.body.append(c); setTimeout(() => c.remove(), 1000);
 }
 function setupPointing() {
   $("pointBtn").onclick = () => setPointing(!pointing);
@@ -834,7 +1026,7 @@ function setupPointing() {
     if (!pointing || !d?.moved) return;
     ateClick = true; setTimeout(() => { ateClick = false; }, 0); // the click that ends a drag is not a click on a part
     const m = $("marq").getBoundingClientRect(); $("marq").style.display = "none";
-    for (const e of partsIn(m)) if (!group.some((g) => g.el === e)) { const r = e.getBoundingClientRect(); group.push({ el: e, x: r.left + r.width / 2, y: r.top + r.height / 2 }); }
+    for (const e of partsIn(m)) if (!group.some((g) => g.el === e)) { const r = e.getBoundingClientRect(); group.push({ el: e, x: r.left + r.width / 2, y: r.top + r.height / 2, drag: true }); }
     drawBoxes();
     if (group.length && !ev.shiftKey) openPop(ev.clientX, ev.clientY);
   }, true);
@@ -842,6 +1034,7 @@ function setupPointing() {
     if (!pointing || mine(ev.target)) return;
     ev.preventDefault(); ev.stopPropagation();
     if (ateClick || !$("pop").hidden) return;
+    ring(ev.clientX, ev.clientY);
     const i = group.findIndex((g) => g.el === ev.target);
     if (ev.shiftKey) { if (i >= 0) group.splice(i, 1); else group.push({ el: ev.target, x: ev.clientX, y: ev.clientY }); drawBoxes(); return; } // Shift: build a group
     if (i < 0) group.push({ el: ev.target, x: ev.clientX, y: ev.clientY });
@@ -856,10 +1049,14 @@ function setupPointing() {
   $("pop-go").onclick = () => {
     const text = $("pop-text").value.trim(), t = popTarget;
     if (!text) { $("pop-err").textContent = "Write the comment first."; return; }
-    addNote(text, t.what, t.pins);
+    flashSent(text);
+    addNote(text, t.what, t.pins, t.sels);
     $("pop").hidden = true; clearGroup();
     toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
+  let pinRaf = 0; // the marks follow their parts when the page scrolls or resizes
+  const follow = () => { if (pinRaf) return; pinRaf = requestAnimationFrame(() => { pinRaf = 0; drawPins(); if (group.length) drawBoxes(); }); };
+  addEventListener("resize", follow); addEventListener("scroll", follow, true);
 }
 
 // Change this app…: one dialog, from the right-click menu or the gear. Send puts the note in the same waiting list.
@@ -954,17 +1151,15 @@ function askSel(point) {
 function askTarget(point) {
   try { return [...document.querySelectorAll(askSel(point))].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || null; } catch { return null; }
 }
-// The same dashed orange outline and blue label as tools/app_drive.py mark.
+// The part a question is about: the orange long-short dash outline, a light orange fill, and a small orange tag. Same as tools/app_drive.py mark.
 function askMark(q, label = "Claude asks about this", ms = 6000) {
   const e = askTarget(q.point);
   if (!e) { if (!q.quiet) toast("◆ The part this question is about is not on screen now."); return false; }
   e.scrollIntoView({ block: "nearest", inline: "nearest" });
-  const r = e.getBoundingClientRect(), box = el("div", "claude-mark"), t = el("div", null, "◆ " + label);
-  Object.assign(box.style, { position: "fixed", left: r.left - 4 + "px", top: r.top - 4 + "px", width: r.width + 8 + "px", height: r.height + 8 + "px",
-    outline: "3px dashed #E69F00", borderRadius: "6px", pointerEvents: "none", zIndex: 2147483646 });
-  Object.assign(t.style, { position: "absolute", ...(r.left + 230 > innerWidth ? { right: "0" } : { left: "0" }), top: r.top > 30 ? "-28px" : "calc(100% + 4px)", background: "#0072B2", color: "#fff",
-    font: "600 13px system-ui", padding: "3px 8px", borderRadius: "4px", whiteSpace: "nowrap" });
-  box.append(t); document.body.append(box); setTimeout(() => box.remove(), ms);
+  const r = e.getBoundingClientRect(), box = el("div", "claude-mark"), t = el("div", "tagc", "◆ " + label);
+  Object.assign(box.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
+  Object.assign(t.style, r.left + 230 > innerWidth ? { right: "0" } : { left: "0" }); t.style.top = r.top > 36 ? "-26px" : "calc(100% + 6px)";
+  box.append(outlineBox(e, "claude", true), t); document.body.append(box); setTimeout(() => box.remove(), ms);
   box.classList.add("pulse"); askShow(r, q.demo);
   return true;
 }
@@ -1012,7 +1207,7 @@ async function askRender() {
       if (q.answer != null) { const a = el("p", "aska"); a.append(el("span", "ask-who", "You"), el("span", null, String(q.answer))); box.append(a); }
       else if (Array.isArray(q.choices) && q.choices.length) {
         const cs = el("div", "askcs");
-        for (const c of q.choices.slice(0, 4)) { const b = el("button", "askc", String(c)); b.type = "button"; b.onclick = () => askAnswer(q.id, String(c)); cs.append(b); }
+        for (const c of q.choices.slice(0, 4)) { const b = el("button", "askc", String(c)); b.type = "button"; b.onclick = () => { b.classList.add("ok"); b.textContent = "✔ " + c; setTimeout(() => askAnswer(q.id, String(c)), gdRM() ? 0 : 250); }; cs.append(b); }
         box.append(cs);
       } else {
         const f = el("form", "askf"), i = el("input", "askt"), s = el("button", "btn", "Send");
@@ -1150,6 +1345,8 @@ function setupConnect() {
 }
 function setupFeedback() {
   for (const id of ["pointBtn", "reqBtn"]) $(id).hidden = false;
+  const reqCount = async () => { const st = await ledgerStat().catch(() => null); if (!st) return; $("reqBadge").hidden = !st.open; $("reqBadge").textContent = String(st.open); $("reqBtn").title = $("reqBtn").ariaLabel = st.open ? `Requests: ${st.open} open` : "Requests"; };
+  reqCount(); setInterval(reqCount, 3000);
   $("reqBtn").addEventListener("click", () => { if (!$("reqPop").hidden) showRequests(); });
   setupQueue(); setupPointing(); setupChange(); setupComments(); setupAsk(); setupConnect();
 }
@@ -1195,6 +1392,7 @@ async function startApp() {
   setupFeedback();
   if (!CLAUDE) toast("◆ Claude Code was not found. Feedback controls need the claude command on this computer.");
   startAppContent();
+  if (await sentTick()) await sleep(gdRM() ? 100 : 1900); // a change that finished while the app reloaded: the stamp lands first, then the tour
   gdAuto();
 }
 async function boot() {
