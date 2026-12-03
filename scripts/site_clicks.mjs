@@ -20,6 +20,9 @@ execFileSync("python3", [join(here, "site_review.py"), "make", "--site", site, "
 cpSync(site, join(out, "site"), { recursive: true });
 // Each break damages one feature in a copy of the page; its check (the name on the right) must then fail.
 const BREAKS = [
+  ["body.labels .lb{display:inline}", "body.labels .lb{display:none}", "the toggle shows the words"],
+  [".lb{display:none}", ".lb{display:inline}", "the bar shows no words by default"],
+  ['aria-label="Point and comment" title="Point and comment">', 'title="Point and comment">', "each icon button has an aria-label"],
   ['if (ready) sendAll(); else', 'if (false) sendAll(); else', "the notes go by themselves after the wait"],
   ["rm.onclick = () => { queue.splice(i, 1); saveQueue(); };", "rm.onclick = () => {};", "✕ Delete removes the note and its pin"],
   [".filter((e) => !inside.has(e.parentElement))", "", "a part inside a picked part is not picked again"],
@@ -43,17 +46,22 @@ function preview(brk, granted) { // the fake desktop layer and a stand-in for wi
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
 const F = 'document.querySelector("iframe").contentDocument';
 const steps = [
+  check("the bar shows no words by default: only icons, counts, and numbers", `["pointBtn", "reqBtn", "gearBtn"].every((id) => !/[A-Za-z]{3,}/.test(document.getElementById(id).innerText))`),
   `eval=__review.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`, "wait=400",
   "clicktext=Point and comment", "click=frame:#title", "type=#popText::Make the title bigger",
   check("the comment box names the part in plain words, no code", `(() => { const t = document.getElementById("popWhat").textContent; return t.length > 0 && !t.includes("<") && !t.includes("#") && document.getElementById("pop").dataset.what.includes("<h1#title") && !!${F}.querySelector(".__rv-out.__rv-pick") && document.querySelector(".gpill").textContent === "1 part"; })()`),
   "click=#popGo",
+  check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".btn:not(.sent)").hidden && document.getElementById("pop").hidden; })()`),
-  check("one Send: the note waits, the chip counts down, and a pin shows in the page", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").textContent) && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
+  check("one Send: the note waits, the chip counts down, and a pin shows in the page", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
   "wait=2300",
-  check("without full access the timer asks for one click, and starts nothing", `document.getElementById("qSend").textContent === "● Click to send 1 note" && __bg.length === 0`),
+  check("without full access the timer asks for one click, and starts nothing", `document.getElementById("qSend").title === "● Click to send 1 note" && __bg.length === 0`),
   "click=#qSend", "wait=700",
   check("notes added before full access are sized before they go", `__bg.length === 1 && __bg[0].includes("(large)")`),
   check("that click sends the note to ONE new worker, with the ask.py rule in its brief", `__runs.filter((r) => r.startsWith("claude --bg -n Test Site change")).length === 1 && __bg[0].includes("Make the title bigger") && __bg[0].includes("/ask.py ask") && document.getElementById("qSend").hidden`),
+  `eval=(document.getElementById("lblChk").click(), "ok")`,
+  check("the toggle shows the words: Show word labels puts a word beside each icon", `document.body.classList.contains("labels") && /Point/.test(document.getElementById("pointBtn").innerText) && document.getElementById("reqBtn").innerText.includes("Requests") && document.getElementById("qSend").innerText.includes("Notes")`),
+  `eval=(document.getElementById("lblChk").click(), "ok")`,
   check("the pin keeps ◐ until the change is DONE", `${F}.querySelectorAll(".__rv-pin i").length === 1`),
   // The worker marks its row DONE: the stamp lands on the part (Site Review has no tour), then the marks fade.
   `eval=window.__ledger = "# L\\n\\n## Rows\\n| # | Request | Status | Where |\\n|---|---|---|---|\\n| 1 | Make the title bigger | DONE abc1234 | |\\n", "ok"`, "wait=1600",
@@ -64,7 +72,7 @@ const steps = [
   "click=frame:#title", "type=#popText::Edit me", "click=#popGo", "wait=400",
   check("after full access the Haiku size check marks each note", `__sizeAsks.length >= 2 && __review.queue().every((x) => x.size === "large")`),
   "click=#qSend", "wait=2300",
-  check("the wait stops while the list is open", `__ptySpawns === 0 && __runs.filter((r) => r.includes("--bg")).length === 1 && document.getElementById("qSend").textContent === "⏸ 2 notes wait"`),
+  check("the wait stops while the list is open", `__ptySpawns === 0 && __runs.filter((r) => r.includes("--bg")).length === 1 && document.getElementById("qSend").title === "⏸ 2 notes wait"`),
   `click=[aria-label="Delete note 1"]`,
   check("✕ Delete removes the note and its pin", `__review.queue().length === 1 && __review.queue()[0].text === "Edit me" && ${F}.querySelectorAll(".__rv-pin").length === 1`),
   `click=[aria-label="Edit note 1"]`, `eval=(document.querySelector("#qList textarea") || {}).value = "The title in blue", "ok"`, `click=[aria-label="Edit note 1"]`,

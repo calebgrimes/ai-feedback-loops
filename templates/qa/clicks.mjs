@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
 const steps = [
   check("the app starts inside the fake desktop app", `!document.getElementById("app").hidden && !document.getElementById("pointBtn").hidden`),
+  check("the bar shows no words by default: only icons, counts, and numbers", `["pointBtn", "reqBtn", "gearBtn"].every((id) => !/[A-Za-z]{3,}/.test(document.getElementById(id).innerText))`),
   `eval=__app.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`,
   "clicktext=Point and comment",
   "click=#starter h2",
@@ -17,13 +18,15 @@ const steps = [
   check("the comment box names the part in plain words, no code", `(() => { const t = document.getElementById("pop-what").textContent; return t.length > 0 && !t.includes("<") && !t.includes("#") && document.getElementById("pop").dataset.what.startsWith("<h2") && !!document.querySelector(".pcout.pcx") && !!document.querySelector(".gpill") && document.querySelector(".gpill").textContent === "1 part"; })()`),
   "click=#pop-go",
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".ghost").hidden && document.getElementById("pop").hidden; })()`),
-  check("one Send: the note waits, the chip counts down, and a pin shows", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").textContent) && document.querySelectorAll(".pin").length === 1 && __bg.length === 0 && !document.getElementById("c-queue")`),
+  check("one Send: the note waits, the chip counts down, and a pin shows", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && document.querySelectorAll(".pin").length === 1 && __bg.length === 0 && !document.getElementById("c-queue")`),
+  check("the notes chip is an icon with the count and the countdown, and no words", `/^◐ 1 · \\d s$/.test(document.getElementById("qSend").innerText.trim()) && !/[A-Za-z]{3,}/.test(document.getElementById("qSend").innerText)`),
+  check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "askBtn", "qSend", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
   "wait=300",
   check("the Haiku size check runs with no tools and marks the note", `__runs.some((r) => r.startsWith("claude -p --model haiku --tools  --no-session-persistence")) && __app.notes.list()[0].size === "large"`),
   // a second note, then the list: edit one, delete one. The wait stops while the list is open.
   "click=#starter p", "type=#pop-text::Delete me", "click=#pop-go",
   "click=#qSend", "wait=2500",
-  check("the wait stops while the list is open", `__bg.length === 0 && document.getElementById("qSend").textContent === "⏸ 2 notes wait"`),
+  check("the wait stops while the list is open", `__bg.length === 0 && document.getElementById("qSend").title === "⏸ 2 notes wait"`),
   `click=[aria-label="Delete note 2"]`,
   check("✕ Delete removes the note and its pin", `__app.notes.list().length === 1 && document.querySelectorAll(".pin").length === 1 && !document.getElementById("qList").textContent.includes("Delete me")`),
   `click=[aria-label="Edit note 1"]`,
@@ -57,7 +60,7 @@ const steps = [
   "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Another change", "click=#pop-go", "key=Escape",
   "wait=2500",
   check("the ◐ SENT picture closes after about 1 s", `document.querySelectorAll(".pcsent").length === 0`),
-  check("a failed send holds the note and shows why", `__ptySpawns === 1 && document.getElementById("qSend").textContent === "✖ 1 note not sent" && document.getElementById("qErr").textContent.includes("waits on a question")`),
+  check("a failed send holds the note and shows why", `__ptySpawns === 1 && document.getElementById("qSend").title === "✖ 1 note not sent" && document.getElementById("qErr").textContent.includes("waits on a question")`),
   `eval=window.__n = __runs.length, "ok"`, "wait=2500",
   check("a held note is not sent again by the timer", `__runs.length === __n`),
   "click=#qClear",
@@ -112,6 +115,10 @@ const steps = [
   "key=q",
   check("Q opens the card again", `!document.getElementById("askPanel").hidden`),
   "key=q",
+  `eval=(document.getElementById("lblChk").click(), "ok")`,
+  check("the toggle shows the words: Show word labels puts a word beside each icon", `document.body.classList.contains("labels") && document.getElementById("pointBtn").innerText.includes("Point and comment") && document.getElementById("reqBtn").innerText.includes("Requests") && document.getElementById("askBtn").innerText.includes("Questions")`),
+  `eval=(document.getElementById("lblChk").click(), "ok")`,
+  check("and turning it off takes the words away again", `!document.body.classList.contains("labels") && !/[A-Za-z]{3,}/.test(document.getElementById("pointBtn").innerText)`),
   // The What's new tour: nav bar, ring, Claude's arrow, keys, Show it, the catch-up list, and the Guide.
   check("every item starts unseen, and the gear shows the count", `__app.guide.unseen().length === __app.guide.newest().length && document.getElementById("gdBadge").textContent === String(__app.guide.newest().length)`),
   `eval=__app.guide.start({ items: __app.guide.newest() }), "ok"`,
@@ -139,6 +146,9 @@ const steps = [
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
+  ["body.labels .lb { display: inline; }", "body.labels .lb { display: none; }", "the toggle shows the words"],
+  [".lb { display: none; }", ".lb { display: inline; }", "the bar shows no words by default"],
+  ['aria-label="Point and comment" title="Point and comment" hidden>', 'title="Point and comment" hidden>', "each icon button has an aria-label"],
   ['[[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]].forEach(', "[[0, 0], [1, 0], [1, 1], [0, 1]].forEach(", "each select box sits on its part, with EIGHT handles"],
   ["? humanName(es[0]) :", "? nameOf(es[0]) :", "the comment box names the part in plain words"],
   ['go.className = "btn sent"; go.textContent = "◐ SENT";', 'go.className = "btn"; go.textContent = "Send";', "Send shows ◐ SENT"],

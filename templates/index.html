@@ -98,6 +98,12 @@ dialog h3 { margin-top: 0; }
 .acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
 .code { font: .78rem/1.4 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0; white-space: pre-wrap; word-break: break-all; user-select: all; }
 
+/* The top bar shows icons, not words. aria-label and title carry the words; Settings > Show word labels adds them beside each icon. */
+.ibtn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; }
+.ibtn .ic { width: 18px; height: 18px; flex: none; }
+.ibtn .qm { font: 800 17px/1 var(--font); }
+.lb { display: none; }
+body.labels .lb { display: inline; }
 /* Point and comment: the look of the reel film. Colors are the --pc-* tokens (film colors in light, Okabe-Ito in dark).
    Sizes are the film's sizes divided by about 2.4. Every state has a shape and a word: ◐ SENT, ✔ DONE, ◆ Claude asks. */
 body.pointing, body.pointing * { cursor: crosshair !important; }
@@ -259,11 +265,11 @@ body.touring .toast { bottom: 84px; }
   </div>
   <h1 id="appName">{{APP_NAME}}</h1>
   <span class="grow"></span>
-  <button class="btn ghost" id="pointBtn" type="button" aria-pressed="false" hidden>Point and comment</button>
-  <button class="btn ghost" id="reqBtn" type="button" aria-expanded="false" hidden>Requests</button>
-  <button class="btn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" title="Notes that wait to go to Claude. Click to edit, delete, or send now." hidden></button>
-  <button class="btn ghost" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden>◆ Questions <span class="badge" id="askBadge" hidden>0</span></button>
-  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" aria-expanded="false">⚙<span class="badge" id="gdBadge" hidden>0</span></button>
+  <button class="btn ghost ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 8.8L12.0 1.5M13.9 9.4L16.7 5.5M15.0 11.0L22.0 8.8M15.0 13.0L19.6 14.5M13.9 14.6L18.2 20.5M12.0 15.2L12.0 20.0M10.1 14.6L5.8 20.5M9.0 13.0L4.4 14.5M9.0 11.0L2.0 8.8M10.1 9.4L7.3 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
+  <button class="btn ghost ibtn" id="reqBtn" type="button" aria-expanded="false" aria-label="Requests" title="Requests" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7l1.8 1.8L9.5 5.5M12.5 7.5H20M4.5 16l1.8 1.8 3.2-3.3M12.5 16.5H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <button class="btn ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
+  <button class="btn ghost ibtn" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
+  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false">⚙<span class="badge" id="gdBadge" hidden>0</span></button>
 </header>
 
 <main id="main">
@@ -295,6 +301,7 @@ body.touring .toast { bottom: 84px; }
     <button class="btn ghost icon" id="tsUp" type="button" aria-label="Larger text">+</button>
     <button class="linkbtn" id="tsReset" type="button">Reset</button>
   </div>
+  <div class="row"><label><input type="checkbox" id="lblChk" autocomplete="off"> Show word labels</label></div>
   <div class="row"><label for="themeSel">Theme</label>
     <select id="themeSel" autocomplete="off"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
   </div>
@@ -441,6 +448,8 @@ function setupSettings() {
   $("tsUp").onclick = () => { scale += 0.05; applySettings(); };
   $("tsReset").onclick = () => { scale = 1; applySettings(); };
   $("themeSel").onchange = () => { theme = $("themeSel").value; applySettings(); };
+  { const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
+  $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
   $("tourBtn").onclick = gdListOpen;
   $("guideBtn").onclick = () => { popToggle($("gearPop"), $("gearBtn"), false); gdGuideOpen(true); };
   if (location.hash.includes("dark")) theme = "dark"; // for preview screenshots
@@ -783,8 +792,10 @@ const waitStops = () => !$("qPop").hidden || !$("pop").hidden || $("chgDlg").ope
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
   c.hidden = !n; if (!n) return;
-  const t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
-  if (c.textContent !== t) c.replaceChildren(...(t[0] === "◐" ? [el("b", null, "◐"), t.slice(1)] : [t])); // the ◐ is orange
+  const s = Math.max(0, Math.ceil((due - Date.now()) / 1000));
+  const t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${s} s`; // the words: title and aria-label
+  const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n} · ${s} s`;       // the bar shows only the shape and the numbers
+  if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(...(short[0] === "◐" ? [el("b", null, "◐"), short.slice(1)] : [short])); c.replaceChildren(qt, el("span", "lb", "Notes")); } // the ◐ is orange
 }
 function sendTick() {
   if (due && !sending && waitStops()) due = Date.now() + window.__app.sendWait; // the wait starts again when the person closes the list
@@ -961,7 +972,7 @@ const clearGroup = () => { group = []; drawBoxes(); };
 function ring(x, y) { const r = el("div", "pcring"); Object.assign(r.style, { left: x + "px", top: y + "px" }); document.body.append(r); setTimeout(() => r.remove(), 400); }
 function setPointing(on) {
   pointing = on; document.body.classList.toggle("pointing", on);
-  $("pointBtn").setAttribute("aria-pressed", String(on)); $("pointBtn").textContent = on ? "✔ Pointing: click or drag over parts (Esc ends)" : "Point and comment";
+  $("pointBtn").setAttribute("aria-pressed", String(on)); $("pointBtn").title = on ? "✔ Pointing: click or drag over parts (Esc ends)" : "Point and comment"; $("pointBtn").querySelector(".lb").textContent = on ? "✔ Pointing" : "Point and comment";
   if (!on) { $("pop").hidden = true; $("hl").style.display = "none"; $("marq").style.display = "none"; drag = null; clearGroup(); }
 }
 // The parts fully inside the frame, outermost first: a part whose parent is also inside counts as part of that parent.
@@ -1334,6 +1345,8 @@ function setupConnect() {
 }
 function setupFeedback() {
   for (const id of ["pointBtn", "reqBtn"]) $(id).hidden = false;
+  const reqCount = async () => { const st = await ledgerStat().catch(() => null); if (!st) return; $("reqBadge").hidden = !st.open; $("reqBadge").textContent = String(st.open); $("reqBtn").title = $("reqBtn").ariaLabel = st.open ? `Requests: ${st.open} open` : "Requests"; };
+  reqCount(); setInterval(reqCount, 3000);
   $("reqBtn").addEventListener("click", () => { if (!$("reqPop").hidden) showRequests(); });
   setupQueue(); setupPointing(); setupChange(); setupComments(); setupAsk(); setupConnect();
 }

@@ -29,7 +29,11 @@ main{position:relative;flex:1;min-height:0}
 #view{display:block;width:100%;height:100%;border:0;background:#fff}
 #hl{position:absolute;pointer-events:none;border:2px dashed var(--pc-blue);border-radius:6px;background:#0A84FF0f;display:none;z-index:5}
 /* Point and comment: the look of the reel film (sizes are the film's divided by about 2.4). The parts inside the page copy are styled by DOC_CSS below. */
-#pointBtn,#qSend{border-radius:999px;font-weight:600}
+#pointBtn,#qSend,#askBtn,#reqBtn,#gearBtn{border-radius:999px;font-weight:600}
+.ibtn{display:inline-flex;align-items:center;gap:6px;min-height:34px}
+.ibtn .ic{width:18px;height:18px;flex:none}
+.ibtn .qm{font:800 17px/1 var(--sans)}
+.lb{display:none}body.labels .lb{display:inline}
 #pointBtn[aria-pressed="true"]{background:var(--pc-label);border-color:var(--pc-label)}
 #qSend,#qSend.primary{background:#fff;color:var(--ink);border-color:var(--line);font-weight:700;box-shadow:0 4px 12px #03081426;transform-origin:0 50%}
 #qSend b{color:var(--pc-wait);font-weight:800}
@@ -86,11 +90,12 @@ main{position:relative;flex:1;min-height:0}
 <header class="bar">
   <label for="page">Page</label>
   <select id="page"></select>
-  <button class="btn" id="pointBtn" type="button" aria-pressed="false">Point and comment</button>
-  <button class="btn primary" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" hidden></button>
+  <button class="btn ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 8.8L12.0 1.5M13.9 9.4L16.7 5.5M15.0 11.0L22.0 8.8M15.0 13.0L19.6 14.5M13.9 14.6L18.2 20.5M12.0 15.2L12.0 20.0M10.1 14.6L5.8 20.5M9.0 13.0L4.4 14.5M9.0 11.0L2.0 8.8M10.1 9.4L7.3 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
+  <button class="btn primary ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
   <span class="sp"></span>
-  <button class="btn" id="askBtn" type="button" aria-expanded="false" aria-controls="askPanel" hidden>◆ Questions<span class="badge" id="askBadge" hidden>0</span></button>
-  <button class="btn" id="reqBtn" type="button">Requests</button>
+  <button class="btn ibtn" id="askBtn" type="button" aria-expanded="false" aria-controls="askPanel" aria-label="Claude asks" title="Claude asks: questions from the change worker" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
+  <button class="btn ibtn" id="reqBtn" type="button" aria-label="Requests" title="Requests"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7l1.8 1.8L9.5 5.5M12.5 7.5H20M4.5 16l1.8 1.8 3.2-3.3M12.5 16.5H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <button class="btn" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false">⚙</button>
 </header>
 <main><iframe id="view" title="Site page"></iframe><div id="hl"></div></main>
 
@@ -104,6 +109,9 @@ main{position:relative;flex:1;min-height:0}
   <ul id="qList"></ul>
   <p class="err" id="qErr"></p>
   <div class="row"><button class="btn" id="qCopy" type="button">Copy all</button><button class="btn" id="qClear" type="button">Delete all</button><button class="btn primary" id="qNow" type="button">Send now</button></div>
+</div>
+<div class="pop" id="gearPop" hidden role="dialog" aria-label="Settings">
+  <label><input type="checkbox" id="lblChk" autocomplete="off"> Show word labels</label>
 </div>
 <div class="pop" id="reqPop" hidden role="dialog" aria-label="Requests">
   <ul id="reqList"></ul>
@@ -134,7 +142,7 @@ function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v ==
 function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} }
 function toast(text) { const t = el("div", "toast", text); document.body.append(t); setTimeout(() => t.remove(), 5000); }
 function show(pop, on, anchor) {
-  for (const p of ["pop", "qPop", "reqPop"]) $(p).hidden = true;
+  for (const p of ["pop", "qPop", "reqPop", "gearPop"]) $(p).hidden = true;
   pop.hidden = !on; $("qSend").setAttribute("aria-expanded", String(!$("qPop").hidden));
   if (on && anchor) { const r = anchor.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.left = Math.max(16, Math.min(r.left, innerWidth - pop.offsetWidth - 16)) + "px"; }
 }
@@ -320,7 +328,7 @@ function drawPill() {
 const clearGroup = () => { group = []; drawBoxes(); };
 function setPointing(on) {
   pointing = on; $("pointBtn").setAttribute("aria-pressed", String(on));
-  $("pointBtn").textContent = on ? "✔ Click or drag over parts (Esc ends)" : "Point and comment";
+  $("pointBtn").title = on ? "✔ Click or drag over parts (Esc ends)" : "Point and comment"; $("pointBtn").querySelector(".lb").textContent = on ? "✔ Pointing" : "Point and comment";
   if (doc?.body) { doc.body.style.cursor = on ? "crosshair" : ""; doc.body.style.userSelect = on ? "none" : ""; }
   if (!on) { $("pop").hidden = true; $("hl").style.display = "none"; drag = null; doc?.querySelector(".__rv-marq")?.remove(); clearGroup(); }
 }
@@ -457,8 +465,9 @@ const waitStops = () => !$("qPop").hidden || !$("pop").hidden;
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
   c.hidden = !n; if (!n) return;
-  const t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
-  if (c.textContent !== t) c.replaceChildren(...(t[0] === "◐" ? [el("b", null, "◐"), t.slice(1)] : [t])); // the ◐ is orange
+  const s = Math.max(0, Math.ceil((due - Date.now()) / 1000)), t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
+  const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : needClick ? `● ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n} · ${s} s`; // the bar shows only the shape and the numbers; the words are the title
+  if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(...(short[0] === "◐" ? [el("b", null, "◐"), short.slice(1)] : [short])); c.replaceChildren(qt, el("span", "lb", "Notes")); } // the ◐ is orange
 }
 function sendTick() {
   if (due && !sending && waitStops()) due = Date.now() + window.__review.sendWait;
@@ -701,6 +710,11 @@ async function showRequests() {
 $("page").replaceChildren(...PAGES.map(([k, t]) => { const o = el("option", null, t); o.value = k; return o; }));
 $("page").onchange = () => go($("page").value);
 $("pointBtn").onclick = () => setPointing(!pointing);
+{ const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
+$("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
+$("gearBtn").onclick = () => { const on = $("gearPop").hidden; show($("gearPop"), on, $("gearBtn")); $("gearBtn").setAttribute("aria-expanded", String(on)); };
+const reqCount = async () => { if (!D?.fs || !ready) return; const st = await ledgerStat().catch(() => null); if (!st) return; $("reqBadge").hidden = !st.open; $("reqBadge").textContent = String(st.open); $("reqBtn").title = $("reqBtn").ariaLabel = st.open ? `Requests: ${st.open} open` : "Requests"; };
+setInterval(reqCount, 3000);
 $("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
 $("popGo").onclick = () => {
   const text = $("popText").value.trim();

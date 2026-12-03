@@ -217,6 +217,18 @@ def c_film_colors(html):
     return light_ok and "--pc-or: #E69F00" in dark and "--pc-blue: #56B4E9" in dark, "light mode must use the film colors, dark mode the Okabe-Ito colors"
 
 
+def c_icon_bar(html):
+    bad = [i for i in ("pointBtn", "reqBtn", "askBtn", "gearBtn") if not re.search(rf'<button[^>]*id="{i}"[^>]*aria-label="[^"]{{3,}}"[^>]*title="[^"]{{3,}}"|<button[^>]*id="{i}"[^>]*title="[^"]{{3,}}"[^>]*aria-label="[^"]{{3,}}"', html)]
+    ok = not bad and ".lb { display: none; }" in html and 'class="lb"' in html
+    return ok, "each top-bar button must be an icon with an aria-label and a title (the words), and its word must be hidden by default: " + ", ".join(bad)
+
+
+def c_labels_toggle(html):
+    js = script(html)
+    ok = 'id="lblChk"' in html and "body.labels .lb { display: inline; }" in html and 'classList.toggle("labels"' in js and 'save("labels"' in js and 'load("labels"' in js
+    return ok, "Settings must have a saved Show word labels toggle that puts a word beside each icon"
+
+
 def c_paste(html):
     fn = block(script(html), "async function attachSend(", "\nasync function startChange(")
     ok = r'"\x1b[200~" + text.replace(/\x1b/g, "") + "\x1b[201~"' in fn and r'p.write("\r")' in fn and "p.kill()" in fn
@@ -350,6 +362,8 @@ CHECKS = [
     ("Claude's arrow is orange and tagged Claude", c_arrow_orange, lambda h: h.replace('style="fill: var(--pc-or)"', 'style="fill: var(--accent)"', 1)),
     ("a ✔ DONE stamp lands on the changed part before the tour", c_done_stamp, lambda h: h.replace("if (await sentTick()) await sleep(", "if (false) await sleep(", 1)),
     ("light mode uses the film colors, dark mode keeps Okabe-Ito", c_film_colors, lambda h: h.replace("--pc-or: #FF9F0A;", "--pc-or: #E69F00;", 1)),
+    ("the top bar is icons with aria-label and title; words are hidden by default", c_icon_bar, lambda h: h.replace('id="reqBtn" type="button" aria-expanded="false" aria-label="Requests"', 'id="reqBtn" type="button" aria-expanded="false"', 1)),
+    ("Settings has a saved Show word labels toggle", c_labels_toggle, lambda h: h.replace('id="lblChk"', 'id="lblChkX"', 1)),
     ("a request typed into a running worker is a safe bracketed paste", c_paste, lambda h: h.replace('text.replace(/\\x1b/g, "")', "text", 1)),
     ("Requests reads only the Rows table of changes.md", c_ledger, lambda h: h.replace("if (on && /^##\\s/.test(line)) break;", "", 1)),
     ("every state mark has a shape and a word, not color alone", c_states, lambda h: h.replace('word: "FAILED"', 'word: ""', 1)),

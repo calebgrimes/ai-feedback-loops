@@ -10,11 +10,12 @@ The point-and-comment parts now look and move like the reel film. The behavior r
 - **DONE.** When `changes.md` shows the change as DONE, a tilted "✔ DONE" stamp lands on the changed part (2.2 to 1 in 0.3 s). The pins and outlines fade. In the app, the What's new tour runs after it. In Site Review the stamp is alone.
 - **Group and drag select.** A dark pill counts the parts ("1 part", "Group of 2", "4 selected"). A drag gives each part a select box with EIGHT handles (4 corners, 4 sides) and a white halo. The drag frame has a light blue fill. A notes chip bumps when a note joins.
 - **Claude asks.** The card has a 3 px orange border and large corners. The header is "◆ Claude asks" in dark orange. The choices are pills side by side, and the one you pick turns blue with a "✔". Claude's arrow is orange and carries a small "Claude" tag. The asked part gets the orange long-short dash outline with a light orange fill.
+- **The top bar is icons.** "Point and comment" is a starburst (filled blue with a white burst while pointing), Questions is a "?" with its count, the notes chip is "◐ 2 · 14 s", Requests is a checklist with its open count, and the gear stays. Each keeps an aria-label and a title with the full words, so the tooltip explains it. Settings has "Show word labels" (saved; also in Site Review): each icon then shows its word ("Point and comment", "Questions", "Notes", "Requests"). Each state still has a shape and a word (in the title, and on screen with labels on).
 - **Same in Site Review,** and `tools/app_drive.py mark` uses the orange outline and tag.
 - **Reduced motion.** No motion, and the same end states.
 - **Not in this version.** No A/B ghost previews of the choices on the part.
 - **Known limit.** A batch is matched to the rows of `changes.md` by counting DONE rows, not by id, because the worker briefs carry no note id. A batch stays "waiting" if a row stays open.
-- **Tests.** New checks for eight handles, the plain name, "◐ SENT", the orange arrow, and the DONE stamp, each with a break: `verify.py` (6 checks), `node qa/clicks.mjs --break` (6 runs), and `node scripts/site_clicks.mjs --break` (5 more runs).
+- **Tests.** New checks for eight handles, the plain name, "◐ SENT", the orange arrow, the DONE stamp, no words in the bar by default, the labels toggle, and an aria-label on each icon button, each with a break: `verify.py` (8 checks), `node qa/clicks.mjs --break` (9 runs), and `node scripts/site_clicks.mjs --break` (8 more runs). The chip's words are now its title, so tests read `title`.
 
 ## 0.4.1 (2026-12-03)
 Two fixes from the end-to-end test.
