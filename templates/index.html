@@ -112,7 +112,6 @@ body.pointing { user-select: none; -webkit-user-select: none; }
 .claude-mark.pulse { animation: askPulse 1s ease-in-out 3; }
 @keyframes askPulse { 50% { outline-offset: 4px; } }
 .claude-ghost { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px dashed #E69F00; border-radius: 6px; background: rgb(230 159 0 / .12); transform-origin: 0 0; }
-@media (prefers-reduced-motion: reduce) { .claude-mark.pulse { animation: none; } }
 .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: .85rem; max-width: calc(100vw - 32px); }
 
 /* Claude asks: a small card at the bottom left. The part a question is about gets a dashed orange outline and a blue label. */
@@ -174,6 +173,7 @@ body.touring #askPanel { bottom: 84px; max-height: calc(100vh - 160px); }
 body.touring .toast { bottom: 84px; }
 @media (prefers-reduced-motion: reduce) {
   #gdRing, #gdRipple.go { animation: none; }
+  .claude-mark.pulse { animation: none; }
   #claude-cursor { transition: opacity .2s; }
 }
 
@@ -961,7 +961,23 @@ function askMark(q, label = "Claude asks about this", ms = 6000) {
   Object.assign(t.style, { position: "absolute", ...(r.left + 230 > innerWidth ? { right: "0" } : { left: "0" }), top: r.top > 30 ? "-28px" : "calc(100% + 4px)", background: "#0072B2", color: "#fff",
     font: "600 13px system-ui", padding: "3px 8px", borderRadius: "4px", whiteSpace: "nowrap" });
   box.append(t); document.body.append(box); setTimeout(() => box.remove(), ms);
+  box.classList.add("pulse"); askShow(r, q.demo);
   return true;
+}
+// The small animation: Claude's arrow glides from the ask card (or the screen center) to the part and clicks it.
+// demo {dx, dy, dw, dh} in pixels adds a ghost of the part that moves or grows to show the idea, three times.
+function askShow(r, demo) {
+  const c = $("claude-cursor"), p = $("askPanel").hidden ? null : $("askPanel").getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  c.style.transition = "none"; gdCursor(p ? p.right - 20 : innerWidth / 2, p ? p.top + 20 : innerHeight / 2); void c.offsetWidth; c.style.transition = "";
+  setTimeout(() => gdCursor(x, y), 30);
+  setTimeout(() => { gdRipple(); c._fade = setTimeout(() => { c.style.opacity = "0"; }, 1200); }, gdRM() ? 80 : 800);
+  if (!demo || typeof demo !== "object") return;
+  const n = (v) => Math.max(-2000, Math.min(2000, Number(v) || 0)), g = el("div", "claude-ghost");
+  Object.assign(g.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  document.body.append(g);
+  const end = `translate(${n(demo.dx)}px, ${n(demo.dy)}px) scale(${(r.width + n(demo.dw)) / (r.width || 1)}, ${(r.height + n(demo.dh)) / (r.height || 1)})`;
+  if (gdRM()) { g.style.transform = end; setTimeout(() => g.remove(), 4000); return; }
+  g.animate([{ transform: "none", opacity: 0 }, { transform: "none", opacity: 1, offset: .15 }, { transform: end, opacity: 1, offset: .65 }, { transform: end, opacity: 0 }], { duration: 2000, iterations: 3, easing: "ease-in-out" }).onfinish = () => g.remove();
 }
 function askOpen(on, focus) {
   $("askPanel").hidden = !on; $("askBtn").setAttribute("aria-expanded", String(on));
@@ -1056,6 +1072,7 @@ async function cnAsk(a) {
     q.choices = c;
   }
   if (a.point) q.point = String(a.point).slice(0, 200);
+  if (a.demo && typeof a.demo === "object") q.demo = Object.fromEntries(["dx", "dy", "dw", "dh"].map((k) => [k, Number(a.demo[k]) || 0]));
   q.created = new Date().toISOString();
   const p = `${askDir()}/${q.id}.json`;
   await D.fs.mkdir(askDir(), { recursive: true });

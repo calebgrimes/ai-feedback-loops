@@ -41,6 +41,7 @@ TOOLS = [
     ("ask_user", "Ask the person one short question in the app (25 words at most), with 2 to 4 choices or a text box. Returns the answer, or \"waiting\" and an id: call again with only that id to read the answer later. Needs Allow changes.",
      schema({"question": {"type": "string"}, "choices": {"type": "array", "items": {"type": "string"}},
              "point": {"type": "string", "description": "CSS selector of the part the question is about"},
+             "demo": {"type": "object", "description": "Optional small animation of the idea: a ghost of the pointed part moves by dx, dy and grows by dw, dh pixels", "properties": {k: {"type": "number"} for k in ("dx", "dy", "dw", "dh")}},
              "wait": {"type": "number", "minimum": 0, "maximum": 50, "description": "Seconds to wait for the answer (default 20)"},
              "id": {"type": "string"}}), False),
     ("app_call", "Call one of the app's own tools (app_status lists them). A tool that changes something needs Allow changes.",

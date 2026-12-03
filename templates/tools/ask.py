@@ -3,9 +3,11 @@
 The channel is a folder: <app folder>/ask/. Each question is one JSON file. The app reads the folder every second,
 shows the question in its "Claude asks" card, and writes the answer back into the same file.
 
-  ask.py ask "QUESTION" [--point "#css"] [--choices "A|B"] [--row N] [--wait SECS]
+  ask.py ask "QUESTION" [--point "#css"] [--choices "A|B"] [--demo dx,dy,dw,dh] [--row N] [--wait SECS]
       Write a question (at most 25 words; aim for 10 to 20). --point outlines that part of the app (a CSS selector,
       or a name as Point and comment records it). --choices gives 2 to 4 buttons; without it the app shows a text box.
+      --demo "dx,dy,dw,dh" adds a small animation: a ghost of the pointed part moves right and down and grows by
+      those pixels, to show the idea (for example "0,0,0,40" = 40 px taller). Use it with --point.
       --row is the changes.md row. Prints the answer if --wait gets one, else the question id.
       Exit 2 when --wait runs out of time (the id is printed; read the answer later with `answers`).
   ask.py answers
@@ -56,6 +58,7 @@ def opt(args, name):
 
 def ask(args):
     point, choices, row, wait = opt(args, "--point"), opt(args, "--choices"), opt(args, "--row"), opt(args, "--wait")
+    demo = opt(args, "--demo")
     if len(args) != 1:
         sys.exit("✖ Give one question in quotes.\n" + __doc__)
     text = " ".join(args[0].split())
@@ -70,6 +73,12 @@ def ask(args):
         if not 2 <= len(c) <= 4 or any(len(x) > 40 for x in c):
             sys.exit("✖ --choices needs 2 to 4 short choices (40 characters each at most), split by |")
         q["choices"] = c
+    if demo is not None:
+        try:
+            dx, dy, dw, dh = (float(v) for v in demo.split(","))
+        except ValueError:
+            sys.exit("✖ --demo needs four numbers in pixels: dx,dy,dw,dh (move right, move down, wider, taller)")
+        q["demo"] = {"dx": dx, "dy": dy, "dw": dw, "dh": dh}
     if row is not None:
         if not row.isdigit():
             sys.exit("✖ --row is a changes.md row number")

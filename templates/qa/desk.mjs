@@ -10,9 +10,13 @@
 //   type=CSS::TEXT      click the field, then type TEXT
 //   key=Escape          press a key (also key=Enter, key=Tab, key=ArrowLeft, key=ArrowRight, key=q, key=?)
 //   rightclick=CSS      right-click the element (the page's context menu goes to window.__menu)
+//   shiftclick=CSS      click the element with Shift held (group select)
+//   drag=CSS            real mouse drag of a frame around the element, 12 px outside each corner (drag select)
+//   drag=A::B           real mouse drag from 6 px above-left of A to 6 px below-right of B (A and B are CSS)
+//   drag=X1,Y1,X2,Y2    real mouse drag between two points
 //   wait=MS             wait
 //   text=CSS            print the visible text of the element
-//   state               print the title, queue size, open popovers and dialogs, and the page width
+//   state               print the title, the notes chip, open popovers and dialogs, and the page width
 //   eval=JS             run JavaScript in the page and print the result
 //   reload              load the page again (localStorage stays)
 //
@@ -34,7 +38,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === "--hash") hash = args[++i];
   else steps.push(args[i]);
 }
-if (!steps.length) { console.error(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 21).map((l) => l.replace(/^\/\/ ?/, "")).join("\n")); process.exit(2); }
+if (!steps.length) { console.error(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 26).map((l) => l.replace(/^\/\/ ?/, "")).join("\n")); process.exit(2); }
 const [W, H] = size.split("x").map(Number);
 
 const file = execFileSync("python3", [join(here, "build_preview.py")], { encoding: "utf8" }).trim();
@@ -78,6 +82,22 @@ try {
       const c = await center(js);
       if (!c) { console.log(`✖ ${name} ${val}: nothing visible matches`); code = 1; } else { await mouse(...c, name === "rightclick" ? "right" : "left"); await sleep(250); console.log(`✔ ${name} ${val}`); }
     }
+    else if (name === "shiftclick") {
+      const c = await center(`document.querySelector(${JSON.stringify(val)})`);
+      if (!c) { console.log(`✖ shiftclick ${val}: nothing visible matches`); code = 1; }
+      else { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x: c[0], y: c[1], button: "left", clickCount: 1, modifiers: 8 }); await sleep(250); console.log("✔ shiftclick " + val); }
+    }
+    else if (name === "drag") {
+      let p = /^[\d.]+,[\d.]+,[\d.]+,[\d.]+$/.test(val) ? val.split(",").map(Number) : await ev(`(() => { const [a, b] = ${JSON.stringify(val.split("::"))}.map((s) => document.querySelector(s)); if (!a) return null; const r = a.getBoundingClientRect(), q = (b || a).getBoundingClientRect(), o = b ? 6 : 12; return [r.left - o, r.top - o, q.right + o, q.bottom + o]; })()`);
+      if (!p) { console.log(`✖ drag ${val}: nothing visible matches`); code = 1; }
+      else {
+        await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: p[0], y: p[1] });
+        await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x: p[0], y: p[1], button: "left", clickCount: 1 });
+        for (let i = 1; i <= 10; i++) await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: p[0] + (p[2] - p[0]) * i / 10, y: p[1] + (p[3] - p[1]) * i / 10, button: "left", buttons: 1 });
+        await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x: p[2], y: p[3], button: "left", clickCount: 1 });
+        await sleep(250); console.log("✔ drag " + val);
+      }
+    }
     else if (name === "type") {
       const [sel, ...rest] = val.split("::");
       const c = await center(`document.querySelector(${JSON.stringify(sel)})`);
@@ -92,7 +112,7 @@ try {
     else if (name === "reload") { await cdp("Page.reload"); await sleep(1200); console.log("✔ reload"); }
     else if (name === "wait") await sleep(Number(val) || 500);
     else if (name === "text") console.log(await ev(`(document.querySelector(${JSON.stringify(val)}) || {}).innerText ?? "(no match)"`));
-    else if (name === "state") console.log(await ev(`JSON.stringify({ title: document.title, theme: document.documentElement.dataset.theme || "auto", queue: document.getElementById("qSend").hidden ? 0 : document.getElementById("qSend").textContent, pointing: document.body.classList.contains("pointing"), open: [...document.querySelectorAll(".pop:not([hidden]), dialog[open]")].map((d) => d.id), pageWidth: document.documentElement.scrollWidth + "/" + innerWidth })`));
+    else if (name === "state") console.log(await ev(`JSON.stringify({ title: document.title, theme: document.documentElement.dataset.theme || "auto", notes: document.getElementById("qSend").hidden ? 0 : document.getElementById("qSend").textContent, pointing: document.body.classList.contains("pointing"), open: [...document.querySelectorAll(".pop:not([hidden]), dialog[open]")].map((d) => d.id), pageWidth: document.documentElement.scrollWidth + "/" + innerWidth })`));
     else if (name === "eval") console.log(await ev(val));
     else { console.log("✖ unknown step " + step); code = 2; }
   }
