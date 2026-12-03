@@ -159,7 +159,7 @@ def c_queue(html):
 def c_send_timer(html):
     js = script(html)
     need = ["window.__app.sendWait = 20000", "if (sending || !queue.length) return;", "held = true", "if (due && !sending && waitStops()) due = Date.now()",
-            '<button class="btn" id="pop-go" type="button">Send</button>']
+            'id="pop-go" type="button"']
     miss = [n for n in need if n not in js and n not in html]
     miss += ["(an Add to queue button is left)"] if "Add to queue" in html else []
     return not miss, "missing: " + ", ".join(miss)

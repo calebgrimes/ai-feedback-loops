@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 (2026-12-03)
+Send a comment with the keyboard.
+
+- **Command+Enter sends.** In a comment box, Command+Enter (Ctrl+Enter on Windows and Linux) does the same as the Send button. Plain Enter still makes a new line. It works in the app's comment box and Change dialog, and in the Site Review comment box. It does nothing while you type with an input method (a composing key press).
+- **You can find it.** The Send buttons have a title and `aria-keyshortcuts`, and the text fields end their hint with "(⌘↩ to send)".
+- **Tests.** New checks that Command+Enter and Ctrl+Enter send and that plain Enter does not, in `qa/clicks.mjs` and `scripts/site_clicks.mjs`, each with a break (two more runs in each `--break`). `qa/desk.mjs` `key=` now takes modifiers, for example `key=Meta+Enter`.
+
 ## 0.5.0 (2026-12-03)
 The point-and-comment parts now look and move like the reel film. The behavior rules do not change.
 

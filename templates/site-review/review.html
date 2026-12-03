@@ -101,9 +101,9 @@ main{position:relative;flex:1;min-height:0}
 
 <div class="pop pcbox" id="pop" hidden role="dialog" aria-label="Comment">
   <div class="hd">Comment on <b id="popWhat"></b></div>
-  <textarea id="popText" rows="1" aria-label="Your comment" placeholder="What should change?"></textarea>
+  <textarea id="popText" rows="1" aria-label="Your comment" placeholder="What should change? (⌘↩ to send)"></textarea>
   <p class="err" id="popErr"></p>
-  <div class="row"><button class="btn" id="popCancel" type="button">Cancel</button><button class="btn primary" id="popGo" type="button">Send</button></div>
+  <div class="row"><button class="btn" id="popCancel" type="button">Cancel</button><button class="btn primary" id="popGo" type="button" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter">Send</button></div>
 </div>
 <div class="pop" id="qPop" hidden role="dialog" aria-label="Notes waiting to send">
   <ul id="qList"></ul>
@@ -716,6 +716,8 @@ $("gearBtn").onclick = () => { const on = $("gearPop").hidden; show($("gearPop")
 const reqCount = async () => { if (!D?.fs || !ready) return; const st = await ledgerStat().catch(() => null); if (!st) return; $("reqBadge").hidden = !st.open; $("reqBadge").textContent = String(st.open); $("reqBtn").title = $("reqBtn").ariaLabel = st.open ? `Requests: ${st.open} open` : "Requests"; };
 setInterval(reqCount, 3000);
 $("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
+// ⌘↩ or Ctrl+Enter in the comment box clicks Send. Plain Enter keeps its new line.
+document.addEventListener("keydown", (ev) => { if (ev.target.id === "popText" && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $("popGo").click(); } });
 $("popGo").onclick = () => {
   const text = $("popText").value.trim();
   if (!text) { $("popErr").textContent = "Write the comment first."; return; }
