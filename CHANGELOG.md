@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 (2026-12-03)
+The point-and-comment parts now look and move like the reel film. The behavior rules do not change.
+
+- **Film colors in light mode.** Person blue #0A84FF, label blue #0A6CFF, Claude orange #FF9F0A, waiting text #B25000, ink #10141C. Dark mode keeps the Okabe-Ito colors. Each state has a shape and a word: "◐ SENT", "✔ DONE", "◆ Claude asks".
+- **The pick.** A click shows a ring (25% to 125%, 0.34 s). The part gets an outline: thick dashes on a white halo, a light blue fill, dashes that move slowly, the part's own corners, a snap on (1.2 to 1, 0.2 s). The pin has a white ring and a shadow.
+- **The comment box.** Large corners, a soft large shadow, a pop (0.82 to 1, 0.2 s), a 2 px blue text field with a blue caret, a Cancel pill and a dark Send pill. The header shows a plain name of the part ("coin", "3 buttons", "2 parts"), not code. The brief to the worker still carries the code name.
+- **Send.** The box shows "◐ SENT" (orange text and border, Cancel hidden) for about 1 s, then closes. The pin keeps a ◐ until the change is DONE.
+- **DONE.** When `changes.md` shows the change as DONE, a tilted "✔ DONE" stamp lands on the changed part (2.2 to 1 in 0.3 s). The pins and outlines fade. In the app, the What's new tour runs after it. In Site Review the stamp is alone.
+- **Group and drag select.** A dark pill counts the parts ("1 part", "Group of 2", "4 selected"). A drag gives each part a select box with EIGHT handles (4 corners, 4 sides) and a white halo. The drag frame has a light blue fill. A notes chip bumps when a note joins.
+- **Claude asks.** The card has a 3 px orange border and large corners. The header is "◆ Claude asks" in dark orange. The choices are pills side by side, and the one you pick turns blue with a "✔". Claude's arrow is orange and carries a small "Claude" tag. The asked part gets the orange long-short dash outline with a light orange fill.
+- **Same in Site Review,** and `tools/app_drive.py mark` uses the orange outline and tag.
+- **Reduced motion.** No motion, and the same end states.
+- **Not in this version.** No A/B ghost previews of the choices on the part.
+- **Known limit.** A batch is matched to the rows of `changes.md` by counting DONE rows, not by id, because the worker briefs carry no note id. A batch stays "waiting" if a row stays open.
+- **Tests.** New checks for eight handles, the plain name, "◐ SENT", the orange arrow, and the DONE stamp, each with a break: `verify.py` (6 checks), `node qa/clicks.mjs --break` (6 runs), and `node scripts/site_clicks.mjs --break` (5 more runs).
+
 ## 0.4.1 (2026-12-03)
 Two fixes from the end-to-end test.
 

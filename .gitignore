@@ -6,3 +6,4 @@ __pycache__/
 .DS_Store
 .privacy-allow.local
 scripts/privacy-check.sh
+qa/reel-pairs/

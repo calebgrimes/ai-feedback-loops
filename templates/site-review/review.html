@@ -8,7 +8,8 @@
 <style>
 /* Site Review shell: a thin bar over copies of the site's pages. One light look; blue = good, orange = needs you. */
 :root{--bg:#F4F3EF;--ink:#1F2A30;--muted:#55626A;--line:#1F2A3033;--card:#FFFFFF;--accent:#0072B2;--good:#0072B2;--bad:#D55E00;--ask:#E69F00;
-  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,monospace;color-scheme:light}
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,monospace;color-scheme:light;
+  --pc-blue:#0A84FF;--pc-label:#0A6CFF;--pc-or:#FF9F0A;--pc-wait:#B25000;--pc-waitb:#E08A2E;--pc-ink:#10141C;--pc-quiet:#5B6577;--pc-ph:#A9B2C2;--pc-field:#F6F9FF;--pc-gb:#CFD6E2;--pc-gt:#39424F;--pc-hi:#FFF1D9}
 html,body{height:100%}
 body{margin:0}[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:400 15px/1.4 var(--sans);display:flex;flex-direction:column}
@@ -26,7 +27,28 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font:600 12px/18px var(--sans);text-align:center;margin-left:4px}
 main{position:relative;flex:1;min-height:0}
 #view{display:block;width:100%;height:100%;border:0;background:#fff}
-#hl{position:absolute;pointer-events:none;border:2px dashed var(--bad);background:#D55E0014;display:none;z-index:5}
+#hl{position:absolute;pointer-events:none;border:2px dashed var(--pc-blue);border-radius:6px;background:#0A84FF0f;display:none;z-index:5}
+/* Point and comment: the look of the reel film (sizes are the film's divided by about 2.4). The parts inside the page copy are styled by DOC_CSS below. */
+#pointBtn,#qSend{border-radius:999px;font-weight:600}
+#pointBtn[aria-pressed="true"]{background:var(--pc-label);border-color:var(--pc-label)}
+#qSend,#qSend.primary{background:#fff;color:var(--ink);border-color:var(--line);font-weight:700;box-shadow:0 4px 12px #03081426;transform-origin:0 50%}
+#qSend b{color:var(--pc-wait);font-weight:800}
+.bump{animation:pcBump .28s ease-out}
+@keyframes pcBump{40%{transform:scale(1.16)}}
+.gpill{position:fixed;z-index:25;pointer-events:none;font:700 13px var(--sans);background:var(--pc-ink);color:#fff;border-radius:21px;padding:5px 12px;white-space:nowrap;box-shadow:0 6px 16px #03081459;transform-origin:0 50%}
+.pop.pcbox{padding:0;gap:0;width:min(340px,calc(100vw - 32px));border:0;border-radius:15px;background:#fff;transform-origin:0 0;box-shadow:0 17px 38px #03081459,0 0 0 1px #0a142820;animation:pcBox .2s .1s cubic-bezier(.34,1.56,.64,1) both}
+.pop.pcbox.pcsent{animation:none;pointer-events:none}
+@keyframes pcBox{from{transform:scale(.82);opacity:0}35%{opacity:1}to{transform:scale(1);opacity:1}}
+.pop.pcbox .hd{padding:11px 15px 0;font:600 13px var(--sans);color:var(--pc-quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop.pcbox .hd b{color:var(--pc-label);font-weight:700}
+.pop.pcbox textarea{display:block;width:calc(100% - 26px);margin:7px 13px 0;padding:8px 11px;min-height:46px;resize:none;border:2px solid var(--pc-blue);border-radius:9px;background:var(--pc-field);caret-color:var(--pc-blue);font:600 20px/1.16 var(--sans);letter-spacing:-.01em;field-sizing:content;max-height:130px}
+.pop.pcbox textarea::placeholder{color:var(--pc-ph)}
+.pop.pcbox .err{padding:0 15px}
+.pop.pcbox .row{padding:9px 13px 12px;align-items:center}
+.pop.pcbox .btn{border-radius:999px;font-weight:700;border-width:1.5px;padding:6px 15px}
+.pop.pcbox .btn:not(.primary){border-color:var(--pc-gb);color:var(--pc-gt)}
+.pop.pcbox .btn.primary{background:var(--pc-ink);border-color:var(--pc-ink);color:#fff}
+.pop.pcbox .btn.sent{background:#fff;border-color:var(--pc-waitb);color:var(--pc-wait)}
 .pop{position:fixed;z-index:20;background:var(--card);border:1px solid var(--ink);border-radius:8px;padding:12px;width:min(360px,calc(100vw - 32px));box-shadow:0 6px 24px #1F2A3033;display:flex;flex-direction:column;gap:8px}
 .pop .what{font:400 12px var(--mono);color:var(--muted);overflow-wrap:anywhere}
 .pop textarea{min-height:84px;padding:8px;border:1px solid var(--line);border-radius:6px;resize:vertical}
@@ -42,17 +64,23 @@ main{position:relative;flex:1;min-height:0}
 .mark{font:500 12px var(--mono);white-space:nowrap}.mark.good{color:var(--good)}.mark.bad{color:var(--bad)}
 .toast{position:fixed;z-index:30;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;max-width:calc(100vw - 32px)}
 /* Claude asks: a card at the bottom left; Claude's arrow glides to the part */
-#askPanel{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));top:auto;border-color:var(--ask);border-width:2px}
-#askPanel .ah{display:flex;justify-content:space-between;font-weight:600;color:var(--bad)}
+#askPanel{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));top:auto;border:3px solid var(--pc-or);border-radius:15px;box-shadow:0 17px 38px #03081459;transform-origin:0 100%;animation:pcBox .2s cubic-bezier(.34,1.56,.64,1) both}
+#askPanel .ah{display:flex;justify-content:space-between;font:800 13px var(--sans);letter-spacing:.02em;color:var(--pc-wait)}
 .askq{border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:6px}
-.askq p{margin:0;font-weight:600}
-.askcs,.askf{display:flex;gap:6px;flex-wrap:wrap}
+.askq p{margin:0;font:600 17px/1.14 var(--sans);letter-spacing:-.01em}
+.askcs,.askf{display:flex;gap:8px;flex-wrap:wrap}
+.askcs{flex-wrap:nowrap}
+.askcs .btn{flex:1;min-width:0;text-align:center;border:2px solid var(--pc-gb);border-radius:999px;color:var(--pc-gt);font-weight:700}
+.askcs .btn:hover,.askcs .btn:focus-visible{border-color:var(--pc-or);background:var(--pc-hi);color:var(--ink)}
+.askcs .btn.ok{background:var(--pc-label);border-color:var(--pc-label);color:#fff}
 .askf input{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
-#claude-cursor{position:fixed;z-index:40;left:50%;top:50%;margin:-3px 0 0 -3px;pointer-events:none;opacity:0;transition:left .7s cubic-bezier(.3,.7,.3,1),top .7s cubic-bezier(.3,.7,.3,1),opacity .4s;filter:drop-shadow(0 2px 3px rgb(0 0 0 / .4))}
+#claude-cursor{position:fixed;z-index:40;left:50%;top:50%;margin:-2px 0 0 -2px;pointer-events:none;opacity:0;transition:left .7s cubic-bezier(.3,.7,.3,1),top .7s cubic-bezier(.3,.7,.3,1),opacity .4s;filter:drop-shadow(0 3px 4px rgb(0 0 0 / .4))}
+#claude-cursor svg{display:block}
+#claude-cursor span{position:absolute;left:22px;top:32px;font:800 11px var(--sans);background:var(--pc-or);color:#10141C;border-radius:12px;padding:2px 8px;white-space:nowrap}
 #ripple{position:fixed;z-index:39;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid var(--accent);box-shadow:0 0 0 2px #fff;pointer-events:none;display:none}
 #ripple.go{display:block;animation:rip .8s ease-out}
 @keyframes rip{from{transform:scale(.3);opacity:1}to{transform:scale(1.5);opacity:0}}
-@media (prefers-reduced-motion: reduce){#claude-cursor{transition:opacity .2s}#ripple.go{animation:none}}
+@media (prefers-reduced-motion: reduce){#claude-cursor{transition:opacity .2s}#ripple.go{animation:none}.pcbox,#askPanel,.bump{animation:none}}
 </style>
 
 <header class="bar">
@@ -66,9 +94,9 @@ main{position:relative;flex:1;min-height:0}
 </header>
 <main><iframe id="view" title="Site page"></iframe><div id="hl"></div></main>
 
-<div class="pop" id="pop" hidden role="dialog" aria-label="Comment">
-  <div class="what" id="popWhat"></div>
-  <textarea id="popText" aria-label="Your comment" placeholder="What should change?"></textarea>
+<div class="pop pcbox" id="pop" hidden role="dialog" aria-label="Comment">
+  <div class="hd">Comment on <b id="popWhat"></b></div>
+  <textarea id="popText" rows="1" aria-label="Your comment" placeholder="What should change?"></textarea>
   <p class="err" id="popErr"></p>
   <div class="row"><button class="btn" id="popCancel" type="button">Cancel</button><button class="btn primary" id="popGo" type="button">Send</button></div>
 </div>
@@ -86,7 +114,7 @@ main{position:relative;flex:1;min-height:0}
   <div id="askList"></div>
 </div>
 <div id="ripple" aria-hidden="true"></div>
-<div id="claude-cursor" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#0072B2" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+<div id="claude-cursor" aria-hidden="true"><svg width="30" height="43" viewBox="0 0 28 40"><path d="M2 2 L2 31 L9.4 24.2 L14.6 36.6 L19.4 34.5 L14.3 22.4 L24.5 22.4 Z" fill="#FF9F0A" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg><span>Claude</span></div>
 
 <script>
 // Site Review (artifact-app-kit): copies of a static site's pages, published beside this page under site/,
@@ -166,10 +194,11 @@ async function go(path) {
   let html = isLive ? await D.fs.readFile(abs(SITE.site) + "/" + fileOf(page), "utf8").catch(() => null) : null;
   if (html != null) html = await liveHtml(html, page.replace(/[^/]*$/, ""));
   else { const r = await fetch("site/" + fileOf(page)).catch(() => null); html = r && r.ok ? await r.text() : `<p style="font:16px system-ui;padding:24px">This page did not load.</p>`; }
-  $("view").onload = () => { doc = $("view").contentDocument; wire(doc); if (hash) doc.getElementById(hash)?.scrollIntoView(); drawPins(); const f = afterLoad; afterLoad = null; if (f) f(); };
+  $("view").onload = () => { doc = $("view").contentDocument; wire(doc); if (hash) doc.getElementById(hash)?.scrollIntoView(); drawPins(); landPending(); const f = afterLoad; afterLoad = null; if (f) f(); };
   $("view").srcdoc = rewrite(html, page.replace(/[^/]*$/, ""));
 }
 function wire(d) {
+  const css = d.createElement("style"); css.id = "__rv-style"; css.textContent = DOC_CSS; (d.head || d.documentElement).append(css);
   d.addEventListener("click", (ev) => {
     if (pointing) return pointClick(ev);
     const a = ev.target.closest?.("a[href]"); if (!a) return;
@@ -188,28 +217,105 @@ function wire(d) {
 }
 
 // ---- Point and comment ----------------------------------------------------------
-// Click a part, or drag a frame over parts, or Shift-click parts: each part gets its own select box. One note for the group.
-// Pins, select boxes and the drag frame live in the page copy itself, so they scroll with it.
-let pointing = false, target = null, group = [], drag = null, ateClick = false;
-const OURS = ".__rv-pin, .__rv-sel, .__rv-marq, .__rv-mark, .__rv-ghost";
+// Click a part (a dashed outline and a pin), or drag a frame over parts (a select box with eight handles on each), or Shift-click parts. One note for the group.
+// Pins, outlines, select boxes and the drag frame live in the page copy itself, so they scroll with it. DOC_CSS styles them.
+let pointing = false, target = null, group = [], drag = null, ateClick = false, pillN = 0;
+const OURS = ".__rv-pin, .__rv-sel, .__rv-marq, .__rv-mark, .__rv-ghost, .__rv-out, .__rv-ring, .__rv-stamp";
+const DOC_CSS = `
+.__rv-out{position:absolute;pointer-events:none;overflow:visible;animation:rvSnap .2s cubic-bezier(.34,1.56,.64,1) both}
+.__rv-out.still,.__rv-sel.still,.__rv-pin.still{animation:none}
+.__rv-out rect{fill:none}.__rv-out .halo{stroke:#fff;stroke-opacity:.85;stroke-width:5.5}
+.__rv-out .dash{stroke:#0A84FF;stroke-width:3;stroke-dasharray:12 7.5;fill:rgba(10,132,255,.10);animation:rvMarch .67s linear infinite}
+.__rv-out.claude .dash{stroke:#FF9F0A;stroke-dasharray:19 6 3.4 6;fill:rgba(255,159,10,.16);animation-name:rvMarchC;animation-duration:1.2s}
+.__rv-out.fade,.__rv-pin.fade{animation:rvFade .15s forwards}
+.__rv-sel{position:absolute;pointer-events:none;box-sizing:border-box;border:2.5px solid #0A84FF;border-radius:3px;background:rgba(10,132,255,.07);box-shadow:0 0 0 1.5px rgba(255,255,255,.8),inset 0 0 0 1.5px rgba(255,255,255,.8);animation:rvSnapS .2s cubic-bezier(.34,1.56,.64,1) both}
+.__rv-sel i{position:absolute;width:10px;height:10px;margin:-6.5px 0 0 -6.5px;background:#fff;border:2px solid #0A84FF;border-radius:2.5px;box-sizing:border-box}
+.__rv-marq{position:absolute;pointer-events:none;box-sizing:border-box;border:1.5px solid #0A84FF;background:rgba(10,132,255,.16);box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+.__rv-pin{position:absolute;pointer-events:none;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#0A84FF;color:#fff;font:800 14px/26px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2.5px #fff,0 4px 10px rgba(3,8,20,.35);animation:rvPop .2s cubic-bezier(.34,1.56,.64,1) both}
+.__rv-pin i{position:absolute;right:-10px;bottom:-10px;width:16px;height:16px;border-radius:50%;background:#fff;color:#B25000;font:800 10px/16px system-ui,sans-serif;font-style:normal;box-shadow:0 0 0 1.5px #E08A2E}
+.__rv-ring{position:absolute;pointer-events:none;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;border:3px solid #0A84FF;animation:rvRing .34s ease-out forwards}
+.__rv-stamp{position:absolute;pointer-events:none;font:900 27px system-ui,sans-serif;letter-spacing:.02em;color:#fff;background:#0A6CFF;border:2.5px solid #fff;border-radius:9px;padding:4px 13px;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.4);transform:translate(-50%,-50%) rotate(-5deg);animation:rvStamp .3s cubic-bezier(.2,.9,.3,1.2) both}
+.__rv-stamp.fade{animation:rvFade .3s forwards}
+.__rv-mark{position:absolute;pointer-events:none}.__rv-mark .__rv-out{left:0;top:0}
+.__rv-tag{position:absolute;font:800 11px system-ui,sans-serif;background:#FF9F0A;color:#10141C;border-radius:12px;padding:2px 8px;white-space:nowrap}
+@keyframes rvSnap{from{transform:scale(1.2);opacity:0}30%{opacity:1}to{transform:scale(1);opacity:1}}
+@keyframes rvSnapS{from{transform:scale(1.14);opacity:0}30%{opacity:1}to{transform:scale(1);opacity:1}}
+@keyframes rvPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes rvMarch{to{stroke-dashoffset:-19.5}}@keyframes rvMarchC{to{stroke-dashoffset:-34.4}}
+@keyframes rvFade{to{opacity:0}}@keyframes rvRing{from{transform:scale(.25);opacity:1}to{transform:scale(1.25);opacity:0}}
+@keyframes rvStamp{from{transform:translate(-50%,-50%) rotate(-5deg) scale(2.2);opacity:0}30%{opacity:1}to{transform:translate(-50%,-50%) rotate(-5deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion: reduce){.__rv-out,.__rv-out .dash,.__rv-sel,.__rv-pin,.__rv-stamp{animation:none}.__rv-ring{display:none}}`;
+// The code name of a part: it goes in the brief to the worker (the worker needs it to find the part), never on screen.
 function nameOf(e) {
   const t = (e.getAttribute?.("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80);
   return `/${page} · <${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.classList?.length ? "." + [...e.classList].slice(0, 3).join(".") : ""}>${t ? ` "${t}"` : ""}`;
+}
+// The plain name of a part, for the comment box: its label, or its first words, or a role word. Never code.
+const ROLES = { BUTTON: "button", A: "link", IMG: "image", SVG: "graphic", CANVAS: "graphic", VIDEO: "video", INPUT: "field", TEXTAREA: "text field", SELECT: "menu", UL: "list", OL: "list", LI: "list item", TABLE: "table", FORM: "form", NAV: "menu bar", HEADER: "header", FOOTER: "footer", MAIN: "page", SECTION: "section", ARTICLE: "section", ASIDE: "panel", P: "paragraph", H1: "heading", H2: "heading", H3: "heading", H4: "heading", H5: "heading", H6: "heading", SPAN: "text", LABEL: "label" };
+const roleOf = (e) => ROLES[e.tagName] || "part";
+function humanName(e) {
+  const clean = (v) => String(v || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
+  const lab = clean(e.getAttribute?.("aria-label") || e.getAttribute?.("alt") || e.getAttribute?.("title") || e.getAttribute?.("placeholder"));
+  if (lab) return lab.length > 28 ? lab.slice(0, 27) + "…" : lab;
+  const words = clean(e.textContent).split(" ").filter(Boolean);
+  if (words.length && e.children.length < 2 && !/^(UL|OL|TABLE|FORM|NAV|MAIN|SECTION|ARTICLE|ASIDE|HEADER|FOOTER)$/.test(e.tagName)) { const t = words.slice(0, 3).join(" "); return t.length > 28 ? t.slice(0, 27) + "…" : t + (words.length > 3 ? "…" : ""); }
+  return roleOf(e);
+}
+// A short CSS selector that finds a part again later (an id, or a path of child positions). The pins and the DONE stamp use it.
+function selOf(e) {
+  const path = [];
+  for (let n = e; n && n !== doc.body && n.parentElement; n = n.parentElement) {
+    if (n.id && /^[\w-]+$/.test(n.id)) { path.unshift("#" + n.id); return path.join(" > "); }
+    path.unshift(`${n.tagName.toLowerCase()}:nth-child(${[...n.parentElement.children].indexOf(n) + 1})`);
+  }
+  return "body > " + path.join(" > ");
 }
 function inDoc(tag, cls, r, css) { // a box in page coordinates, from a rect in frame coordinates
   const w = doc.defaultView, b = doc.createElement(tag); b.className = cls;
   b.style.cssText = `position:absolute;z-index:2147483646;pointer-events:none;left:${r.left + w.scrollX}px;top:${r.top + w.scrollY}px;width:${r.width}px;height:${r.height}px;` + css;
   doc.body.append(b); return b;
 }
+// The outline of a part: a rounded shape that follows the part's own corners. claude: the orange long-short dashes. local: placed inside its parent.
+function outlineIn(e, cls, local) {
+  const w = doc.defaultView, r = e.getBoundingClientRect(), p = 6, W = r.width + 2 * p, H = r.height + 2 * p, rad = w.getComputedStyle(e).borderTopLeftRadius;
+  const rx = Math.min(rad.includes("%") ? (parseFloat(rad) / 100) * Math.min(r.width, r.height) + p : (parseFloat(rad) || 0) + p, Math.min(W, H) / 2);
+  const NS = "http://www.w3.org/2000/svg", s = doc.createElementNS(NS, "svg");
+  s.setAttribute("class", "__rv-out " + (cls || "")); s.setAttribute("width", W); s.setAttribute("height", H);
+  s.style.cssText = `z-index:2147483646;` + (local ? "" : `left:${r.left - p + w.scrollX}px;top:${r.top - p + w.scrollY}px`);
+  for (const c of ["halo", "dash"]) { const q = doc.createElementNS(NS, "rect"); q.setAttribute("class", c); q.setAttribute("width", W); q.setAttribute("height", H); q.setAttribute("rx", rx); s.append(q); }
+  return s;
+}
+function pinIn(n, x, y, wait, still) {
+  const p = doc.createElement("div"); p.className = "__rv-pin" + (still ? " still" : ""); p.textContent = String(n);
+  if (wait) { const i = doc.createElement("i"); i.textContent = "◐"; p.append(i); }
+  p.style.cssText = `z-index:2147483647;left:${x}px;top:${y}px`; doc.body.append(p); return p;
+}
+// The picked parts: an outline and a pin on each (a click), or a select box with eight handles (a drag), and one pill with the count.
 function drawBoxes() {
   if (!doc?.body) return;
-  doc.querySelectorAll(".__rv-sel").forEach((b) => b.remove());
+  doc.querySelectorAll(".__rv-pick").forEach((b) => b.remove());
+  const w = doc.defaultView;
   for (const g of group) {
-    const r = g.el.getBoundingClientRect(), b = inDoc("div", "__rv-sel", { left: r.left - 2, top: r.top - 2, width: r.width + 4, height: r.height + 4 }, "border:2px solid #0072B2;border-radius:3px;box-sizing:border-box");
-    for (const [x, y] of [["-6px", "-6px"], ["calc(100% - 3px)", "-6px"], ["-6px", "calc(100% - 3px)"], ["calc(100% - 3px)", "calc(100% - 3px)"]]) {
-      const h = doc.createElement("i"); h.style.cssText = `position:absolute;left:${x};top:${y};width:9px;height:9px;background:#fff;border:2px solid #0072B2;box-sizing:border-box`; b.append(h);
+    const r = g.el.getBoundingClientRect(); let b;
+    if (g.drag) {
+      b = inDoc("div", "__rv-sel", { left: r.left - 3.5, top: r.top - 3.5, width: r.width + 7, height: r.height + 7 }, "");
+      for (const [x, y] of [[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]]) { const h = doc.createElement("i"); h.style.cssText = `left:${x * 100}%;top:${y * 100}%`; b.append(h); }
+    } else {
+      b = outlineIn(g.el); doc.body.append(b);
+      pinIn(queue.length + 1, r.right + w.scrollX, r.top + w.scrollY, false, g.shown).classList.add("__rv-pick");
     }
+    b.classList.add("__rv-pick"); if (g.shown) b.classList.add("still"); g.shown = true;
   }
+  drawPill();
+}
+function drawPill() {
+  document.querySelectorAll(".gpill").forEach((b) => b.remove());
+  if (!group.length) { pillN = 0; return; }
+  const f = $("view").getBoundingClientRect(), n = group.length, rs = group.map((g) => g.el.getBoundingClientRect());
+  const p = el("div", "gpill", group.some((g) => g.drag) ? `${n} selected` : n === 1 ? "1 part" : `Group of ${n}`);
+  Object.assign(p.style, { left: f.left + Math.max(4, Math.min(...rs.map((r) => r.left))) + "px", top: f.top + Math.max(4, Math.min(...rs.map((r) => r.top)) - 34) + "px" });
+  if (pillN && n !== pillN) p.classList.add("bump");
+  pillN = n; document.body.append(p);
 }
 const clearGroup = () => { group = []; drawBoxes(); };
 function setPointing(on) {
@@ -226,14 +332,14 @@ function partsIn(m) { // the parts fully inside the frame; a part whose parent i
   }));
   return [...inside].filter((e) => !inside.has(e.parentElement)).slice(0, 30);
 }
-function addToGroup(e, x, y) { if (!group.some((g) => g.el === e)) group.push({ el: e, x, y }); }
+function addToGroup(e, x, y, dragged) { if (!group.some((g) => g.el === e)) group.push({ el: e, x, y, drag: !!dragged }); }
 function pointDown(ev) { if (pointing && ev.button === 0 && $("pop").hidden && !ev.target.closest?.(OURS)) drag = { x: ev.clientX, y: ev.clientY, moved: false }; }
 function pointMove(ev) {
   if (!pointing || !$("pop").hidden) return;
   if (drag && (drag.moved || Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 6)) {
     drag.moved = true; $("hl").style.display = "none";
     const r = { left: Math.min(drag.x, ev.clientX), top: Math.min(drag.y, ev.clientY), width: Math.abs(ev.clientX - drag.x), height: Math.abs(ev.clientY - drag.y) };
-    doc.querySelector(".__rv-marq")?.remove(); inDoc("div", "__rv-marq", r, "border:1.5px solid #0072B2;background:#0072B21f;box-sizing:border-box");
+    doc.querySelector(".__rv-marq")?.remove(); inDoc("div", "__rv-marq", r, "");
     return;
   }
   if (ev.target.closest?.(OURS)) return;
@@ -246,7 +352,7 @@ function pointUp(ev) {
   ateClick = true; setTimeout(() => { ateClick = false; }, 0); // the click that ends a drag is not a click on a part
   const mq = doc.querySelector(".__rv-marq"), m = mq.getBoundingClientRect(); mq.remove();
   const w = doc.defaultView;
-  for (const e of partsIn(m)) { const r = e.getBoundingClientRect(); addToGroup(e, r.left + r.width / 2 + w.scrollX, r.top + r.height / 2 + w.scrollY); }
+  for (const e of partsIn(m)) { const r = e.getBoundingClientRect(); addToGroup(e, r.left + r.width / 2 + w.scrollX, r.top + r.height / 2 + w.scrollY, true); }
   drawBoxes();
   if (group.length && !ev.shiftKey) openPop(ev);
 }
@@ -254,31 +360,83 @@ function pointClick(ev) {
   ev.preventDefault(); ev.stopPropagation();
   if (ateClick || !$("pop").hidden || ev.target.closest?.(OURS)) return;
   const w = doc.defaultView, i = group.findIndex((g) => g.el === ev.target);
+  const ring = doc.createElement("div"); ring.className = "__rv-ring"; ring.style.cssText = `z-index:2147483647;left:${ev.clientX + w.scrollX}px;top:${ev.clientY + w.scrollY}px`; doc.body.append(ring); setTimeout(() => ring.remove(), 400);
   if (ev.shiftKey) { if (i >= 0) group.splice(i, 1); else addToGroup(ev.target, ev.clientX + w.scrollX, ev.clientY + w.scrollY); drawBoxes(); return; }
   addToGroup(ev.target, ev.clientX + w.scrollX, ev.clientY + w.scrollY); drawBoxes(); openPop(ev);
 }
 function openPop(ev) {
-  const f = $("view").getBoundingClientRect(), names = group.map((g) => nameOf(g.el));
-  target = { where: names.join(" + "), page, pins: group.map((g) => [g.x, g.y]) };
-  $("popWhat").textContent = names.length === 1 ? names[0] : `${names.length} parts: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ", …" : ""}`;
+  const f = $("view").getBoundingClientRect(), es = group.map((g) => g.el), names = es.map(nameOf), same = es.length > 1 && es.every((e) => roleOf(e) === roleOf(es[0])) && roleOf(es[0]) !== "part";
+  target = { where: names.join(" + "), page, pins: group.map((g) => [g.x, g.y]), sels: es.map(selOf) };
+  $("pop").dataset.what = target.where; // the code names, for the brief and the tests
+  $("popWhat").textContent = es.length === 1 ? humanName(es[0]) : `${es.length} ${same ? roleOf(es[0]) + "s" : "parts"}`;
   $("popErr").textContent = ""; $("popText").value = "";
   const pop = $("pop"); pop.hidden = false;
   pop.style.left = Math.max(16, Math.min(f.left + ev.clientX, innerWidth - pop.offsetWidth - 16)) + "px";
   pop.style.top = Math.max(16, Math.min(f.top + ev.clientY + 14, innerHeight - pop.offsetHeight - 16)) + "px";
   $("popText").focus();
 }
+// Send: the box shows ◐ SENT for about 1 s, then closes. The note is already in the list; this copy of the box is only a picture.
+function flashSent(text) {
+  const c = $("pop").cloneNode(true);
+  c.removeAttribute("id"); c.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id")); c.classList.add("pcsent"); c.hidden = false;
+  c.querySelector("textarea").value = text; c.querySelector("textarea").readOnly = true;
+  c.querySelector(".btn:not(.primary)").hidden = true; c.querySelector(".err").textContent = "";
+  const go = c.querySelector(".btn.primary"); go.className = "btn sent"; go.textContent = "◐ SENT";
+  document.body.append(c); setTimeout(() => c.remove(), 1000);
+}
+// The marks of every note that has not finished (the waiting notes, then the sent ones with ◐): an outline and a pin on each part, on the page they belong to.
 function drawPins() {
   if (!doc?.body) return;
-  doc.querySelectorAll(".__rv-pin").forEach((p) => p.remove());
-  queue.forEach((q, i) => {
+  doc.querySelectorAll(".__rv-pin:not(.__rv-pick), .__rv-out:not(.__rv-pick):not(.claude)").forEach((p) => p.remove());
+  const w = doc.defaultView;
+  const paint = (q, n, wait) => {
     if (q.page !== page) return;
-    for (const [x, y] of q.pins || (q.x != null ? [[q.x, q.y]] : [])) {
-      const p = doc.createElement("div"); p.className = "__rv-pin"; p.textContent = String(i + 1);
-      p.style.cssText = `position:absolute;z-index:2147483647;left:${x - 12}px;top:${y - 12}px;width:24px;height:24px;border-radius:50%;background:#0072B2;color:#fff;font:600 12px/24px system-ui;text-align:center;pointer-events:none;box-shadow:0 0 0 2px #fff`;
-      doc.body.append(p);
-    }
-  });
+    const es = (q.sels || []).map((c) => { try { return doc.querySelector(c); } catch { return null; } });
+    (q.sels?.length ? q.sels : q.pins || (q.x != null ? [[q.x, q.y]] : [])).forEach((_, k) => {
+      const e = es[k], r = e ? e.getBoundingClientRect() : null, has = r && r.width && r.height;
+      if (has) { const o = outlineIn(e); o.classList.add("still"); doc.body.append(o); }
+      const at = has ? [r.right + w.scrollX, r.top + w.scrollY] : (q.pins || [[q.x, q.y]])[k];
+      if (at) pinIn(n, at[0], at[1], wait, true);
+    });
+  };
+  sent.filter((x) => !x.done).forEach((x) => paint(x, x.no, true));
+  queue.forEach((q, i) => paint(q, i + 1, false));
 }
+// Notes that were sent wait here (saved) until the change is DONE: changes.md shows more DONE rows than at the send and no open row.
+// shortcut: a batch is matched to the ledger by counting, not by id (the worker briefs have no note id); upgrade if the brief gets a note id per row.
+let sent = load("sent", []); sent = Array.isArray(sent) ? sent.filter((x) => x && typeof x.text === "string") : [];
+async function ledgerStat() {
+  const rows = parseLedger(await D.fs.readFile(abs(SITE.dir) + "/changes.md", "utf8").catch(() => ""));
+  return { done: rows.filter((r) => /^DONE/i.test(r.status)).length, open: rows.filter((r) => !/^(DONE|FAIL|DROPPED)/i.test(r.status)).length };
+}
+// The DONE stamp lands on the changed part (2.2 to 1 in 0.3 s), then the marks fade. A note on another page lands when that page shows.
+function landPending() {
+  const mine = sent.filter((x) => x.done && x.page === page);
+  if (!mine.length || !doc?.body) return;
+  const w = doc.defaultView; let k = 0;
+  for (const x of mine.slice(0, 1)) { // one stamp for the batch, on the first note's part, as in the film
+    const e = (x.sels || []).map((c) => { try { return doc.querySelector(c); } catch { return null; } }).find((n) => n && n.getBoundingClientRect().width);
+    if (e && k === 0) e.scrollIntoView({ block: "center" });
+    const r = e?.getBoundingClientRect(), st = doc.createElement("div"); st.className = "__rv-stamp"; st.textContent = "✔ DONE";
+    st.style.cssText = `z-index:2147483647;left:${(r ? Math.max(80, r.right - 20) : 120) + w.scrollX}px;top:${(r ? Math.max(30, r.top + 6) : 60) + w.scrollY}px;animation-delay:${k++ * 0.15}s`;
+    doc.body.append(st);
+    setTimeout(() => { st.classList.add("fade"); st.style.animationDelay = "0s"; setTimeout(() => st.remove(), 320); }, calm() ? 1800 : 2000 + k * 150);
+  }
+  setTimeout(() => doc?.querySelectorAll(".__rv-pin, .__rv-out:not(.claude)").forEach((m) => m.classList.add("fade")), calm() ? 0 : 300);
+  sent = sent.filter((x) => !mine.includes(x)); save("sent", sent);
+  setTimeout(() => drawPins(), calm() ? 50 : 500);
+}
+let sentBusy = false;
+async function sentTick() {
+  if (sentBusy || !sent.length || !D?.fs || !ready) return;
+  sentBusy = true;
+  try {
+    const st = await ledgerStat();
+    sent.forEach((x) => { if (!x.done && st.done > x.done0 && st.open === 0) x.done = true; });
+    save("sent", sent); landPending();
+  } catch {} finally { sentBusy = false; }
+}
+setInterval(sentTick, 1000);
 
 // ---- the waiting notes ------------------------------------------------------------
 // There is no queue button. Send puts a note here; 20 s after the last note the list goes as ONE batch.
@@ -299,7 +457,8 @@ const waitStops = () => !$("qPop").hidden || !$("pop").hidden;
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
   c.hidden = !n; if (!n) return;
-  c.textContent = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
+  const t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
+  if (c.textContent !== t) c.replaceChildren(...(t[0] === "◐" ? [el("b", null, "◐"), t.slice(1)] : [t])); // the ◐ is orange
 }
 function sendTick() {
   if (due && !sending && waitStops()) due = Date.now() + window.__review.sendWait;
@@ -309,7 +468,10 @@ function sendTick() {
 async function sendAll() { // 0.4.1: every note is sized before it goes, even one added before full access // one send at a time; a failed send holds the notes and does not try again by itself
   if (sending || !queue.length) return;
   const q = queue.slice(); sending = true; due = 0; needClick = false; $("qErr").textContent = ""; paintChip();
-  try { await connect(); await Promise.all(q.map(sizeOf)); const id = await startChange(queueText(q)); queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
+  try {
+    await connect(); await Promise.all(q.map(sizeOf)); const st = await ledgerStat().catch(() => ({ done: 0 })); const id = await startChange(queueText(q));
+    const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done, no: queue.indexOf(x) + 1 }))); save("sent", sent); // the pins keep ◐ until DONE
+    queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qSend")); }
   finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
 }
@@ -454,7 +616,7 @@ function askRender() {
   $("askBtn").hidden = !open.length; $("askBadge").hidden = !open.length; $("askBadge").textContent = String(open.length);
   $("askList").replaceChildren(...open.map((q) => {
     const box = el("div", "askq"); box.dataset.q = q.id; box.append(el("p", null, q.text));
-    if (Array.isArray(q.choices) && q.choices.length) { const cs = el("div", "askcs"); for (const c of q.choices.slice(0, 4)) { const b = el("button", "btn", String(c)); b.type = "button"; b.onclick = () => askAnswer(q.id, String(c)); cs.append(b); } box.append(cs); }
+    if (Array.isArray(q.choices) && q.choices.length) { const cs = el("div", "askcs"); for (const c of q.choices.slice(0, 4)) { const b = el("button", "btn", String(c)); b.type = "button"; b.onclick = () => { b.classList.add("ok"); b.textContent = "✔ " + c; setTimeout(() => askAnswer(q.id, String(c)), calm() ? 0 : 250); }; cs.append(b); } box.append(cs); }
     else { const f = el("form", "askf"), i = el("input"), s = el("button", "btn primary", "Answer"); i.type = "text"; i.maxLength = 500; i.setAttribute("aria-label", "Your answer"); s.type = "submit"; f.onsubmit = (ev) => { ev.preventDefault(); if (i.value.trim()) askAnswer(q.id, i.value.trim()); }; f.append(i, s); box.append(f); }
     if (q.point) { const b = el("button", "linkbtn", "⌖ Show me the part"); b.type = "button"; b.onclick = () => askMark(q); box.append(b); }
     return box;
@@ -491,10 +653,9 @@ function askMark(q) {
   if (!e) { toast("◆ The part this question is about is not on this page."); return; }
   e.scrollIntoView({ block: "center" });
   const r = e.getBoundingClientRect();
-  const box = inDoc("div", "__rv-mark", { left: r.left - 4, top: r.top - 4, width: r.width + 8, height: r.height + 8 }, "outline:3px dashed #E69F00;border-radius:6px");
-  const lab = doc.createElement("div"); lab.textContent = "◆ Claude asks about this";
-  lab.style.cssText = "position:absolute;left:0;top:-28px;background:#0072B2;color:#fff;font:600 13px system-ui;padding:3px 8px;border-radius:4px;white-space:nowrap"; box.append(lab);
-  if (!calm()) box.animate([{ outlineOffset: "0px" }, { outlineOffset: "5px" }, { outlineOffset: "0px" }], { duration: 1000, iterations: 3 });
+  const box = inDoc("div", "__rv-mark", { left: r.left - 6, top: r.top - 6, width: r.width + 12, height: r.height + 12 }, ""), lab = doc.createElement("div");
+  box.append(outlineIn(e, "claude", true)); lab.className = "__rv-tag"; lab.textContent = "◆ Claude asks about this"; lab.style.cssText = r.top > 36 ? "left:0;top:-26px" : "left:0;top:calc(100% + 6px)"; box.append(lab);
+  if (!calm()) box.animate([{ filter: "none" }, { filter: "drop-shadow(0 0 6px #FF9F0A)" }, { filter: "none" }], { duration: 1000, iterations: 3 });
   setTimeout(() => box.remove(), 8000);
   // Claude's arrow glides from the card to the part and clicks it.
   const f = $("view").getBoundingClientRect(), c = $("claude-cursor"), a = $("askPanel").getBoundingClientRect(), x = f.left + r.left + r.width / 2, y = f.top + r.top + r.height / 2;
@@ -503,7 +664,7 @@ function askMark(q) {
   setTimeout(() => { const rp = $("ripple"); rp.style.left = x + "px"; rp.style.top = y + "px"; rp.classList.remove("go"); void rp.offsetWidth; rp.classList.add("go"); setTimeout(() => { c.style.opacity = "0"; }, 2500); }, calm() ? 80 : 800);
   // demo {dx, dy, dw, dh} in pixels: a ghost of the part moves or grows to show the idea, three times.
   const d = q.demo; if (!d || typeof d !== "object") return;
-  const n = (v) => Math.max(-2000, Math.min(2000, Number(v) || 0)), g = inDoc("div", "__rv-ghost", r, "border:2px dashed #E69F00;border-radius:6px;background:#E69F001f;transform-origin:0 0;box-sizing:border-box");
+  const n = (v) => Math.max(-2000, Math.min(2000, Number(v) || 0)), g = inDoc("div", "__rv-ghost", r, "border:1.5px dashed #FF9F0A;border-radius:6px;background:#FF9F0A29;transform-origin:0 0;box-sizing:border-box");
   const end = `translate(${n(d.dx)}px, ${n(d.dy)}px) scale(${(r.width + n(d.dw)) / (r.width || 1)}, ${(r.height + n(d.dh)) / (r.height || 1)})`;
   if (calm()) { g.style.transform = end; setTimeout(() => g.remove(), 4000); return; }
   g.animate([{ transform: "none", opacity: 0 }, { transform: "none", opacity: 1, offset: .15 }, { transform: end, opacity: 1, offset: .65 }, { transform: end, opacity: 0 }], { duration: 2000, iterations: 3, easing: "ease-in-out" }).onfinish = () => g.remove();
@@ -544,8 +705,9 @@ $("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
 $("popGo").onclick = () => {
   const text = $("popText").value.trim();
   if (!text) { $("popErr").textContent = "Write the comment first."; return; }
-  const x = { text, where: target.where, page: target.page, pins: target.pins, size: null, at: new Date().toISOString() };
-  queue.push(x); held = false; saveQueue(); arm(); sizeOf(x);
+  const x = { text, where: target.where, page: target.page, pins: target.pins, sels: target.sels, size: null, at: new Date().toISOString() };
+  flashSent(text);
+  queue.push(x); held = false; saveQueue(); arm(); sizeOf(x); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
   $("pop").hidden = true; clearGroup();
   toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__review.sendWait / 1000)} s after the last one.`);
 };
