@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 (2026-12-03)
+Two fixes from the end-to-end test.
+
+- **Every note is sized before it goes.** A note added before full access now gets its small or large mark before the send, in the app and in Site Review. Before, the first batch went with no marks.
+- **Site Review reads the site from your Mac.** With full access, the page loads each page, its CSS, images, and fonts from the site folder, and reloads when a file or `changes.md` changes. The worker no longer republishes after each batch, because a new version turns full access off and stopped the auto-send. It republishes only when you ask.
+- **Known limit:** the app template still publishes a new version for each change, so after a change click the chip once to send.
+
 ## 0.4.0 (2026-12-03)
 One Send button. Your notes go by themselves, and Claude asks before a large change. Both the app and the Site Review page.
 

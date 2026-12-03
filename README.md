@@ -33,7 +33,7 @@ Use the same loop on a whole static website, not only on an app.
 2. Claude runs `scripts/site_review.py make`. It writes a review folder with `review.html`, a copy of the script, and `README.md`. Each `index.html` and each other `.html` file in the site becomes a page in the Page menu.
 3. Claude runs `site_review.py check` (it must show PASS) and `site_review.py files` (the publish list), and publishes one private artifact: `review.html` as the page, and the site's files under `site/`.
 4. You run `claude` once in the site's folder (to trust it; `make` prints the folder), install the artifact as an app, and allow full access. Then pick a page, point at parts, write a note, and click Send.
-5. One worker named "<site name> change" works in the site's folder. It records each note in `changes.md`, edits in a git worktree, runs the site's checks, deploys as the folder's docs say, and republishes the review copy to the same link.
+5. One worker named "<site name> change" works in the site's folder. It records each note in `changes.md`, edits in a git worktree, runs the site's checks, and deploys as the folder's docs say. With full access, the page reads the site from your Mac, so each change shows at once and no republish turns full access off.
 
 | | App | Website |
 |---|---|---|
@@ -41,9 +41,9 @@ Use the same loop on a whole static website, not only on an app.
 | Starts with | `/artifact-app-kit:new` | `/artifact-app-kit:site-review` |
 | Claude asks | Yes | Yes, in the page, after you allow full access in that visit |
 | What's new tour | Yes | No |
-| A change goes live | One publish (artifact) or a merge (Mac app) | The site's own deploy, then one publish of the review copy |
+| A change goes live | One publish (artifact) or a merge (Mac app) | The site's own deploy; the page reads the change from your Mac |
 
-Limits: the copy is static. Forms, spam checks, embeds, and server functions do not work in it. A site that renders its pages on a server is not a fit. Put the review folder outside the folder that you deploy.
+Limits: the app template still publishes a new version for each change, and a new version asks for full access again, so after a change click the chip once to send the next notes. The website copy is static. Forms, spam checks, embeds, and server functions do not work in it. A site that renders its pages on a server is not a fit. Put the review folder outside the folder that you deploy.
 
 ## Artifact or Mac app?
 | | Artifact | Mac app |

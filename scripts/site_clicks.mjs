@@ -1,7 +1,7 @@
 // site_clicks.mjs: click tests for the Site Review page, in real headless Chrome with the fake desktop layer. No real worker starts.
 // It builds a fake site, runs site_review.py make, serves the review folder on 127.0.0.1, and drives it with templates/qa/desk.mjs.
 //   node scripts/site_clicks.mjs           Done means 0 FAIL. SHOTS=<folder> also saves two screenshots there.
-//   node scripts/site_clicks.mjs --break   Four runs, each with one feature broken (auto-send, Delete, drag select, Edit); each run must fail its check.
+//   node scripts/site_clicks.mjs --break   Six runs, each with one feature broken (auto-send, Delete, drag select, Edit, size before send, read from this Mac); each run must fail its check.
 // Limit: headless Chrome starts no native drag from test events, so the guard against a link drag is not proven here.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } from "node:fs";
@@ -24,6 +24,8 @@ const BREAKS = [
   ["rm.onclick = () => { queue.splice(i, 1); saveQueue(); };", "rm.onclick = () => {};", "✕ Delete removes the note and its pin"],
   [".filter((e) => !inside.has(e.parentElement))", "", "a part inside a picked part is not picked again"],
   ["if (v && v !== x.text) { x.text = v;", "if (v && v !== x.text) {", "Edit saves the new text"],
+  ["await Promise.all(q.map(sizeOf)); ", "", "notes added before full access are sized before they go"],
+  ["const live = () => ready && !!D?.fs;", "const live = () => false;", "with full access the page reads the site from this Mac"],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -42,6 +44,7 @@ const steps = [
   "wait=2300",
   check("without full access the timer asks for one click, and starts nothing", `document.getElementById("qSend").textContent === "● Click to send 1 note" && __bg.length === 0`),
   "click=#qSend", "wait=700",
+  check("notes added before full access are sized before they go", `__bg.length === 1 && __bg[0].includes("(large)")`),
   check("that click sends the note to ONE new worker, with the ask.py rule in its brief", `__runs.filter((r) => r.startsWith("claude --bg -n Test Site change")).length === 1 && __bg[0].includes("Make the title bigger") && __bg[0].includes("/ask.py ask") && document.getElementById("qSend").hidden`),
   "click=frame:p.lead", "type=#popText::Delete me", "click=#popGo",
   "click=frame:#title", "type=#popText::Edit me", "click=#popGo", "wait=400",
@@ -89,6 +92,11 @@ const visit2 = [
   check("with full access from an earlier visit, the size check runs at once", `__sizeAsks.length === 1 && __review.queue()[0].size === "large"`),
   "key=Escape", "wait=2300",
   check("and the notes go by themselves, large first, with no click", `__bg.length === 1 && __bg[0].includes("(large)") && document.getElementById("qSend").hidden`),
+  check("the worker is told not to republish, so full access stays on", `__bg[0].includes("Do not republish the review page")`),
+  // The worker changes the page on disk: the review shows it from this Mac, with its new style, and no new version.
+  `eval=(() => { const s = __review.SITE.site.replace(/^~/, "/Users/example"); __put(s + "/index.html", '<!doctype html><title>Home</title><link rel="stylesheet" href="/s.css"><body><h1 id="title">From this Mac</h1></body>'); __put(s + "/s.css", "h1{color:rgb(1, 2, 3)}"); return "ok"; })()`,
+  "wait=4500",
+  check("with full access the page reads the site from this Mac", `${F}.getElementById("title").textContent === "From this Mac" && getComputedStyle(${F}.getElementById("title")).color === "rgb(1, 2, 3)"`),
 ];
 function runOnce(brk, granted = false, list = steps) { // the result lines of one run: only the step and check lines, never the echoed command
   preview(brk, granted);
@@ -101,7 +109,7 @@ let code = 0;
 try {
   if (BREAK) {
     for (const brk of BREAKS) {
-      const fails = runOnce(brk).filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+      const fails = [...runOnce(brk), ...runOnce(brk, true, visit2)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
       const ok = fails.some((f) => f.startsWith(brk[2]));
       console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${brk[0].slice(0, 50)}" makes "${brk[2]}" fail`);
       code ||= ok ? 0 : 1;
