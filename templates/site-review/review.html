@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<style>
+/* Site Review shell: a thin bar over copies of the site's pages. One light look; blue = good, orange = needs you. */
+:root{--bg:#F4F3EF;--ink:#1F2A30;--muted:#55626A;--line:#1F2A3033;--card:#FFFFFF;--accent:#0072B2;--good:#0072B2;--bad:#D55E00;
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,monospace;color-scheme:light}
+html,body{height:100%}
+body{margin:0}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.4 var(--sans);display:flex;flex-direction:column}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--card)}
+.bar label{font:500 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+select,button,textarea{font:inherit;color:var(--ink)}
+select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:0;max-width:100%}
+.btn{padding:6px 12px;border:1px solid var(--ink);border-radius:6px;background:#fff;cursor:pointer;min-height:34px}
+.btn.primary{background:var(--ink);color:#fff}
+.btn[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--good);outline-offset:2px}
+.sp{flex:1}
+.muted{color:var(--muted)}
+main{position:relative;flex:1;min-height:0}
+#view{display:block;width:100%;height:100%;border:0;background:#fff}
+#hl{position:absolute;pointer-events:none;border:2px dashed var(--bad);background:#D55E0014;display:none;z-index:5}
+.pop{position:fixed;z-index:20;background:var(--card);border:1px solid var(--ink);border-radius:8px;padding:12px;width:min(360px,calc(100vw - 32px));box-shadow:0 6px 24px #1F2A3033;display:flex;flex-direction:column;gap:8px}
+.pop .what{font:400 12px var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.pop textarea{min-height:84px;padding:8px;border:1px solid var(--line);border-radius:6px;resize:vertical}
+.pop .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.pop ul{list-style:none;margin:0;padding:0;max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.pop li{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:6px}
+.pop li span{min-width:0;overflow-wrap:anywhere}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;white-space:nowrap}
+.err{color:var(--bad);margin:0}
+.mark{font:500 12px var(--mono);white-space:nowrap}.mark.good{color:var(--good)}.mark.bad{color:var(--bad)}
+.toast{position:fixed;z-index:30;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;max-width:calc(100vw - 32px)}
+</style>
+
+<header class="bar">
+  <label for="page">Page</label>
+  <select id="page"></select>
+  <button class="btn" id="pointBtn" type="button" aria-pressed="false">Point and comment</button>
+  <button class="btn primary" id="qSend" type="button" hidden>Send queue (0)</button>
+  <button class="btn" id="qBtn" type="button" hidden aria-label="Show the queue">✎ Queue</button>
+  <span class="sp"></span>
+  <button class="btn" id="reqBtn" type="button">Requests</button>
+</header>
+<main><iframe id="view" title="Site page"></iframe><div id="hl"></div></main>
+
+<div class="pop" id="pop" hidden role="dialog" aria-label="Comment">
+  <div class="what" id="popWhat"></div>
+  <textarea id="popText" aria-label="Your comment" placeholder="What should change?"></textarea>
+  <p class="err" id="popErr"></p>
+  <div class="row"><button class="btn" id="popCancel" type="button">Cancel</button><button class="btn primary" id="popGo" type="button">Add to queue</button></div>
+</div>
+<div class="pop" id="qPop" hidden role="dialog" aria-label="Queue">
+  <ul id="qList"></ul>
+  <p class="err" id="qErr"></p>
+  <div class="row"><button class="btn" id="qCopy" type="button">Copy all</button><button class="btn" id="qClear" type="button">Clear queue</button></div>
+</div>
+<div class="pop" id="reqPop" hidden role="dialog" aria-label="Requests">
+  <ul id="reqList"></ul>
+  <p class="err" id="reqErr"></p>
+</div>
+
+<script>
+// Site Review (artifact-app-kit): copies of a static site's pages, published beside this page under site/,
+// shown in a same-origin frame so Point and comment can reach every part. Comments wait in a queue;
+// Send queue hands them to ONE Claude Code worker in the site's folder. Requests reads changes.md there.
+// scripts/site_review.py fills the SITE line. name: the site; dir: the folder the worker works in (changes.md lives there);
+// site: the served folder; review: this page's folder; pages: [path, title]; top: top-level names for the link rewrite.
+/* SITE START */ const SITE = {"name": "Example Site", "dir": "~/sites/example", "site": "~/sites/example", "review": "~/sites/example-review", "exclude": [], "pages": [["", "Home"]], "top": ""}; /* SITE END */
+const CHANGE_NAME = SITE.name + " change", KEY = "site-review-" + SITE.name + "-", PAGES = SITE.pages;
+const ROOT = new URL("site/", location.href).href;
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch { return d; } }
+function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} }
+function toast(text) { const t = el("div", "toast", text); document.body.append(t); setTimeout(() => t.remove(), 5000); }
+function show(pop, on, anchor) {
+  for (const p of ["pop", "qPop", "reqPop"]) $(p).hidden = true;
+  pop.hidden = !on;
+  if (on && anchor) { const r = anchor.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.left = Math.max(16, Math.min(r.left, innerWidth - pop.offsetWidth - 16)) + "px"; }
+}
+document.title = SITE.name + " · Site Review"; $("view").title = SITE.name + " page";
+
+// ---- the site pages ----------------------------------------------------------
+// A page key is "" (the home page), "dir/" (dir/index.html), or "name.html".
+let page = "", doc = null;
+const fileOf = (k) => (k === "" || k.endsWith("/") ? k + "index.html" : k);
+// Root links ("/about/") would leave the artifact: point them at the copies under site/.
+function rewrite(html, dir) {
+  html = html.replace(/((?:src|href|action|poster)\s*=\s*["'])\/(?!\/)/g, "$1" + ROOT)
+    .replace(/url\(\s*(["']?)\/(?!\/)/g, "url($1" + ROOT);
+  if (SITE.top) html = html.replace(new RegExp(`(["'])\\/(?=(?:${SITE.top})(?:[/"'#.?]))`, "g"), "$1" + ROOT);
+  const base = `<base href="${ROOT + dir}">`;
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + base) : base + html;
+}
+async function go(path) {
+  const [p, hash] = path.split("#");
+  page = PAGES.some(([k]) => k === p) ? p : "";
+  $("page").value = page; save("page", page); setPointing(false);
+  const r = await fetch("site/" + fileOf(page)).catch(() => null);
+  const html = r && r.ok ? await r.text() : `<p style="font:16px system-ui;padding:24px">This page did not load.</p>`;
+  $("view").onload = () => { doc = $("view").contentDocument; wire(doc); if (hash) doc.getElementById(hash)?.scrollIntoView(); drawPins(); };
+  $("view").srcdoc = rewrite(html, page.replace(/[^/]*$/, ""));
+}
+function wire(d) {
+  d.addEventListener("click", (ev) => {
+    if (pointing) return pointClick(ev);
+    const a = ev.target.closest?.("a[href]"); if (!a) return;
+    if (a.href.startsWith(ROOT)) { ev.preventDefault(); const rel = a.href.slice(ROOT.length).split("?")[0]; go(rel.replace(/(^|\/)index\.html(?=$|#)/, "$1")); }
+    else if (/^https?:/.test(a.href)) a.target = "_blank";
+  }, true);
+  d.addEventListener("mousemove", pointMove, true);
+  d.addEventListener("keydown", (ev) => { if (ev.key === "Escape") setPointing(false); });
+  d.addEventListener("scroll", () => { $("hl").style.display = "none"; }, true);
+}
+
+// ---- Point and comment ----------------------------------------------------------
+let pointing = false, target = null;
+function nameOf(e) {
+  const t = (e.getAttribute?.("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80);
+  return `/${page} · <${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.classList?.length ? "." + [...e.classList].slice(0, 3).join(".") : ""}>${t ? ` "${t}"` : ""}`;
+}
+function setPointing(on) {
+  pointing = on; $("pointBtn").setAttribute("aria-pressed", String(on));
+  $("pointBtn").textContent = on ? "✔ Click a part (Esc ends)" : "Point and comment";
+  if (doc?.body) doc.body.style.cursor = on ? "crosshair" : "";
+  if (!on) { $("pop").hidden = true; $("hl").style.display = "none"; }
+}
+function pointMove(ev) {
+  if (!pointing || !$("pop").hidden) return;
+  const r = ev.target.getBoundingClientRect();
+  Object.assign($("hl").style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+}
+function pointClick(ev) {
+  ev.preventDefault(); ev.stopPropagation();
+  const f = $("view").getBoundingClientRect(), w = doc.defaultView;
+  target = { where: nameOf(ev.target), page, x: ev.clientX + w.scrollX, y: ev.clientY + w.scrollY };
+  $("popWhat").textContent = target.where; $("popErr").textContent = ""; $("popText").value = "";
+  const pop = $("pop"); pop.hidden = false;
+  pop.style.left = Math.max(16, Math.min(f.left + ev.clientX, innerWidth - pop.offsetWidth - 16)) + "px";
+  pop.style.top = Math.max(16, Math.min(f.top + ev.clientY + 14, innerHeight - pop.offsetHeight - 16)) + "px";
+  $("popText").focus();
+}
+// Numbered pins sit in the page itself, so they scroll with it.
+function drawPins() {
+  if (!doc?.body) return;
+  doc.querySelectorAll(".__rv-pin").forEach((p) => p.remove());
+  queue.forEach((q, i) => {
+    if (q.page !== page || q.x == null) return;
+    const p = doc.createElement("div"); p.className = "__rv-pin"; p.textContent = String(i + 1);
+    p.style.cssText = `position:absolute;z-index:2147483647;left:${q.x - 12}px;top:${q.y - 12}px;width:24px;height:24px;border-radius:50%;background:#0072B2;color:#fff;font:600 12px/24px system-ui;text-align:center;pointer-events:none;box-shadow:0 0 0 2px #fff`;
+    doc.body.append(p);
+  });
+}
+
+// ---- the queue ----------------------------------------------------------------
+let queue = load("queue", []); if (!Array.isArray(queue)) queue = [];
+function saveQueue() { save("queue", queue); renderQueue(); drawPins(); }
+function queueText(q) { return `Batch of ${q.length} change request${q.length > 1 ? "s" : ""} for ${SITE.name}:\n\n` + q.map((x, i) => `${i + 1}. ${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`).join("\n\n"); }
+function renderQueue() {
+  const n = queue.length;
+  $("qSend").hidden = $("qBtn").hidden = !n; $("qSend").textContent = `Send queue (${n})`;
+  if (!n) $("qPop").hidden = true;
+  $("qList").replaceChildren(...queue.map((x, i) => {
+    const li = el("li"), rm = el("button", "linkbtn", "✕ remove"); rm.type = "button";
+    rm.onclick = () => { queue.splice(i, 1); saveQueue(); };
+    li.append(el("span", null, `${i + 1}. ${x.text} (${x.where.split(" · ")[0]})`), rm); return li;
+  }));
+}
+
+// ---- the change worker ----------------------------------------------------------
+let D = null, HOME = "~", CLAUDE = null, ready = false;
+const abs = (p) => (p.startsWith("~") ? HOME + p.slice(1) : p);
+function run(file, args = [], cwd = "~/") {
+  return new Promise((resolve) => {
+    let out = "", err = "", p;
+    try { p = D.childProcess.spawn("/bin/zsh", ["-lc", 'exec "$0" "$@"', file, ...args], { cwd }); }
+    catch (e) { resolve({ code: -1, out, err: String(e.message || e) }); return; }
+    p.stdout.on("data", (c) => { out += c; }); p.stderr.on("data", (c) => { err += c; });
+    p.on("error", (e) => resolve({ code: -1, out, err: String(e.message || e) }));
+    p.on("close", (code) => resolve({ code, out, err }));
+  });
+}
+async function findClaude() {
+  for (const p of [HOME + "/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) if (await D.fs.exists(p).catch(() => false)) return p;
+  const r = await D.childProcess.exec("/bin/zsh -lic 'command -v claude'").catch(() => null);
+  const p = r?.stdout?.trim().split("\n").pop();
+  return p && p.startsWith("/") ? p : null;
+}
+function changeBrief(text) {
+  return [text, "",
+    `These are comments from the Site Review page for ${SITE.name} (an artifact that shows copies of the site's pages). Each "Pointed at" gives the page path and the element.`,
+    `Your folder is ${SITE.dir}. The served pages are in ${SITE.site}. First read the folder's CLAUDE.md, README.md, and intent.md if they exist, and ${SITE.review}/README.md.`,
+    "Steps:",
+    "1. Add one row per comment to changes.md in your folder (create it if missing: a '## Rows' heading, then a table | # | Request | Status | Where |). Set each row WORKING, then DONE <commit>.",
+    "2. Work in a git worktree on a new branch. If the served pages are built from other files, edit those sources and run the build that the folder's docs name. Keep the folder's own rules.",
+    "3. Run the folder's own checks, if it has any. Screenshot each changed page at desktop and phone width and look at every shot.",
+    "4. Merge the branch, then make the change live the way the folder's docs say. If they name no deploy step, stop at the merge and say so in your result.",
+    `5. Refresh the review copy: run python3 ${SITE.review}/site_review.py check (it must show PASS), then python3 ${SITE.review}/site_review.py files, and publish with that file list to the artifact link in ${SITE.review}/README.md. Omit capabilities.`,
+    "6. If a comment is unclear, take the most likely reading, mark the row 'DONE (assumed: ...)', and name the assumption in your result. Do not wait for an answer in this terminal: nobody watches it.",
+    "7. End with one result line per comment. Stay in this one session for later batches.",
+  ].join("\n");
+}
+async function findWorker() {
+  const r = await run(CLAUDE, ["agents", "--json"]);
+  const i = r.out.indexOf("[");
+  if (r.code !== 0 || i < 0) return null;
+  try { return JSON.parse(r.out.slice(i)).find((x) => x && x.name === CHANGE_NAME && /^[0-9a-f]{8}$/.test(x.id) && x.state !== "stopped" && x.state !== "failed") || null; } catch { return null; }
+}
+// shortcut: reads Claude Code's own session registry, whose format may change; upgrade when agents --json reports "waiting".
+async function workerWaits(w) {
+  if (w.state === "blocked") return true;
+  if (!Number.isInteger(w.pid)) return false;
+  try { return JSON.parse(await D.fs.readFile(`${HOME}/.claude/sessions/${w.pid}.json`, "utf8")).status === "waiting"; } catch { return false; }
+}
+async function attachSend(id, text) {
+  let at = 0, alive = true;
+  const p = D.pty.spawn("/bin/zsh", ["-lc", 'exec "$0" attach "$1"', CLAUDE, id], { cols: 120, rows: 40, cwd: "~/" });
+  p.onData(() => { at ||= Date.now(); }); p.onExit(() => { alive = false; }); p.onError(() => { alive = false; });
+  for (let i = 0; i < 40 && alive && !(at && Date.now() - at > 1200); i++) await sleep(250);
+  let ok = false;
+  if (alive && at) { try { await p.write("\x1b[200~" + text.replace(/\x1b/g, "") + "\x1b[201~"); await sleep(300); await p.write("\r"); ok = true; } catch {} }
+  await sleep(800); p.kill().catch(() => {});
+  return ok;
+}
+async function startChange(text) {
+  if (!CLAUDE) throw new Error("Claude Code (the claude command) was not found on this computer.");
+  const w = await findWorker();
+  if (w) {
+    if (await workerWaits(w)) throw new Error(`The change worker waits on a question. Answer it first: claude attach ${w.id}`);
+    if (!(await attachSend(w.id, "Another batch. Use the same steps as before.\n\n" + text))) throw new Error(`Could not reach the change worker ${w.id}.`);
+    return w.id;
+  }
+  const r = await run(CLAUDE, ["--bg", "-n", CHANGE_NAME, changeBrief(text)], abs(SITE.dir));
+  const id = (r.out.match(/claude attach ([0-9a-f]{8})/) || [])[1];
+  if (r.code !== 0 || !id) throw new Error((r.err || r.out).trim().slice(0, 600) || "No session id came back from Claude Code.");
+  return id;
+}
+// Full access is asked only from a click (Send queue or Requests). The person answers the dialog.
+async function connect() {
+  if (ready) return true;
+  if (!D?.fs) {
+    const st = D?.install ? await D.install.state().catch(() => "unavailable") : "unavailable";
+    if (st === "available") { D.install.request().catch(() => {}); throw new Error("Install this page as an app, open it from the Dock, then press Send queue again."); }
+    if (st === "installed") throw new Error("Open the installed Site Review app from the Dock to send. Here, use Copy all and paste the notes to Claude.");
+    throw new Error("Sending needs the Claude desktop app. Use Copy all and paste the notes to Claude.");
+  }
+  let st = (await D.permissions.state().catch(() => ({})))["full-access"];
+  if (st !== "granted") st = (await D.permissions.request(["full-access"]).catch(() => ({})))["full-access"];
+  if (st !== "granted") throw new Error("Full access is off, so the page cannot start Claude Code. Use Copy all instead.");
+  HOME = await D.os.homedir().catch(() => "~"); CLAUDE = await findClaude().catch(() => null); ready = true; return true;
+}
+
+// ---- Requests: changes.md in the site's folder ------------------------------------
+function parseLedger(md) {
+  const rows = []; let on = false;
+  for (const line of String(md).split("\n")) {
+    if (/^##\s+Rows/i.test(line)) { on = true; continue; }
+    if (on && /^##\s/.test(line)) break;
+    if (!on || !line.trim().startsWith("|")) continue;
+    const c = line.trim().replace(/^\||\|$/g, "").split("|").map((x) => x.trim());
+    if (c.length < 3 || /^-+$/.test(c[0].replace(/[:\s]/g, "")) || c[0] === "#") continue;
+    rows.push({ n: c[0], text: c[1], status: c[2] });
+  }
+  return rows;
+}
+function mark(status) {
+  const [shape, word, tone] = /^DONE/i.test(status) ? ["✔", "DONE", "good"] : /^WORKING/i.test(status) ? ["◐", "WORKING", "good"] : /^(NEEDS|BLOCKED)/i.test(status) ? ["◆", "NEEDS YOU", "bad"] : /^FAIL/i.test(status) ? ["✖", "FAILED", "bad"] : ["○", "WAITING", ""];
+  return el("span", "mark " + tone, shape + " " + word);
+}
+async function showRequests() {
+  $("reqErr").textContent = ""; $("reqList").replaceChildren(el("li", "muted", "◐ Reading…"));
+  try {
+    await connect();
+    const md = await D.fs.readFile(abs(SITE.dir) + "/changes.md", "utf8").catch(() => "");
+    const rows = parseLedger(md);
+    $("reqList").replaceChildren(...(rows.length ? rows.slice().reverse().map((r) => { const li = el("li"); li.append(el("span", null, `${r.n}. ${r.text}`), mark(r.status)); li.title = r.status; return li; }) : [el("li", "muted", "No requests yet.")]));
+  } catch (e) { $("reqList").replaceChildren(); $("reqErr").textContent = "✖ " + String(e.message || e); }
+}
+
+// ---- start --------------------------------------------------------------------
+$("page").replaceChildren(...PAGES.map(([k, t]) => { const o = el("option", null, t); o.value = k; return o; }));
+$("page").onchange = () => go($("page").value);
+$("pointBtn").onclick = () => setPointing(!pointing);
+$("popCancel").onclick = () => { $("pop").hidden = true; };
+$("popGo").onclick = () => {
+  const text = $("popText").value.trim();
+  if (!text) { $("popErr").textContent = "Write the comment first."; return; }
+  queue.push({ text, where: target.where, page: target.page, x: target.x, y: target.y, at: new Date().toISOString() });
+  saveQueue(); $("pop").hidden = true;
+};
+$("qBtn").onclick = () => show($("qPop"), $("qPop").hidden, $("qBtn"));
+$("qClear").onclick = () => { queue = []; saveQueue(); };
+$("qCopy").onclick = () => {
+  const t = queueText(queue);
+  navigator.clipboard.writeText(t).then(() => toast("✔ Copied. Paste it to Claude.")).catch(() => { $("qErr").textContent = "Copy did not work here. Select the list and copy it."; });
+};
+$("qSend").onclick = async () => {
+  const q = queue.slice(); $("qSend").disabled = true; $("qErr").textContent = "";
+  try { await connect(); const id = await startChange(queueText(q)); queue = queue.filter((x) => !q.includes(x)); saveQueue(); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
+  catch (e) { $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qBtn").hidden ? $("qSend") : $("qBtn")); }
+  finally { $("qSend").disabled = false; }
+};
+$("reqBtn").onclick = () => { const on = $("reqPop").hidden; show($("reqPop"), on, $("reqBtn")); if (on) showRequests(); };
+addEventListener("keydown", (ev) => { if (ev.key === "Escape") { setPointing(false); $("qPop").hidden = $("reqPop").hidden = true; } });
+renderQueue();
+go(load("page", ""));
+(window.claude?.use ? window.claude.use("desktop") : Promise.resolve(null)).then((d) => { D = d; }).catch(() => {});
+window.__review = { go, queue: () => queue, rewrite, ROOT, SITE };
+</script>
