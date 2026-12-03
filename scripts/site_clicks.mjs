@@ -1,0 +1,101 @@
+// site_clicks.mjs: click tests for the Site Review page, in real headless Chrome with the fake desktop layer. No real worker starts.
+// It builds a fake site, runs site_review.py make, serves the review folder on 127.0.0.1, and drives it with templates/qa/desk.mjs.
+//   node scripts/site_clicks.mjs           Done means 0 FAIL.
+//   node scripts/site_clicks.mjs --break   Three runs, each with one feature broken (auto-send, Delete, drag select); each run must fail its check.
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url)), kit = join(here, ".."), BREAK = process.argv.includes("--break");
+const t = mkdtempSync(join(tmpdir(), "site-clicks-")), site = join(t, "site"), out = join(t, "review");
+const pages = {
+  "index.html": '<!doctype html><title>Home</title><body style="font:18px system-ui;padding:24px"><h1 id="title">Example</h1><p class="lead">Lead text for the page.</p><ul id="list"><li>One</li><li>Two</li></ul><a href="/about/">About</a></body>',
+  "about/index.html": '<!doctype html><title>About</title><body style="font:18px system-ui;padding:24px"><h2 id="team">Team</h2><p>We make things.</p></body>',
+};
+for (const [rel, body] of Object.entries(pages)) { mkdirSync(dirname(join(site, rel)), { recursive: true }); writeFileSync(join(site, rel), body); }
+execFileSync("python3", [join(here, "site_review.py"), "make", "--site", site, "--name", "Test Site", "--out", out, "--repo", site], { stdio: "ignore" });
+cpSync(site, join(out, "site"), { recursive: true });
+// Each break damages one feature in a copy of the page; its check (the name on the right) must then fail.
+const BREAKS = [
+  ['if (ready) sendAll(); else', 'if (false) sendAll(); else', "the notes go by themselves after the wait"],
+  ["rm.onclick = () => { queue.splice(i, 1); saveQueue(); };", "rm.onclick = () => {};", "✕ Delete removes the note and its pin"],
+  [".filter((e) => !inside.has(e.parentElement))", "", "a part inside a picked part is not picked again"],
+];
+const base = readFileSync(join(out, "review.html"), "utf8");
+const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
+function preview(brk) { // the fake desktop layer and a stand-in for window.claude.use, then the page itself
+  let page = base;
+  if (brk) { if (!page.includes(brk[0])) throw new Error("break not found: " + brk[0]); page = page.replace(brk[0], brk[1]); }
+  writeFileSync(join(out, "preview.html"), page.replace('<html lang="en">', '<html lang="en"><script>' + fake.replace(/<\//g, "<\\/") + "</script>"));
+}
+
+const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
+const F = 'document.querySelector("iframe").contentDocument';
+const steps = [
+  `eval=__review.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`, "wait=400",
+  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Make the title bigger", "click=#popGo",
+  check("one Send: the note waits, the chip counts down, and a pin shows in the page", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").textContent) && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
+  "wait=2300",
+  check("without full access the timer asks for one click, and starts nothing", `document.getElementById("qSend").textContent === "● Click to send 1 note" && __bg.length === 0`),
+  "click=#qSend", "wait=700",
+  check("that click sends the note to ONE new worker, with the ask.py rule in its brief", `__runs.filter((r) => r.startsWith("claude --bg -n Test Site change")).length === 1 && __bg[0].includes("Make the title bigger") && __bg[0].includes("/ask.py ask") && document.getElementById("qSend").hidden`),
+  "click=frame:p.lead", "type=#popText::Delete me", "click=#popGo",
+  "click=frame:#title", "type=#popText::Edit me", "click=#popGo", "wait=400",
+  check("after full access the Haiku size check marks each note", `__sizeAsks.length >= 2 && __review.queue().every((x) => x.size === "large")`),
+  "click=#qSend", "wait=2300",
+  check("the wait stops while the list is open", `__ptySpawns === 0 && __runs.filter((r) => r.includes("--bg")).length === 1 && document.getElementById("qSend").textContent === "⏸ 2 notes wait"`),
+  `click=[aria-label="Delete note 1"]`,
+  check("✕ Delete removes the note and its pin", `__review.queue().length === 1 && __review.queue()[0].text === "Edit me" && ${F}.querySelectorAll(".__rv-pin").length === 1`),
+  `click=[aria-label="Edit note 1"]`, `eval=(document.querySelector("#qList textarea") || {}).value = "The title in blue", "ok"`, `click=[aria-label="Edit note 1"]`,
+  check("Edit saves the new text", `__review.queue()[0].text === "The title in blue"`),
+  `eval=window.__agents = [{ id: "f0f0f0f0", pid: 4242, name: "Test Site change", state: "working" }], "ok"`,
+  "key=Escape", "wait=4500",
+  check("the notes go by themselves after the wait, into the running worker, large first", `__ptySpawns === 1 && __pty[0].includes("The title in blue") && __pty[0].includes("(large)") && __pty[0].includes("ask the person one question in the page")`),
+  "clicktext=Point and comment",
+  "drag=frame:#title::frame:p.lead",
+  check("drag select inside the page puts a select box on each part", `${F}.querySelectorAll(".__rv-sel").length === 2 && document.getElementById("popWhat").textContent.startsWith("2 parts")`),
+  "click=#popCancel",
+  "drag=frame:#list",
+  check("a part inside a picked part is not picked again", `${F}.querySelectorAll(".__rv-sel").length === 1 && document.getElementById("popWhat").textContent.includes("<ul#list")`),
+  "click=#popCancel",
+  "shiftclick=frame:#title", "shiftclick=frame:#list",
+  check("Shift-click builds a group with no comment box yet", `${F}.querySelectorAll(".__rv-sel").length === 2 && document.getElementById("pop").hidden`),
+  "click=frame:p.lead",
+  check("a plain click on the last part opens one comment box for the group", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent.startsWith("3 parts")`),
+  "click=#popCancel", "key=Escape",
+  `eval=__put(__review.askDir() + "/q-1.json", JSON.stringify({ id: "q-1", text: "Should the team heading be larger?", point: '/about/ · <h2#team> "Team"', choices: ["Make it larger", "Keep it"], demo: { dx: 0, dy: 0, dw: 60, dh: 10 }, created: "2026-01-01T00:00:00Z" })), "ok"`,
+  "wait=2200",
+  check("a question opens the card and goes to the page it is about", `!document.getElementById("askPanel").hidden && document.getElementById("page").value === "about/" && document.getElementById("askBadge").textContent === "1"`),
+  check("the part gets the outline, Claude's arrow, and a ghost of the idea", `!!${F}.querySelector(".__rv-mark") && !!${F}.querySelector(".__rv-ghost") && document.getElementById("claude-cursor").style.opacity === "1"`),
+  "clicktext=Keep it", "wait=600",
+  check("a choice is written into the question file", `JSON.parse(__mem[__review.askDir() + "/q-1.json"]).answer === "Keep it" && document.getElementById("askPanel").hidden`),
+];
+
+const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });
+const port = await new Promise((res, rej) => { let s = ""; const on = (c) => { s += c; const m = s.match(/port (\d+)/); if (m) res(m[1]); }; server.stdout.on("data", on); server.stderr.on("data", on); setTimeout(() => rej(new Error("the test server did not start")), 8000); });
+function runOnce(brk) { // the result lines of one run: only the step and check lines, never the echoed command
+  preview(brk);
+  let txt = "";
+  try { txt = execFileSync("node", [join(kit, "templates", "qa", "desk.mjs"), "--url", `http://127.0.0.1:${port}/preview.html`, ...steps], { encoding: "utf8" }); }
+  catch (e) { txt = String(e.stdout || "") + `\n✖ desk.mjs stopped (exit ${e.status})`; }
+  return txt.split("\n").filter((l) => /^(✔ PASS|✖ )/.test(l));
+}
+let code = 0;
+try {
+  if (BREAK) {
+    for (const brk of BREAKS) {
+      const fails = runOnce(brk).filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+      const ok = fails.some((f) => f.startsWith(brk[2]));
+      console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${brk[0].slice(0, 50)}" makes "${brk[2]}" fail`);
+      code ||= ok ? 0 : 1;
+    }
+  } else {
+    const lines = runOnce(null), failed = lines.filter((l) => l.startsWith("✖"));
+    console.log(lines.join("\n"));
+    console.log(`${failed.length ? "✖" : "✔"} ${lines.length - failed.length} PASS, ${failed.length} FAIL`);
+    code = failed.length ? 1 : 0;
+  }
+} finally { server.kill(); rmSync(t, { recursive: true, force: true }); }
+process.exit(code);

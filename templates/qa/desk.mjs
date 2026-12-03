@@ -19,6 +19,7 @@
 //   state               print the title, the notes chip, open popovers and dialogs, and the page width
 //   eval=JS             run JavaScript in the page and print the result
 //   reload              load the page again (localStorage stays)
+//   A CSS that starts with frame: looks inside the page's first iframe (for example frame:h1). --url URL drives that page instead of qa/preview.html.
 //
 // Pass any --hash (for example --hash qa) to keep the What's new tour shut. #dark and #light force a theme.
 // Limit: this drives the fake layer, not the installed app. Check the real app with screencapture (see README.md).
@@ -31,17 +32,21 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const args = process.argv.slice(2);
-let size = "1000x700", hash = "";
+let size = "1000x700", hash = "", url = "";
 const steps = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--size") size = args[++i];
   else if (args[i] === "--hash") hash = args[++i];
+  else if (args[i] === "--url") url = args[++i];
   else steps.push(args[i]);
 }
 if (!steps.length) { console.error(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 26).map((l) => l.replace(/^\/\/ ?/, "")).join("\n")); process.exit(2); }
 const [W, H] = size.split("x").map(Number);
 
-const file = execFileSync("python3", [join(here, "build_preview.py")], { encoding: "utf8" }).trim();
+const file = url ? "" : execFileSync("python3", [join(here, "build_preview.py")], { encoding: "utf8" }).trim(); // --url: drive another page (the Site Review test)
+const FIND = (sel) => `((s) => s.startsWith("frame:") ? document.querySelector("iframe")?.contentDocument?.querySelector(s.slice(6)) : document.querySelector(s))(${JSON.stringify(sel)})`;
+const RECT = "((e) => { const r = e.getBoundingClientRect(), f = e.ownerDocument.defaultView.frameElement, o = f ? f.getBoundingClientRect() : { left: 0, top: 0 }; return { left: r.left + o.left, top: r.top + o.top, right: r.right + o.left, bottom: r.bottom + o.top, width: r.width, height: r.height }; })";
+
 const dir = mkdtempSync(join(tmpdir(), "desk-"));
 const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--window-size=${W},${H}`, "--remote-debugging-port=0", `--user-data-dir=${dir}`, "about:blank"], { stdio: "ignore" });
 let done = false;
@@ -70,25 +75,25 @@ try {
   const ev = async (expr) => { const r = await cdp("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || "page error"); return r.result.value; };
   await cdp("Page.enable");
   await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
-  await cdp("Page.navigate", { url: "file://" + file + (hash ? "#" + hash : "") });
+  await cdp("Page.navigate", { url: (url || "file://" + file) + (hash ? "#" + hash : "") });
   await sleep(1200);
   const mouse = async (x, y, button = "left") => { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1 }); };
-  const center = (js) => ev(`(() => { const e = ${js}; if (!e) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+  const center = (js) => ev(`(() => { const e = ${js}; if (!e) return null; const r = ${RECT}(e); return r.width && r.height ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
   for (const step of steps) {
     const eq = step.indexOf("="), name = eq < 0 ? step : step.slice(0, eq), val = eq < 0 ? "" : step.slice(eq + 1);
     if (name === "shot") { const r = await cdp("Page.captureScreenshot", { format: "png" }); writeFileSync(val, Buffer.from(r.data, "base64")); console.log("✔ shot " + val); }
     else if (name === "click" || name === "clicktext" || name === "rightclick") {
-      const js = name === "clicktext" ? `[...document.querySelectorAll("button")].find((b) => b.offsetParent && b.textContent.includes(${JSON.stringify(val)}))` : `document.querySelector(${JSON.stringify(val)})`;
+      const js = name === "clicktext" ? `[...document.querySelectorAll("button")].find((b) => b.offsetParent && b.textContent.includes(${JSON.stringify(val)}))` : FIND(val);
       const c = await center(js);
       if (!c) { console.log(`✖ ${name} ${val}: nothing visible matches`); code = 1; } else { await mouse(...c, name === "rightclick" ? "right" : "left"); await sleep(250); console.log(`✔ ${name} ${val}`); }
     }
     else if (name === "shiftclick") {
-      const c = await center(`document.querySelector(${JSON.stringify(val)})`);
+      const c = await center(FIND(val));
       if (!c) { console.log(`✖ shiftclick ${val}: nothing visible matches`); code = 1; }
       else { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x: c[0], y: c[1], button: "left", clickCount: 1, modifiers: 8 }); await sleep(250); console.log("✔ shiftclick " + val); }
     }
     else if (name === "drag") {
-      let p = /^[\d.]+,[\d.]+,[\d.]+,[\d.]+$/.test(val) ? val.split(",").map(Number) : await ev(`(() => { const [a, b] = ${JSON.stringify(val.split("::"))}.map((s) => document.querySelector(s)); if (!a) return null; const r = a.getBoundingClientRect(), q = (b || a).getBoundingClientRect(), o = b ? 6 : 12; return [r.left - o, r.top - o, q.right + o, q.bottom + o]; })()`);
+      let p = /^[\d.]+,[\d.]+,[\d.]+,[\d.]+$/.test(val) ? val.split(",").map(Number) : await ev(`(() => { const [a, b] = ${JSON.stringify(val.split("::"))}.map((s) => s.startsWith("frame:") ? document.querySelector("iframe")?.contentDocument?.querySelector(s.slice(6)) : document.querySelector(s)); if (!a) return null; const r = ${RECT}(a), q = ${RECT}(b || a), o = b ? 6 : 12; return [r.left - o, r.top - o, q.right + o, q.bottom + o]; })()`);
       if (!p) { console.log(`✖ drag ${val}: nothing visible matches`); code = 1; }
       else {
         await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: p[0], y: p[1] });
@@ -100,7 +105,7 @@ try {
     }
     else if (name === "type") {
       const [sel, ...rest] = val.split("::");
-      const c = await center(`document.querySelector(${JSON.stringify(sel)})`);
+      const c = await center(FIND(sel));
       if (!c) { console.log(`✖ type ${sel}: nothing visible matches`); code = 1; } else { await mouse(...c); await cdp("Input.insertText", { text: rest.join("::") }); console.log(`✔ type ${sel}`); }
     }
     else if (name === "key") {
