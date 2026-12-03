@@ -329,9 +329,9 @@ body.touring .toast { bottom: 84px; }
 <!-- Point and comment popover -->
 <div class="pop pcbox" id="pop" role="dialog" aria-label="Comment on this part" hidden>
   <h3>Comment on <b id="pop-what"></b></h3>
-  <textarea id="pop-text" rows="1" autocomplete="off" placeholder="What should change here?"></textarea>
+  <textarea id="pop-text" rows="1" autocomplete="off" placeholder="What should change here? (⌘↩ to send)"></textarea>
   <div class="err" id="pop-err"></div>
-  <div class="acts"><button class="btn ghost" id="pop-cancel" type="button">Cancel</button><button class="btn" id="pop-go" type="button">Send</button></div>
+  <div class="acts"><button class="btn ghost" id="pop-cancel" type="button">Cancel</button><button class="btn" id="pop-go" type="button" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter">Send</button></div>
 </div>
 <div id="hl"></div>
 <div id="marq"></div>
@@ -341,11 +341,11 @@ body.touring .toast { bottom: 84px; }
   <form id="chgForm" method="dialog">
     <h3>Change this app</h3>
     <p class="muted" id="chgWhere"></p>
-    <textarea id="c-text" autocomplete="off" placeholder="Describe the change in your own words."></textarea>
+    <textarea id="c-text" autocomplete="off" placeholder="Describe the change in your own words. (⌘↩ to send)"></textarea>
     <div class="err" id="c-err"></div>
     <div class="acts">
       <button class="btn ghost" id="c-cancel" type="button">Cancel</button>
-      <button class="btn" id="c-go" type="submit">Send</button>
+      <button class="btn" id="c-go" type="submit" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter">Send</button>
     </div>
   </form>
 </dialog>
@@ -1041,6 +1041,8 @@ function setupPointing() {
     drawBoxes(); openPop(ev.clientX, ev.clientY);
   }, true);
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && pointing) setPointing(false); });
+  // ⌘↩ or Ctrl+Enter in a comment box clicks its Send button. Plain Enter keeps its new line.
+  document.addEventListener("keydown", (ev) => { const go = { "pop-text": "pop-go", "c-text": "c-go" }[ev.target.id]; if (go && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $(go).click(); } });
   // A drag that starts on a link or an image must draw the frame, not drag the link.
   document.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0 && !mine(ev.target)) ev.preventDefault(); }, true); // no native drag, no text selection
   document.addEventListener("dragstart", (ev) => { if (pointing) ev.preventDefault(); }, true);

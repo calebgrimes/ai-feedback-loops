@@ -34,6 +34,8 @@ const BREAKS = [
   ['go.className = "btn sent"; go.textContent = "◐ SENT";', 'go.className = "btn"; go.textContent = "Send";', "Send shows ◐ SENT"],
   ['fill="#FF9F0A" stroke="#fff" stroke-width="2.4"', 'fill="#0072B2" stroke="#fff" stroke-width="2.4"', "Claude's arrow is ORANGE"],
   ["st.done > x.done0 && st.open === 0", "st.done > 999", "when the change is DONE, a tilted"],
+  ['(ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $("popGo").click(); }', '(ev.metaKey || ev.ctrlKey) && !ev.isComposing) { }', "Command+Enter in the comment box sends the note"],
+  ['ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)', 'ev.key === "Enter"', "plain Enter does not send"],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -104,6 +106,14 @@ const steps = [
   ...(process.env.SHOTS ? [`shot=${join(process.env.SHOTS, "site-ask.png")}`] : []),
   "clicktext=Keep it", "wait=600",
   check("a choice is written into the question file", `JSON.parse(__mem[__review.askDir() + "/q-1.json"]).answer === "Keep it" && document.getElementById("askPanel").hidden`),
+  // Command+Enter and Ctrl+Enter send a comment. Plain Enter is a new line.
+  `eval=window.__n0 = __review.queue().length, "ok"`,
+  "clicktext=Point and comment", "click=frame:#team", "type=#popText::Key test", "key=Enter",
+  check("plain Enter does not send: the box stays open and the note count is the same", `!document.getElementById("pop").hidden && __review.queue().length === __n0 && document.getElementById("popText").value.includes("\\n")`),
+  "key=Meta+Enter",
+  check("Command+Enter in the comment box sends the note", `document.getElementById("pop").hidden && __review.queue().length === __n0 + 1 && !!document.querySelector(".pcsent")`),
+  "click=frame:p", "type=#popText::Ctrl key test", "key=Control+Enter",
+  check("Ctrl+Enter in the comment box sends the note", `document.getElementById("pop").hidden && __review.queue().length === __n0 + 2`),
 ];
 
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });

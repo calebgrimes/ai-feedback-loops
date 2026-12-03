@@ -143,6 +143,18 @@ const steps = [
   check("Mark all as seen clears the count", `__app.guide.unseen().length === 0 && document.getElementById("gdBadge").hidden`),
   "key=Escape", "key=?", "wait=200",
   check("? opens the Guide", `!document.getElementById("gdGuide").hidden && document.querySelectorAll("#gdChaps details").length >= 2`),
+  // Command+Enter and Ctrl+Enter send a comment. Plain Enter is a new line.
+  "key=Escape", `eval=window.__n0 = __app.notes.list().length, "ok"`,
+  "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Key test", "key=Enter",
+  check("plain Enter does not send: the box stays open and the note count is the same", `!document.getElementById("pop").hidden && __app.notes.list().length === __n0 && document.getElementById("pop-text").value.includes("\\n")`),
+  "key=Meta+Enter",
+  check("Command+Enter in the comment box sends the note", `document.getElementById("pop").hidden && __app.notes.list().length === __n0 + 1 && !!document.querySelector(".pcsent")`),
+  "click=#starter p", "type=#pop-text::Ctrl key test", "key=Control+Enter",
+  check("Ctrl+Enter in the comment box sends the note", `document.getElementById("pop").hidden && __app.notes.list().length === __n0 + 2`),
+  `eval=(document.getElementById("chgDlg").dataset.where = "", document.getElementById("chgDlg").showModal(), "ok")`, "type=#c-text::Change by key", "key=Enter",
+  check("plain Enter in the Change dialog does not send", `document.getElementById("chgDlg").open && __app.notes.list().length === __n0 + 2`),
+  "key=Meta+Enter",
+  check("Command+Enter in the Change dialog sends the note", `!document.getElementById("chgDlg").open && __app.notes.list().length === __n0 + 3`),
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
@@ -155,6 +167,8 @@ const BREAKS = [
   ["setTimeout(() => c.remove(), 1000);", "setTimeout(() => {}, 1000);", "the ◐ SENT picture closes"],
   ['style="fill: var(--pc-or)"', 'style="fill: var(--accent)"', "Claude's arrow is ORANGE"],
   ["st.done > x.done0 && st.open === 0", "st.done > 999", "when the change is DONE, a tilted"],
+  ['(ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $(go).click(); }', '(ev.metaKey || ev.ctrlKey) && !ev.isComposing) { }', "Command+Enter in the comment box sends the note"],
+  ['ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)', 'ev.key === "Enter"', "plain Enter does not send"],
 ];
 const desk = (extra) => { try { return execFileSync("node", [join(here, "desk.mjs"), ...extra, "--hash", "qa", ...steps], { encoding: "utf8" }); } catch (e) { return String(e.stdout || "") + String(e.message || e); } };
 if (process.argv.includes("--break")) {

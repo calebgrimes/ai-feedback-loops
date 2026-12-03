@@ -8,7 +8,7 @@
 //   click=CSS           click the first visible element that matches
 //   clicktext=WORDS     click the first visible button whose text contains WORDS
 //   type=CSS::TEXT      click the field, then type TEXT
-//   key=Escape          press a key (also key=Enter, key=Tab, key=ArrowLeft, key=ArrowRight, key=q, key=?)
+//   key=Escape          press a key (also key=Meta+Enter, key=Enter, key=Tab, key=ArrowLeft, key=ArrowRight, key=q, key=?)
 //   rightclick=CSS      right-click the element (the page's context menu goes to window.__menu)
 //   shiftclick=CSS      click the element with Shift held (group select)
 //   drag=CSS            real mouse drag of a frame around the element, 12 px outside each corner (drag select)
@@ -110,9 +110,10 @@ try {
       if (!c) { console.log(`✖ type ${sel}: nothing visible matches`); code = 1; } else { await mouse(...c); await cdp("Input.insertText", { text: rest.join("::") }); console.log(`✔ type ${sel}`); }
     }
     else if (name === "key") {
-      const named = { Enter: [13, "\r"], Escape: [27], Tab: [9], ArrowLeft: [37], ArrowRight: [39] }[val] || [val.toUpperCase().charCodeAt(0), val];
-      await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: val, code: val, windowsVirtualKeyCode: named[0], text: named[1] });
-      await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: val, code: val, windowsVirtualKeyCode: named[0] });
+      const mods = val.split("+"), k = mods.pop(), md = mods.reduce((n, m) => n | ({ Alt: 1, Control: 2, Meta: 4, Shift: 8 }[m] || 0), 0); // key=Meta+Enter
+      const named = { Enter: [13, "\r"], Escape: [27], Tab: [9], ArrowLeft: [37], ArrowRight: [39] }[k] || [k.toUpperCase().charCodeAt(0), k];
+      await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: k, code: k, modifiers: md, windowsVirtualKeyCode: named[0], text: md ? undefined : named[1] });
+      await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: k, code: k, modifiers: md, windowsVirtualKeyCode: named[0] });
       await sleep(150); console.log("✔ key " + val);
     }
     else if (name === "reload") { await cdp("Page.reload"); await sleep(1200); console.log("✔ reload"); }
