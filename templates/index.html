@@ -97,6 +97,22 @@ body.pointing, body.pointing * { cursor: crosshair !important; }
 body.pointing .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
 #hl { position: fixed; z-index: 25; pointer-events: none; border: 2px dashed var(--accent); border-radius: 6px; display: none; }
 .pin { position: fixed; z-index: 26; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); color: var(--bg); font: 600 12px/22px var(--mono); text-align: center; pointer-events: none; }
+body.pointing { user-select: none; -webkit-user-select: none; }
+/* Drag select and group select: a drag frame, then one select box with corner handles on each part */
+#marq { position: fixed; z-index: 27; pointer-events: none; border: 1.5px solid var(--accent); background: var(--good-bg); display: none; }
+.selbox { position: fixed; z-index: 26; pointer-events: none; border: 2px solid var(--accent); border-radius: 3px; }
+.selbox i { position: absolute; width: 9px; height: 9px; background: var(--panel); border: 2px solid var(--accent); }
+.selbox i:nth-child(1) { left: -6px; top: -6px; } .selbox i:nth-child(2) { right: -6px; top: -6px; } .selbox i:nth-child(3) { left: -6px; bottom: -6px; } .selbox i:nth-child(4) { right: -6px; bottom: -6px; }
+/* The waiting notes: Edit, ✕ Delete, Send now */
+#qList li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#qList .qsz { display: block; font: 600 .72rem var(--mono); color: var(--muted); }
+#qList textarea { min-height: 60px; }
+.qacts { display: flex; gap: 4px; flex: none; }
+/* Claude asks: the pulse on the part, and the ghost that shows the idea */
+.claude-mark.pulse { animation: askPulse 1s ease-in-out 3; }
+@keyframes askPulse { 50% { outline-offset: 4px; } }
+.claude-ghost { position: fixed; z-index: 2147483645; pointer-events: none; border: 2px dashed #E69F00; border-radius: 6px; background: rgb(230 159 0 / .12); transform-origin: 0 0; }
+@media (prefers-reduced-motion: reduce) { .claude-mark.pulse { animation: none; } }
 .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: .85rem; max-width: calc(100vw - 32px); }
 
 /* Claude asks: a small card at the bottom left. The part a question is about gets a dashed orange outline and a blue label. */
@@ -175,8 +191,7 @@ body.touring .toast { bottom: 84px; }
   <span class="grow"></span>
   <button class="btn ghost" id="pointBtn" type="button" aria-pressed="false" hidden>Point and comment</button>
   <button class="btn ghost" id="reqBtn" type="button" aria-expanded="false" hidden>Requests</button>
-  <button class="btn" id="qSend" type="button" hidden>Send queue (0)</button>
-  <button class="btn ghost icon" id="qBtn" type="button" aria-label="Show the comment queue" aria-expanded="false" hidden>✎</button>
+  <button class="btn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" title="Notes that wait to go to Claude. Click to edit, delete, or send now." hidden></button>
   <button class="btn ghost" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden>◆ Questions <span class="badge" id="askBadge" hidden>0</span></button>
   <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" aria-expanded="false">⚙<span class="badge" id="gdBadge" hidden>0</span></button>
 </header>
@@ -219,12 +234,12 @@ body.touring .toast { bottom: 84px; }
     <button class="linkbtn" id="cnBtn" type="button" hidden>Connect Claude…</button></div>
 </div>
 
-<!-- Comment queue -->
-<div class="pop" id="qPop" role="dialog" aria-label="Comment queue" hidden>
-  <h3>Comments waiting to send</h3>
+<!-- Notes that wait to send: they go by themselves 20 s after the last note. The wait stops while this list is open. -->
+<div class="pop" id="qPop" role="dialog" aria-label="Notes waiting to send" hidden>
+  <h3>Notes waiting to send</h3>
   <ul id="qList"></ul>
   <div class="err" id="qErr"></div>
-  <div class="acts"><button class="linkbtn" id="qClear" type="button">Clear queue</button></div>
+  <div class="acts"><button class="linkbtn" id="qClear" type="button">Delete all</button><button class="btn" id="qNow" type="button">Send now</button></div>
 </div>
 
 <!-- Requests: the rows of changes.md -->
@@ -239,9 +254,10 @@ body.touring .toast { bottom: 84px; }
   <h3>Comment on <span id="pop-what" class="muted"></span></h3>
   <textarea id="pop-text" autocomplete="off" placeholder="What should change here?"></textarea>
   <div class="err" id="pop-err"></div>
-  <div class="acts"><button class="btn ghost" id="pop-cancel" type="button">Cancel</button><button class="btn" id="pop-go" type="button">Add to queue</button></div>
+  <div class="acts"><button class="btn ghost" id="pop-cancel" type="button">Cancel</button><button class="btn" id="pop-go" type="button">Send</button></div>
 </div>
 <div id="hl"></div>
+<div id="marq"></div>
 
 <!-- Change this app -->
 <dialog id="chgDlg">
@@ -252,8 +268,7 @@ body.touring .toast { bottom: 84px; }
     <div class="err" id="c-err"></div>
     <div class="acts">
       <button class="btn ghost" id="c-cancel" type="button">Cancel</button>
-      <button class="btn ghost" id="c-queue" type="button">Add to queue</button>
-      <button class="btn" id="c-go" type="submit">Send now</button>
+      <button class="btn" id="c-go" type="submit">Send</button>
     </div>
   </form>
 </dialog>
@@ -346,7 +361,7 @@ function popToggle(pop, btn, on) {
   if (on && btn) { pop.style.left = "8px"; const r = btn.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.left = Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)) + "px"; }
 }
 function setupPops() {
-  const pairs = [["gearPop", "gearBtn"], ["qPop", "qBtn"], ["reqPop", "reqBtn"]];
+  const pairs = [["gearPop", "gearBtn"], ["qPop", "qSend"], ["reqPop", "reqBtn"]];
   for (const [p, b] of pairs) $(b).addEventListener("click", () => popToggle($(p), $(b), $(p).hidden));
   document.addEventListener("pointerdown", (e) => { for (const [p, b] of pairs) if (!$(p).hidden && !$(p).contains(e.target) && !$(b).contains(e.target)) popToggle($(p), $(b), false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") for (const [p, b] of pairs) if (!$(p).hidden) popToggle($(p), $(b), false); });
@@ -374,18 +389,18 @@ function setupSettings() {
 // An item's seen id is "version.index". Never reorder the items of an old version.
 const WHATS_NEW = [
   { v: 1, name: "Change this app from inside it", date: "{{DATE}}", items: [
-    { sel: "#pointBtn", title: "Point and comment", text: "Click Point and comment, then click any part of the app and write what should change. Your comments wait in a queue.",
-      demo: [{ move: "#pointBtn" }, { ripple: true }, { say: "Click it, then click any part" }] },
-    { sel: "#qSend", title: "Send queue", text: "Send queue sends every waiting comment to one Claude Code worker as one request. ✎ shows the list first.", hint: "(This shows after you add a comment.)" },
-    { sel: "#askBtn", title: "Claude asks", text: "When the worker has a question, a small card opens at the bottom left. The part it is about gets a dashed orange outline. Answer with a button or a few words.", hint: "(This shows when Claude has a question.)" },
+    { sel: "#pointBtn", title: "Point and comment", text: "Click Point and comment, then click any part of the app, write what should change, and click Send. To comment on more than one part, drag a frame over them, or hold Shift and click each one.",
+      demo: [{ move: "#pointBtn" }, { ripple: true }, { say: "Click it, then click or drag over parts" }] },
+    { sel: "#qSend", title: "Notes go by themselves", text: "Your notes wait here for 20 seconds after the last one, then go to one Claude Code worker as one batch. Click to edit a note, delete it, or send now.", hint: "(This shows after you send a note.)" },
+    { sel: "#askBtn", title: "Claude asks", text: "When the worker has a question, a small card opens at the bottom left. Claude's arrow goes to the part it is about, which gets a dashed orange outline. Answer with a button or a few words.", hint: "(This shows when Claude has a question.)" },
     { sel: "#reqBtn", title: "Requests", text: "Requests lists every change you asked for and its state, from changes.md in the app's folder." },
     { sel: "#themeSel", title: "Theme and text size", text: "⚙ sets the theme and the text size. It also has What's new, the Guide, and Change this app….", needs: "settings" },
   ] },
 ];
 const GUIDE = [
   { id: "change", title: "Change this app", steps: [
-    { sel: "#pointBtn", title: "Point at a part", text: "Click Point and comment, click a part of the app, and write what should change." },
-    { sel: "#qSend", title: "Send your comments", text: "Send queue sends every comment to one Claude Code worker. It changes the app and checks it.", hint: "(This shows after you add a comment.)" },
+    { sel: "#pointBtn", title: "Point at a part", text: "Click Point and comment, click a part of the app, write what should change, and click Send. Drag a frame, or Shift-click, to pick a group of parts." },
+    { sel: "#qSend", title: "Your notes wait 20 seconds", text: "Notes go to one Claude Code worker 20 seconds after the last one. Click here first to edit or delete a note. A quick check marks each note small or large.", hint: "(This shows after you send a note.)" },
     { sel: "#reqBtn", title: "Follow your requests", text: "Requests shows each change with a shape and a word: ○ QUEUED, ◐ WORKING, ◆ NEEDS YOU, ✔ DONE." },
   ] },
   { id: "asks", title: "When Claude asks", steps: [
@@ -584,7 +599,7 @@ function gdAuto() {
 }
 
 // ---- feedback: start ----------------------------------------------------------
-// The built-in feedback loop. Every path (Point and comment, Send queue, right-click "Change this app…",
+// The built-in feedback loop. Every path (Point and comment, the waiting notes, right-click "Change this app…",
 // and an artifact comment sent to Claude) starts or reuses ONE Claude Code change worker.
 const CHANGE_NAME = APP_NAME + " change";
 let CLAUDE = null;
@@ -674,89 +689,187 @@ async function startChange(text, where) {
 }
 function sentNote(id) { toast(`✔ Sent to the change worker ${id}. Watch it with: claude attach ${id}`); }
 
-// The comment queue (saved): comments wait here until Send queue sends them all as one request.
+// The waiting notes (saved). There is no queue button: Send adds a note here and starts a 20-second wait.
+// Each new note starts the wait again. When it ends, every note goes to the worker as ONE batch.
+// The wait stops while the list, the comment box, or the Change dialog is open. Click the chip to edit, delete, or send now.
+window.__app.sendWait = 20000; // tests make it shorter
 let queue = load("queue", []);
-if (!Array.isArray(queue)) queue = [];
-function queueBrief(q) { return `Batch of ${q.length} change request${q.length > 1 ? "s" : ""}:\n\n` + q.map((x, i) => `${i + 1}. ${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`).join("\n\n"); }
-function addToQueue(text, where) { queue.push({ text, where, at: new Date().toISOString() }); saveQueue(); }
-function saveQueue() { save("queue", queue); renderQueue(); }
-function renderQueue() {
-  const n = queue.length;
-  $("qSend").hidden = $("qBtn").hidden = !n; $("qSend").textContent = `Send queue (${n})`;
-  if (!n) popToggle($("qPop"), $("qBtn"), false);
-  $("qList").replaceChildren(...queue.map((x, i) => {
-    const li = el("li"), rm = el("button", "linkbtn", "✕ remove"); rm.type = "button";
-    rm.onclick = () => { queue.splice(i, 1); saveQueue(); };
-    li.append(el("span", null, x.text), rm); return li;
-  }));
+queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : [];
+let due = 0, sending = false, held = false;
+// The one rule for a note marked large. Change it here only.
+function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note marked (large) is a large change. Before you build it, ask the person one question in the app (tools/ask.py, with --point) that names your plan, and wait for the answer." : ""; }
+function queueBrief(q) {
+  const list = q.slice().sort((a, b) => (b.size === "large") - (a.size === "large")); // large first; the sort keeps the order of the rest
+  return `Batch of ${q.length} change request${q.length > 1 ? "s" : ""}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n`
+    + list.map((x, i) => `${i + 1}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`).join("\n\n") + largeRule(list);
 }
-function clearPins() { document.querySelectorAll(".pin").forEach((p) => p.remove()); pinCount = 0; }
+function addNote(text, where, pins) {
+  const x = { text, where, pins: pins || [], size: null, at: new Date().toISOString() };
+  queue.push(x); held = false; saveQueue(); arm(); sizeOf(x);
+}
+function saveQueue() { save("queue", queue); renderQueue(); }
+const arm = () => { due = queue.length ? Date.now() + window.__app.sendWait : 0; paintChip(); };
+const waitStops = () => !$("qPop").hidden || !$("pop").hidden || $("chgDlg").open;
+function paintChip() {
+  const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
+  c.hidden = !n; if (!n) return;
+  c.textContent = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
+}
+function sendTick() {
+  if (due && !sending && waitStops()) due = Date.now() + window.__app.sendWait; // the wait starts again when the person closes the list
+  if (due && !sending && Date.now() >= due) sendAll();
+  paintChip();
+}
+// One send at a time: the timer and a click can never start two workers. A failed send holds the notes and does not try again by itself.
+async function sendAll() {
+  if (sending || !queue.length) return;
+  const q = queue.slice(); sending = true; due = 0; $("qErr").textContent = ""; paintChip();
+  try { sentNote(await startChange(queueBrief(q), "")); queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); } // clear only what went, only after it went
+  catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); popToggle($("qPop"), $("qSend"), true); }
+  finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
+}
+function renderQueue() {
+  if (!queue.length) popToggle($("qPop"), $("qSend"), false);
+  $("qList").replaceChildren(...queue.map((x, i) => {
+    const li = el("li"), txt = el("span"), acts = el("span", "qacts"), ed = el("button", "linkbtn", "Edit"), rm = el("button", "linkbtn", "✕ Delete");
+    ed.type = rm.type = "button"; rm.setAttribute("aria-label", `Delete note ${i + 1}`); ed.setAttribute("aria-label", `Edit note ${i + 1}`);
+    txt.append(el("span", null, `${i + 1}. ${x.text}`), el("span", "qsz", (x.size === "large" ? "● LARGE change" : x.size === "small" ? "○ small change" : "") + (x.where ? (x.size ? " · " : "") + x.where.slice(0, 80) : "")));
+    rm.onclick = () => { queue.splice(i, 1); saveQueue(); };
+    ed.onclick = () => {
+      const ta = li.querySelector("textarea");
+      if (ta) { const v = ta.value.trim(); if (v && v !== x.text) { x.text = v; x.size = null; sizeOf(x); } saveQueue(); return; }
+      const box = el("textarea"); box.value = x.text; box.setAttribute("aria-label", `Note ${i + 1}`); box.autocomplete = "off";
+      txt.firstChild.replaceWith(box); ed.textContent = "Save"; box.focus();
+    };
+    acts.append(ed, rm); li.append(txt, acts); return li;
+  }));
+  drawPins(); paintChip();
+}
+// Pins come from the list, so a deleted note takes its pins with it.
+function drawPins() {
+  document.querySelectorAll(".pin").forEach((p) => p.remove());
+  queue.forEach((x, i) => (x.pins || []).forEach(([px, py]) => { const pin = el("div", "pin", String(i + 1)); pin.style.left = px + "px"; pin.style.top = py + "px"; document.body.append(pin); }));
+}
+// A quick model (Haiku) marks each note small or large, so the worker gets the large ones first. It runs with no tools,
+// no settings and no MCP servers. If it fails or is slow, the note goes with no mark: the send never waits for it.
+// shortcut: no time limit on the call; upgrade if a slow call holds a process open for long.
+async function sizeOf(x) {
+  if (!CLAUDE || x.size) return;
+  const prompt = `You sort change requests for a desktop app. Answer with JSON only: {"size":"small"} or {"size":"large"}.\nsmall: one tweak to one part (text, size, color, place, or one small behavior).\nlarge: a new screen or feature, a change to many parts, to saved data, or to how the app works.\n\nPointed at: ${String(x.where || "(nothing)").slice(0, 400)}\nRequest: ${x.text.slice(0, 1500)}`;
+  const r = await run(CLAUDE, ["-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "", prompt]).catch(() => null);
+  const m = (r?.out || "").match(/"size"\s*:\s*"(small|large)"/);
+  if (m && queue.includes(x)) { x.size = m[1]; if ($("qList").querySelector("textarea")) save("queue", queue); else saveQueue(); } // never redraw the list under an open edit
+}
 function setupQueue() {
-  $("qClear").onclick = () => { queue = []; saveQueue(); clearPins(); };
-  $("qSend").onclick = async () => {
-    const q = queue.slice(); $("qSend").disabled = true; $("qErr").textContent = "";
-    try { sentNote(await startChange(queueBrief(q), "")); queue = queue.filter((x) => !q.includes(x)); saveQueue(); clearPins(); } // clear only what went, only after it went
-    catch (e) { $("qErr").textContent = "✖ Not sent: " + String(e.message || e); popToggle($("qPop"), $("qBtn"), true); }
-    finally { $("qSend").disabled = false; }
-  };
+  $("qClear").onclick = () => { queue = []; held = false; saveQueue(); };
+  $("qNow").onclick = () => { held = false; sendAll(); };
+  if (queue.length) arm(); // notes from the last visit wait their full time again
+  setInterval(sendTick, 250);
   renderQueue();
+  window.__app.notes = { list: () => queue, sendNow: sendAll, due: () => due };
 }
 
-// Point and comment: click any part of the app, write a note, and it joins the queue.
-let pointing = false, popTarget = null, pinCount = 0;
+// Point and comment: click a part, write a note, click Send. Drag a frame over parts, or Shift-click parts, to comment on a group:
+// each part gets its own select box. The note waits in the list above.
+let pointing = false, popTarget = null, group = [], drag = null, ateClick = false;
 function nameOf(e) {
   const t = (e.getAttribute?.("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
   return `<${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.classList?.length ? "." + [...e.classList].join(".") : ""}>${t ? ` "${t}"` : ""}`;
 }
+// The kit's own overlays are never a part to comment on.
+const KIT_UI = "#pop, #pointBtn, #qSend, #qPop, #hl, #marq, .pin, .selbox, .claude-mark, .claude-ghost, #claude-cursor, #gdRing, #gdRipple, #gdNav, #gdCard, .toast, dialog";
+const mine = (t) => !!t.closest?.(KIT_UI);
+function drawBoxes() {
+  document.querySelectorAll(".selbox").forEach((b) => b.remove());
+  for (const g of group) {
+    const r = g.el.getBoundingClientRect(), b = el("div", "selbox");
+    Object.assign(b.style, { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px" });
+    b.append(el("i"), el("i"), el("i"), el("i")); document.body.append(b);
+  }
+}
+const clearGroup = () => { group = []; drawBoxes(); };
 function setPointing(on) {
   pointing = on; document.body.classList.toggle("pointing", on);
-  $("pointBtn").setAttribute("aria-pressed", String(on)); $("pointBtn").textContent = on ? "✔ Pointing: click a part (Esc ends)" : "Point and comment";
-  if (!on) { $("pop").hidden = true; $("hl").style.display = "none"; }
+  $("pointBtn").setAttribute("aria-pressed", String(on)); $("pointBtn").textContent = on ? "✔ Pointing: click or drag over parts (Esc ends)" : "Point and comment";
+  if (!on) { $("pop").hidden = true; $("hl").style.display = "none"; $("marq").style.display = "none"; drag = null; clearGroup(); }
+}
+// The parts fully inside the frame, outermost first: a part whose parent is also inside counts as part of that parent.
+function partsIn(m) {
+  const inside = new Set([...document.body.querySelectorAll("*")].filter((e) => {
+    if (!(e instanceof HTMLElement) || mine(e) || /^(SCRIPT|STYLE|TEMPLATE|BR)$/.test(e.tagName)) return false;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom;
+  }));
+  return [...inside].filter((e) => !inside.has(e.parentElement)).slice(0, 30);
+}
+function openPop(x, y) {
+  const names = group.map((g) => nameOf(g.el));
+  popTarget = { what: names.join(" + "), pins: group.map((g) => [g.x, g.y]) };
+  $("pop-what").textContent = names.length === 1 ? names[0] : `${names.length} parts: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ", …" : ""}`;
+  $("pop-err").textContent = ""; $("pop-text").value = "";
+  const pop = $("pop"); pop.hidden = false;
+  pop.style.left = Math.max(8, Math.min(x, innerWidth - pop.offsetWidth - 8)) + "px";
+  pop.style.top = Math.max(8, Math.min(y + 12, innerHeight - pop.offsetHeight - 8)) + "px";
+  $("pop-text").focus();
 }
 function setupPointing() {
   $("pointBtn").onclick = () => setPointing(!pointing);
-  const mine = (t) => t.closest("#pop, #pointBtn, #qSend, #qBtn, #qPop");
-  document.addEventListener("mousemove", (ev) => {
-    if (!pointing || mine(ev.target) || !$("pop").hidden) return;
+  document.addEventListener("pointerdown", (ev) => {
+    if (!pointing || ev.button !== 0 || mine(ev.target) || !$("pop").hidden) return;
+    drag = { x: ev.clientX, y: ev.clientY, moved: false };
+  }, true);
+  document.addEventListener("pointermove", (ev) => {
+    if (!pointing || !$("pop").hidden) return;
+    if (drag && (drag.moved || Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 6)) {
+      drag.moved = true; $("hl").style.display = "none";
+      Object.assign($("marq").style, { display: "block", left: Math.min(drag.x, ev.clientX) + "px", top: Math.min(drag.y, ev.clientY) + "px", width: Math.abs(ev.clientX - drag.x) + "px", height: Math.abs(ev.clientY - drag.y) + "px" });
+      return;
+    }
+    if (mine(ev.target)) return;
     const r = ev.target.getBoundingClientRect();
     Object.assign($("hl").style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  }, true);
+  document.addEventListener("pointerup", (ev) => {
+    const d = drag; drag = null;
+    if (!pointing || !d?.moved) return;
+    ateClick = true; setTimeout(() => { ateClick = false; }, 0); // the click that ends a drag is not a click on a part
+    const m = $("marq").getBoundingClientRect(); $("marq").style.display = "none";
+    for (const e of partsIn(m)) if (!group.some((g) => g.el === e)) { const r = e.getBoundingClientRect(); group.push({ el: e, x: r.left + r.width / 2, y: r.top + r.height / 2 }); }
+    drawBoxes();
+    if (group.length && !ev.shiftKey) openPop(ev.clientX, ev.clientY);
   }, true);
   document.addEventListener("click", (ev) => {
     if (!pointing || mine(ev.target)) return;
     ev.preventDefault(); ev.stopPropagation();
-    popTarget = { x: ev.clientX, y: ev.clientY, what: nameOf(ev.target) };
-    const pop = $("pop"); $("pop-what").textContent = nameOf(ev.target); $("pop-err").textContent = ""; $("pop-text").value = "";
-    pop.hidden = false;
-    pop.style.left = Math.max(8, Math.min(ev.clientX, innerWidth - pop.offsetWidth - 8)) + "px";
-    pop.style.top = Math.max(8, Math.min(ev.clientY + 12, innerHeight - pop.offsetHeight - 8)) + "px";
-    $("pop-text").focus();
+    if (ateClick || !$("pop").hidden) return;
+    const i = group.findIndex((g) => g.el === ev.target);
+    if (ev.shiftKey) { if (i >= 0) group.splice(i, 1); else group.push({ el: ev.target, x: ev.clientX, y: ev.clientY }); drawBoxes(); return; } // Shift: build a group
+    if (i < 0) group.push({ el: ev.target, x: ev.clientX, y: ev.clientY });
+    drawBoxes(); openPop(ev.clientX, ev.clientY);
   }, true);
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && pointing) setPointing(false); });
-  $("pop-cancel").onclick = () => { $("pop").hidden = true; };
+  $("pop-cancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
   $("pop-go").onclick = () => {
     const text = $("pop-text").value.trim(), t = popTarget;
     if (!text) { $("pop-err").textContent = "Write the comment first."; return; }
-    addToQueue(text, t.what);
-    const pin = el("div", "pin", String(++pinCount)); pin.style.left = t.x + "px"; pin.style.top = t.y + "px"; document.body.append(pin);
-    $("pop").hidden = true;
+    addNote(text, t.what, t.pins);
+    $("pop").hidden = true; clearGroup();
+    toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
 }
 
-// Change this app…: one dialog, from the right-click menu or the gear. Send now, or Add to queue.
+// Change this app…: one dialog, from the right-click menu or the gear. Send puts the note in the same waiting list.
 function openChange(where) { $("chgDlg").dataset.where = where || ""; $("chgWhere").textContent = where ? "About: " + where : ""; $("c-err").textContent = ""; $("chgDlg").showModal(); $("c-text").focus(); }
 function setupChange() {
   $("changeMenuBtn").hidden = false;
   $("changeMenuBtn").onclick = () => { popToggle($("gearPop"), $("gearBtn"), false); openChange(""); };
   $("c-cancel").onclick = () => $("chgDlg").close();
-  $("c-queue").onclick = () => { const t = $("c-text").value.trim(); if (!t) { $("c-err").textContent = "Write the change first."; return; } addToQueue(t, $("chgDlg").dataset.where); $("c-text").value = ""; $("chgDlg").close(); };
-  $("chgForm").onsubmit = async (ev) => {
+  $("chgForm").onsubmit = (ev) => {
     ev.preventDefault();
     const t = $("c-text").value.trim();
     if (!t) { $("c-err").textContent = "Write the change first."; return; }
-    $("c-go").disabled = true; $("c-err").textContent = "◐ Sending…";
-    try { sentNote(await startChange(t, $("chgDlg").dataset.where)); $("c-text").value = ""; $("chgDlg").close(); }
-    catch (e) { $("c-err").textContent = "✖ Not sent: " + String(e.message || e); }
-    finally { $("c-go").disabled = false; }
+    addNote(t, $("chgDlg").dataset.where, []); $("c-text").value = ""; $("chgDlg").close();
+    toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
 }
 
