@@ -66,13 +66,17 @@ The page gives the worker a brief with these steps, so the worker needs no skill
 2. Edit in a git worktree. If the pages are built, edit the sources and run the build.
 3. Run the site's own checks. Screenshot each changed page at desktop and phone width.
 4. Merge, then deploy as the folder's docs say. If they name no deploy step, stop at the merge.
-5. Run `site_review.py check`, then `files`, and publish to the same link. Omit capabilities.
+5. Do not republish the review page. With full access, the page reads the site from this Mac and shows each change by itself. A new version turns off the person's full access, so republish only when the person asks (see Republish).
 6. Ask the person in the page with `ask.py` (`--point` with the "Pointed at" text, `--choices`, `--wait 540`), never in the terminal. A note marked `(large)` gets one question that names the plan first. If the wait runs out, take the most likely reading and mark the row "DONE (assumed: ...)".
+
+## Republish
+Republish only when the person asks, for example to share the copy. Run `site_review.py check`, then `files`, and publish to the same link. Omit capabilities. The person must allow full access again after a new version loads.
 
 ## Known limits
 - The copy is static. Forms, spam checks, embeds, server functions, and anything that needs the real domain do not work in it.
 - A page that is not in the page list opens the home page. Run `make` again after you add a page.
 - Absolute links to the site's own domain (`https://example.com/about/`) open the live site in a new tab, not the copy.
+- Without full access, the page shows the copy from the last publish. With full access, it reads the site's files on this Mac and reloads when a file or `changes.md` changes.
 - Questions work only after the person gave full access in this visit (the page reads `ask/` through it). If nobody answers within 9 minutes, the worker records its assumption in `changes.md`.
 
 ## NOT for

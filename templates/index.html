@@ -721,10 +721,10 @@ function sendTick() {
   paintChip();
 }
 // One send at a time: the timer and a click can never start two workers. A failed send holds the notes and does not try again by itself.
-async function sendAll() {
+async function sendAll() { // 0.4.1: every note is sized before it goes, even one added before full access
   if (sending || !queue.length) return;
   const q = queue.slice(); sending = true; due = 0; $("qErr").textContent = ""; paintChip();
-  try { sentNote(await startChange(queueBrief(q), "")); queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); } // clear only what went, only after it went
+  try { await Promise.all(q.map(sizeOf)); sentNote(await startChange(queueBrief(q), "")); queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); } // clear only what went, only after it went
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); popToggle($("qPop"), $("qSend"), true); }
   finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
 }

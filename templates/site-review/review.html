@@ -124,12 +124,48 @@ function rewrite(html, dir) {
   const base = `<base href="${ROOT + dir}">`;
   return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + base) : base + html;
 }
+// Live mode (kit 0.4.1): with full access the page reads the site from this Mac, so a change shows with no new artifact version.
+// A new version would reset full access (the desktop app asks again on each version), and the notes would wait for a click.
+const live = () => ready && !!D?.fs;
+const MIME = { css: "text/css", js: "text/javascript", mjs: "text/javascript", json: "application/json", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg",
+  jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon", woff: "font/woff", woff2: "font/woff2", mp4: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", wav: "audio/wav" };
+const blobs = new Map();
+const relOf = (dir, ref) => { const out = []; for (const s of (ref.startsWith("/") ? ref.slice(1) : dir + ref).split("/")) { if (s === "..") out.pop(); else if (s && s !== ".") out.push(s); } return out.join("/"); };
+async function diskURL(rel) { // a file under the site folder as a blob: URL, or null (not an asset, or not on disk)
+  const ext = (rel.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase(); if (!ext || !MIME[ext]) return null;
+  try {
+    let data = await D.fs.readFile(abs(SITE.site) + "/" + rel);
+    if (ext === "css") data = await liveCss(typeof data === "string" ? data : new TextDecoder().decode(data), rel.replace(/[^/]*$/, ""));
+    const u = URL.createObjectURL(new Blob([data], { type: MIME[ext] })), old = blobs.get(rel);
+    if (old) URL.revokeObjectURL(old); blobs.set(rel, u); return u;
+  } catch { return null; }
+}
+async function liveRefs(text, dir, re) {
+  const map = {};
+  for (const ref of new Set([...text.matchAll(re)].map((m) => m[2]))) {
+    if (/^(?:[a-z]+:|\/\/|#)/i.test(ref)) continue;
+    const u = await diskURL(relOf(dir, ref.split(/[?#]/)[0])); if (u) map[ref] = u;
+  }
+  return text.replace(re, (all, pre, ref, post) => (map[ref] ? pre + map[ref] + post : all));
+}
+const liveCss = (css, dir) => liveRefs(css, dir, /(url\(\s*["']?)([^"')]+)(["']?\s*\))/g);
+const liveHtml = async (html, dir) => liveCss(await liveRefs(html, dir, /((?:src|href|poster)\s*=\s*["'])([^"']+)(["'])/g), dir);
+// When the worker changes a file, show the page again (only while you are not pointing or writing a note).
+let stamp = "";
+async function watchDisk() {
+  if (!live() || pointing || !$("pop").hidden) return;
+  const k = (await Promise.all([SITE.dir + "/changes.md", SITE.site + "/" + fileOf(page)].map((f) => D.fs.stat(abs(f)).then((x) => x.mtimeMs).catch(() => 0)))).join();
+  if (stamp && k !== stamp) go(page); else stamp = k;
+}
+setInterval(() => watchDisk().catch(() => {}), 2000);
 async function go(path) {
   const [p, hash] = path.split("#");
-  page = PAGES.some(([k]) => k === p) ? p : "";
+  const isLive = live(); stamp = "";
+  page = PAGES.some(([k]) => k === p) || (isLive && p) ? p : ""; // live: a new page the worker made opens too
   $("page").value = page; save("page", page); setPointing(false);
-  const r = await fetch("site/" + fileOf(page)).catch(() => null);
-  const html = r && r.ok ? await r.text() : `<p style="font:16px system-ui;padding:24px">This page did not load.</p>`;
+  let html = isLive ? await D.fs.readFile(abs(SITE.site) + "/" + fileOf(page), "utf8").catch(() => null) : null;
+  if (html != null) html = await liveHtml(html, page.replace(/[^/]*$/, ""));
+  else { const r = await fetch("site/" + fileOf(page)).catch(() => null); html = r && r.ok ? await r.text() : `<p style="font:16px system-ui;padding:24px">This page did not load.</p>`; }
   $("view").onload = () => { doc = $("view").contentDocument; wire(doc); if (hash) doc.getElementById(hash)?.scrollIntoView(); drawPins(); const f = afterLoad; afterLoad = null; if (f) f(); };
   $("view").srcdoc = rewrite(html, page.replace(/[^/]*$/, ""));
 }
@@ -270,10 +306,10 @@ function sendTick() {
   if (due && !sending && Date.now() >= due) { if (ready) sendAll(); else { due = 0; needClick = true; } }
   paintChip();
 }
-async function sendAll() { // one send at a time; a failed send holds the notes and does not try again by itself
+async function sendAll() { // 0.4.1: every note is sized before it goes, even one added before full access // one send at a time; a failed send holds the notes and does not try again by itself
   if (sending || !queue.length) return;
   const q = queue.slice(); sending = true; due = 0; needClick = false; $("qErr").textContent = ""; paintChip();
-  try { await connect(); const id = await startChange(queueText(q)); queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
+  try { await connect(); await Promise.all(q.map(sizeOf)); const id = await startChange(queueText(q)); queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qSend")); }
   finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
 }
@@ -332,7 +368,7 @@ function changeBrief(text) {
     "2. Work in a git worktree on a new branch. If the served pages are built from other files, edit those sources and run the build that the folder's docs name. Keep the folder's own rules.",
     "3. Run the folder's own checks, if it has any. Screenshot each changed page at desktop and phone width and look at every shot.",
     "4. Merge the branch, then make the change live the way the folder's docs say. If they name no deploy step, stop at the merge and say so in your result.",
-    `5. Refresh the review copy: run python3 ${SITE.review}/site_review.py check (it must show PASS), then python3 ${SITE.review}/site_review.py files, and publish with that file list to the artifact link in ${SITE.review}/README.md. Omit capabilities.`,
+    `5. Do not republish the review page: it reads the site from this Mac and shows each change by itself. A new version would turn off the person's full access. Republish only when the person asks: run python3 ${SITE.review}/site_review.py check (it must show PASS), then python3 ${SITE.review}/site_review.py files, and publish with that file list to the artifact link in ${SITE.review}/README.md. Omit capabilities.`,
     `6. Questions: ask the person in the review page, never in this terminal. Run: python3 ${SITE.review}/ask.py ask "QUESTION" --point "<the Pointed at text>" --choices "A|B" --wait 540`,
     "   It prints the answer. Ask one question at a time, 10 to 20 words. --demo \"dx,dy,dw,dh\" adds a small animation of the idea.",
     "   If the wait runs out, take the most likely reading, mark the row 'DONE (assumed: ...)', and name the assumption in your result.",
@@ -366,7 +402,7 @@ async function startChange(text) {
   const w = await findWorker();
   if (w) {
     if (await workerWaits(w)) throw new Error(`The change worker waits on a question. Answer it first: claude attach ${w.id}`);
-    if (!(await attachSend(w.id, "Another batch. Use the same steps as before.\n\n" + text))) throw new Error(`Could not reach the change worker ${w.id}.`);
+    if (!(await attachSend(w.id, "Another batch. Use the same steps as before. Do not republish the review page unless the person asks: it reads the site from this Mac.\n\n" + text))) throw new Error(`Could not reach the change worker ${w.id}.`);
     return w.id;
   }
   const r = await run(CLAUDE, ["--bg", "-n", CHANGE_NAME, changeBrief(text)], abs(SITE.dir));
@@ -388,6 +424,7 @@ async function connect() {
   if (st !== "granted") throw new Error("Full access is off, so the page cannot start Claude Code. Use Copy all instead.");
   HOME = await D.os.homedir().catch(() => "~"); CLAUDE = await findClaude().catch(() => null); ready = true;
   queue.forEach(sizeOf); askPoll(); setInterval(askPoll, 1000);
+  if (!pointing) go(page); // show the page from this Mac from now on
   return true;
 }
 
