@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (2026-12-03)
+A second use of the loop: review a whole static website, not only an app.
+
+- **Site Review.** New skill `site-review` and command `/artifact-app-kit:site-review`. A private artifact shows copies of every page of a static site in a same-origin frame, with the Page menu, Point and comment, numbered pins, the queue, Send queue to ONE worker named "<site name> change", and Requests from `changes.md`. Root links point at the copies under `site/`.
+- **`scripts/site_review.py`.** `make` fills `templates/site-review/review.html` from a site folder (pages from each `index.html` and `.html` file, titles from `<title>`), and copies itself and a `README.md` into the review folder. `check` fails when a page has no file. `files` prints the publish list and skips dotfiles, `.git`, `node_modules`, `__pycache__`, and `--exclude` globs. `--selftest` proves each check can fail.
+
 ## 0.2.0 (2026-12-01)
 The whole loop now runs inside the app: point, send, Claude asks, the change lands live, a tour shows it, and Requests shows ✔ DONE.
 

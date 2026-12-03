@@ -4,6 +4,10 @@ A Claude Code plugin that helps you build your own desktop app that changes itse
 
 The app is one page. It runs as a Claude artifact that you install from the Claude desktop app, or as a Mac app of its own. You pick the target when you start.
 
+The kit has two uses:
+- **Build an app** that changes itself (the sections below).
+- **Review a website.** A private Site Review artifact shows copies of every page of a static site. You point at any part of any page, and one worker changes the site. See [Review a website](#review-a-website).
+
 ## The loop (60 seconds)
 1. **Point and comment.** Click "Point and comment", click a part of the app, and write a note. Notes wait in a queue.
 2. **Send queue.** One click sends every note to one Claude Code background worker on your computer. Right-click > "Change this app…" sends one note at once.
@@ -21,6 +25,24 @@ In Claude Code:
 ```
 
 Then start a new app with `/artifact-app-kit:new`, or just say "make me a desktop app that …". Claude asks if you want an artifact or a Mac app.
+
+## Review a website
+Use the same loop on a whole static website, not only on an app.
+
+1. Run `/artifact-app-kit:site-review <served folder>`, or say "make a review page for my site".
+2. Claude runs `scripts/site_review.py make`. It writes a review folder with `review.html`, a copy of the script, and `README.md`. Each `index.html` and each other `.html` file in the site becomes a page in the Page menu.
+3. Claude runs `site_review.py check` (it must show PASS) and `site_review.py files` (the publish list), and publishes one private artifact: `review.html` as the page, and the site's files under `site/`.
+4. You install the artifact as an app and allow full access. Then pick a page, point at a part, write a note, and press Send queue.
+5. One worker named "<site name> change" works in the site's folder. It records each note in `changes.md`, edits in a git worktree, runs the site's checks, deploys as the folder's docs say, and republishes the review copy to the same link.
+
+| | App | Website |
+|---|---|---|
+| What you comment on | The app itself | Copies of the site's pages, in a frame |
+| Starts with | `/artifact-app-kit:new` | `/artifact-app-kit:site-review` |
+| Claude asks, What's new tour | Yes | No: the worker writes its assumptions in `changes.md` |
+| A change goes live | One publish (artifact) or a merge (Mac app) | The site's own deploy, then one publish of the review copy |
+
+Limits: the copy is static. Forms, spam checks, embeds, and server functions do not work in it. A site that renders its pages on a server is not a fit. Put the review folder outside the folder that you deploy.
 
 ## Artifact or Mac app?
 | | Artifact | Mac app |
@@ -43,6 +65,10 @@ Then start a new app with `/artifact-app-kit:new`, or just say "make me a deskto
 | `templates/tools/` | `ask.py` (questions in the app), `app_drive.py` (Mac app: shot, eval, click, mark, cursor), `mcp_server.py` (Mac app, optional: Connect Claude) |
 | `templates/electron/` | The Mac app shell: a frameless window with its own close, minimize, and full-screen buttons, a `window.claude` desktop shim, live reload, a debug port on 127.0.0.1, and `npm run package` |
 | `templates/qa/` | A fake desktop layer, a preview, click tests, and `mac_app.py` (the real Mac app, end to end) |
+| Skill `site-review` | Makes a Site Review artifact for a static website: asks for the folders and excludes, runs `site_review.py`, publishes once, and hands over |
+| Command `/artifact-app-kit:site-review` | Starts `site-review` |
+| `templates/site-review/review.html` | The Site Review page: the Page menu, a same-origin frame that rewrites root links to `site/`, Point and comment with numbered pins, the queue, Send queue, and Requests |
+| `scripts/site_review.py` | `make` (fill the page from a site folder), `check` (every page has its file), `files` (the publish list), and `--selftest` |
 | `scripts/scaffold.py` | Copies the templates into a new folder: `--target artifact` or `--target mac`, and `--connect` for Connect Claude |
 
 Each app you make has:
@@ -71,6 +97,7 @@ Mac app:
 ## What the kit runs, reads, and sends
 - **The plugin itself** runs only local commands: `python3 scripts/scaffold.py` (copies the templates into a folder you name), `git` in your app's folder, and the checks below. It sends nothing anywhere.
 - **The artifact publish** is the one send for an artifact app: Claude publishes your app's `index.html` as an artifact on your own Claude account, with the `desktop` and `comments` capabilities. It happens only when you ask for it.
+- **A Site Review publish** sends a copy of every file in the site's served folder, except dotfiles, `.git`, `node_modules`, `__pycache__`, and the `--exclude` globs, to your own Claude account as one private artifact, with the `desktop` capability. It happens only when you ask for it. The page runs the same `claude` commands as an app, in the site's folder, and reads `changes.md` there.
 - **The Mac app install**: `npm install` in `electron/` downloads Electron and the packager from the npm registry. A Mac app publishes nothing.
 - **Your app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), and `claude attach <id>` (to type a new request into that worker). It reads `changes.md`, the `ask/` folder, and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). It writes your answers into `ask/`. The starter page loads no external script or font.
 - **The Mac app** also opens a debug port on 127.0.0.1 (for `tools/app_drive.py`), and, with Connect Claude, a second local port with a token in `.connect.json`. Neither listens on the network.
@@ -85,6 +112,7 @@ Mac app:
 - **One worker at a time.** The app reuses one worker by name, so two workers do not edit the page at once.
 - **Mac app debug port.** While the Mac app runs, any program on your computer can use its debug port (127.0.0.1 only) to drive the app. Start the app with `APP_DEBUG_PORT=off` to close it.
 - **Connect Claude is off until you add it, and read-only until you allow changes.** The channel listens on 127.0.0.1 only, on a random port, with a random token in a file only you can read (mode 600). A wrong token or a call from a web page is refused. "Allow changes" starts off. The app never edits a Claude config file.
+- **A Site Review publish copies the site's files.** Read the `site_review.py files` list before the first publish, and exclude drafts and private files. The page asks for full access, like an app.
 - **A tour demo presses nothing.** Claude's arrow only moves and shows a ripple; it cannot change your data.
 
 ## FAQ
@@ -110,4 +138,5 @@ Mac app:
 - Check the plugin: `claude plugin validate .`
 - Check for personal data before you publish: search the files for your own names, paths, and links.
 - Test the templates with a dry run: `python3 scripts/scaffold.py --name "Test App" --dir /tmp/test-app`, then `python3 /tmp/test-app/verify.py --selftest` and `node /tmp/test-app/qa/clicks.mjs`.
+- Test the Site Review: `python3 scripts/site_review.py --selftest`. It builds a fake site, checks it, then breaks it two ways and expects each check to fail.
 - Test the Mac target: `python3 scripts/scaffold.py --name "Test Mac" --dir /tmp/test-mac --target mac --connect`, then `npm install --prefix /tmp/test-mac/electron`, `node /tmp/test-mac/electron/node_modules/electron/install.js`, and `python3 /tmp/test-mac/qa/mac_app.py`.
