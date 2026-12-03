@@ -9,9 +9,9 @@ The kit has two uses:
 - **Review a website.** A private Site Review artifact shows copies of every page of a static site. You point at any part of any page, and one worker changes the site. See [Review a website](#review-a-website).
 
 ## The loop (60 seconds)
-1. **Point and comment.** Click "Point and comment", click a part of the app, and write a note. Notes wait in a queue.
-2. **Send queue.** One click sends every note to one Claude Code background worker on your computer. Right-click > "Change this app…" sends one note at once.
-3. **Claude asks.** If the worker needs a choice from you, a small card opens at the bottom left of the app. The part it asks about gets a dashed orange outline with a blue label. You answer with a button or a few words, and the worker reads your answer at once.
+1. **Point and comment.** Click "Point and comment", then click a part of the app, drag a frame over several parts, or Shift-click a group. Each part gets a select box. Write a note and click **Send**.
+2. **The notes go by themselves.** 20 seconds after your last note, every note goes to one Claude Code background worker on your computer as one batch. Until then, click the countdown chip to edit a note, delete it, or send now. A quick Haiku check marks each note small or large, and the worker asks you before it builds a large one.
+3. **Claude asks.** If the worker needs a choice from you, a small card opens at the bottom left of the app. Claude's arrow glides to the part it asks about, which gets a dashed orange outline with a blue label. A short animation can show the idea, for example the part a little larger. You answer with a button or a few words, and the worker reads your answer at once.
 4. **The change lands live.** The worker edits the page in a git worktree, runs the checks, and looks at screenshots. An artifact app gets one publish; a Mac app reloads its window by itself.
 5. **What's new.** A short tour starts: a glowing blue ring around each new part, and Claude's arrow glides to it. ← and → move through the steps.
 6. **✔ DONE.** Requests lists every change you asked for, with ✔ DONE next to the finished ones.
@@ -32,14 +32,15 @@ Use the same loop on a whole static website, not only on an app.
 1. Run `/artifact-app-kit:site-review <served folder>`, or say "make a review page for my site".
 2. Claude runs `scripts/site_review.py make`. It writes a review folder with `review.html`, a copy of the script, and `README.md`. Each `index.html` and each other `.html` file in the site becomes a page in the Page menu.
 3. Claude runs `site_review.py check` (it must show PASS) and `site_review.py files` (the publish list), and publishes one private artifact: `review.html` as the page, and the site's files under `site/`.
-4. You install the artifact as an app and allow full access. Then pick a page, point at a part, write a note, and press Send queue.
+4. You run `claude` once in the site's folder (to trust it; `make` prints the folder), install the artifact as an app, and allow full access. Then pick a page, point at parts, write a note, and click Send.
 5. One worker named "<site name> change" works in the site's folder. It records each note in `changes.md`, edits in a git worktree, runs the site's checks, deploys as the folder's docs say, and republishes the review copy to the same link.
 
 | | App | Website |
 |---|---|---|
 | What you comment on | The app itself | Copies of the site's pages, in a frame |
 | Starts with | `/artifact-app-kit:new` | `/artifact-app-kit:site-review` |
-| Claude asks, What's new tour | Yes | No: the worker writes its assumptions in `changes.md` |
+| Claude asks | Yes | Yes, in the page, after you allow full access in that visit |
+| What's new tour | Yes | No |
 | A change goes live | One publish (artifact) or a merge (Mac app) | The site's own deploy, then one publish of the review copy |
 
 Limits: the copy is static. Forms, spam checks, embeds, and server functions do not work in it. A site that renders its pages on a server is not a fit. Put the review folder outside the folder that you deploy.
@@ -67,8 +68,9 @@ Limits: the copy is static. Forms, spam checks, embeds, and server functions do 
 | `templates/qa/` | A fake desktop layer, a preview, click tests, and `mac_app.py` (the real Mac app, end to end) |
 | Skill `site-review` | Makes a Site Review artifact for a static website: asks for the folders and excludes, runs `site_review.py`, publishes once, and hands over |
 | Command `/artifact-app-kit:site-review` | Starts `site-review` |
-| `templates/site-review/review.html` | The Site Review page: the Page menu, a same-origin frame that rewrites root links to `site/`, Point and comment with numbered pins, the queue, Send queue, and Requests |
-| `scripts/site_review.py` | `make` (fill the page from a site folder), `check` (every page has its file), `files` (the publish list), and `--selftest` |
+| `templates/site-review/review.html` | The Site Review page: the Page menu, a same-origin frame that rewrites root links to `site/`, Point and comment with drag and group select and numbered pins, the waiting notes with Send, Claude asks, and Requests |
+| `scripts/site_review.py` | `make` (fill the page from a site folder, copy `ask.py`, print the trust step), `check` (every page has its file), `files` (the publish list, never `changes.md`), and `--selftest` |
+| `scripts/site_clicks.mjs` | Click tests for the Site Review page in headless Google Chrome, and `--break` to prove they can fail |
 | `scripts/scaffold.py` | Copies the templates into a new folder: `--target artifact` or `--target mac`, and `--connect` for Connect Claude |
 
 Each app you make has:
@@ -97,15 +99,16 @@ Mac app:
 ## What the kit runs, reads, and sends
 - **The plugin itself** runs only local commands: `python3 scripts/scaffold.py` (copies the templates into a folder you name), `git` in your app's folder, and the checks below. It sends nothing anywhere.
 - **The artifact publish** is the one send for an artifact app: Claude publishes your app's `index.html` as an artifact on your own Claude account, with the `desktop` and `comments` capabilities. It happens only when you ask for it.
-- **A Site Review publish** sends a copy of every file in the site's served folder, except dotfiles, `.git`, `node_modules`, `__pycache__`, and the `--exclude` globs, to your own Claude account as one private artifact, with the `desktop` capability. It happens only when you ask for it. The page runs the same `claude` commands as an app, in the site's folder, and reads `changes.md` there.
+- **A Site Review publish** sends a copy of every file in the site's served folder, except dotfiles, `.git`, `node_modules`, `__pycache__`, and the `--exclude` globs, to your own Claude account as one private artifact, with the `desktop` capability. It happens only when you ask for it. The page runs the same `claude` commands as an app, in the site's folder, reads `changes.md` there, and reads and answers questions in the review folder's `ask/`. `changes.md` is never in the publish list.
 - **The Mac app install**: `npm install` in `electron/` downloads Electron and the packager from the npm registry. A Mac app publishes nothing.
-- **Your app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), and `claude attach <id>` (to type a new request into that worker). It reads `changes.md`, the `ask/` folder, and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). It writes your answers into `ask/`. The starter page loads no external script or font.
+- **Your app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), `claude attach <id>` (to type a new batch into that worker), and, for each note, `claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config --setting-sources "" "<prompt>"` (the size check: the note's text and what it points at go to Claude, on your own account, with no tools). It reads `changes.md`, the `ask/` folder, and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). It writes your answers into `ask/`. The starter page loads no external script or font.
 - **The Mac app** also opens a debug port on 127.0.0.1 (for `tools/app_drive.py`), and, with Connect Claude, a second local port with a token in `.connect.json`. Neither listens on the network.
 - **The checks** run `node`, `python3`, and headless Google Chrome on a local debugging port, with a fake desktop layer. They start no real worker and read no real data. `verify.py` also runs `claude agents --json` once, read only. `qa/mac_app.py` starts the Mac app with a temp HOME and a stub `claude`.
 - **The change worker** (Claude Code) edits your app's folder in a git worktree, runs the checks, and publishes the page to the same artifact link (artifact only).
 
 ## Safety
 - **The app gets full access to your computer.** With it, the app can read and change files and run commands. Nothing asks you again before each command. Read what the app runs (the feedback code is short and marked) before you click Allow.
+- **Notes send by themselves.** 20 seconds after your last note, the app sends the notes and starts or reuses the worker with no second click. Open the list (click the chip) to stop the wait, edit, or delete. A failed send is not tried again by itself.
 - **The change worker edits your app.** It works in a git worktree and commits each change, so you can see and undo every change with git.
 - **Never let an AI click a permission dialog.** You click Allow yourself. The skills tell Claude never to click Allow, Install, or Don't Allow for you.
 - **Keep private data out of the page.** The page is the app's code. The app reads your data from your computer when it runs. Sample data for previews must be invented. Questions and answers in `ask/` stay on your computer (git ignores the folder).
@@ -124,9 +127,9 @@ Mac app:
 
 **Where do Claude's questions come from?** The worker runs `python3 tools/ask.py ask "…" --point "#part" --wait 540`. It writes one file in `ask/`, and the app shows it within a second. Your answer goes into the same file.
 
-**The Send queue button says "Workspace not trusted".** Run `claude` once in the app's folder and accept the question. Then send again.
+**A send says "Workspace not trusted".** Run `claude` once in the app's folder and accept the question. Then send again.
 
-**The worker waits on a question and my note did not go.** The app does not type into a worker that waits on a terminal question, because Enter would pick an answer. Your note stays in the queue. Answer the question with `claude attach <id>`, then send again. Workers that follow the kit ask in the app instead, so this is rare.
+**The worker waits on a question and my note did not go.** The app does not type into a worker that waits on a terminal question, because Enter would pick an answer. Your note stays in the list ("✖ 1 note not sent"). Answer the question with `claude attach <id>`, then click the chip and Send now. Workers that follow the kit ask in the app instead, so this is rare.
 
 **How do I see a tour again?** ⚙ › What's new. It lists what you have not seen, and it can replay the newest version. ? opens the Guide.
 
@@ -138,5 +141,5 @@ Mac app:
 - Check the plugin: `claude plugin validate .`
 - Check for personal data before you publish: search the files for your own names, paths, and links.
 - Test the templates with a dry run: `python3 scripts/scaffold.py --name "Test App" --dir /tmp/test-app`, then `python3 /tmp/test-app/verify.py --selftest` and `node /tmp/test-app/qa/clicks.mjs`.
-- Test the Site Review: `python3 scripts/site_review.py --selftest`. It builds a fake site, checks it, then breaks it two ways and expects each check to fail.
+- Test the Site Review: `python3 scripts/site_review.py --selftest`. It builds a fake site, checks it, then breaks it and expects each check to fail. Then `node scripts/site_clicks.mjs` (click tests in headless Google Chrome, 0 FAIL) and `node scripts/site_clicks.mjs --break` (three runs, each with one feature broken; each must fail its check).
 - Test the Mac target: `python3 scripts/scaffold.py --name "Test Mac" --dir /tmp/test-mac --target mac --connect`, then `npm install --prefix /tmp/test-mac/electron`, `node /tmp/test-mac/electron/node_modules/electron/install.js`, and `python3 /tmp/test-mac/qa/mac_app.py`.

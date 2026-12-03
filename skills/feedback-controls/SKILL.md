@@ -1,37 +1,56 @@
 ---
 name: feedback-controls
-description: Add or repair the built-in feedback loop in an existing artifact desktop app or kit Mac app - "Point and comment" (click any element, type a note), a saved comment queue (Add to queue / Send queue), right-click "Change this app…", the artifact comments hook (onSendToClaude), ONE reusable Claude Code change worker, a "Requests" popup that reads changes.md, the "Claude asks" card (questions from the worker, with an outline on the part), Claude's arrow (#claude-cursor), the What's new tour (ring, nav bar, demos, catch-up list, Guide), and, on request, the Mac app shell and Connect Claude. Use when someone says "add feedback controls", "let me point at the app to change it", "add Claude asks", "add the What's new tour", "make it a Mac app", "the Send queue button does nothing", "comments don't reach Claude Code", or runs /artifact-app-kit:feedback. NOT for a new app from nothing (use new-artifact-app), NOT for doing a change request itself (use app-change-worker), and NOT for pages that are not installed as desktop apps.
+description: Add or repair the built-in feedback loop in an existing artifact desktop app or kit Mac app - "Point and comment" (click any element, or drag a frame over parts, or Shift-click a group, then type a note and click Send), a saved list of waiting notes that goes by itself 20 s after the last note (edit, delete, send now), a Haiku size check (small or large; large notes make the worker ask first), right-click "Change this app…", the artifact comments hook (onSendToClaude), ONE reusable Claude Code change worker, a "Requests" popup that reads changes.md, the "Claude asks" card (questions from the worker, with an outline, Claude's arrow, and a ghost of the idea on the part), Claude's arrow (#claude-cursor), the What's new tour (ring, nav bar, demos, catch-up list, Guide), and, on request, the Mac app shell and Connect Claude. Use when someone says "add feedback controls", "let me point at the app to change it", "add Claude asks", "add the What's new tour", "make it a Mac app", "my notes do not send", "the countdown does nothing", "comments don't reach Claude Code", or runs /artifact-app-kit:feedback. NOT for a new app from nothing (use new-artifact-app), NOT for doing a change request itself (use app-change-worker), and NOT for pages that are not installed as desktop apps.
 ---
 
 # Feedback controls
 
 The feedback loop lets the person change their app from inside it. Every path ends at ONE Claude Code background session, named "<App name> change", that edits the app folder by the ledger rules. The worker asks its questions inside the app, and the person learns about each change from a What's new tour.
 
-The reference code is in `${CLAUDE_PLUGIN_ROOT}/templates/index.html`: the script between the markers `---- feedback: start ----` and `---- feedback: end ----`, the section "What's new tour, catch-up list, and Guide", and the HTML for `#pointBtn`, `#reqBtn`, `#qSend`, `#qBtn`, `#askBtn`, `#qPop`, `#reqPop`, `#pop`, `#hl`, `#chgDlg`, `#askPanel`, `#cnPanel`, the `#gd*` tour parts, and `#claude-cursor`.
+The reference code is in `${CLAUDE_PLUGIN_ROOT}/templates/index.html`: the script between the markers `---- feedback: start ----` and `---- feedback: end ----`, the section "What's new tour, catch-up list, and Guide", and the HTML for `#pointBtn`, `#reqBtn`, `#qSend`, `#askBtn`, `#qPop`, `#reqPop`, `#pop`, `#hl`, `#marq`, `#chgDlg`, `#askPanel`, `#cnPanel`, the `#gd*` tour parts, and `#claude-cursor`.
 
 ## What each part does
 | Part | What the person does | What the page does |
 |---|---|---|
-| Point and comment | Clicks the button, clicks a part, writes a note | Adds `{text, where}` to the saved queue and drops a numbered pin |
-| Send queue (N) | Clicks it | Sends every queued note as ONE "Batch of N change requests" |
-| ✎ | Clicks it | Lists the queue, with ✕ remove and Clear queue |
-| Right-click > Change this app… | Writes a change | Send now, or Add to queue |
+| Point and comment | Clicks the button, then clicks a part, drags a frame over parts, or Shift-clicks a group; writes a note; clicks Send | Draws a select box on each part, adds `{text, where, pins, size}` to the saved list, drops a numbered pin on each part, and starts the 20 s wait |
+| The notes chip | Watches it count down, or clicks it | After 20 s with no new note, sends every note as ONE "Batch of N change requests", large notes first. A click opens the list: Edit, ✕ Delete, Delete all, Send now. The wait stops while the list is open |
+| Size check | Nothing | A Haiku call marks each note small or large |
+| Right-click > Change this app… | Writes a change, clicks Send | Puts the note in the same waiting list |
 | Artifact comment > Send to Claude | Writes a comment in the artifact's composer | `onSendToClaude` sends it to the change worker and answers `{handled: true}`; on failure it answers `{handled: false}`, so the comment goes to Claude the normal way |
 | Requests | Clicks it | Reads `changes.md` from the app folder and lists the Rows table, each with a shape and a word |
-| ◆ Questions (Claude asks) | Answers with a button or a few words; Q opens and closes the card | Reads `<app>/ask/*.json` every second, opens the card at the bottom left, outlines the `point` part (dashed orange, blue label), counts open questions on a badge, groups them by request row, and writes the answer into the same file (a temp file, then a rename) |
-| Claude's arrow | Watches it | `#claude-cursor` is one overlay arrow, not the real mouse. The tour and `tools/app_drive.py cursor` move it |
+| ◆ Questions (Claude asks) | Answers with a button or a few words; Q opens and closes the card | Reads `<app>/ask/*.json` every second, opens the card at the bottom left, outlines the `point` part (dashed orange, blue label, a short pulse), glides Claude's arrow from the card to it, plays the `demo` ghost if the question has one, counts open questions on a badge, groups them by request row, and writes the answer into the same file (a temp file, then a rename) |
+| Claude's arrow | Watches it | `#claude-cursor` is one overlay arrow, not the real mouse. The tour, Claude asks, and `tools/app_drive.py cursor` move it |
 | What's new | Opens the app after an update, or ⚙ › What's new | One tour engine: a fixed nav bar (version · step · title, ‹ › Close; ← → Esc), a blue ring that dims the rest, a card beside the part, a glide-and-ripple demo that presses nothing, Show it for hidden parts (`GD_NEED`), the catch-up list (unseen count on ⚙, Play all unseen, Mark all as seen), the Guide (?), and reduced-motion support |
 | Connect Claude (Mac app, optional) | ⚙ › Connect Claude…, then turns on Allow changes | Shows the setup line for `tools/mcp_server.py` and the last calls. Allow changes starts off |
 
 ## How the worker is started or reused
 1. Find the CLI: `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, then `zsh -lic 'command -v claude'`. The app's PATH often lacks it.
 2. Run `claude agents --json` and look for a live session with the exact name `<App name> change` (not stopped, not failed).
-3. If one runs: read `~/.claude/sessions/<pid>.json`. If its status is `waiting`, do not type into it (Enter would pick a menu choice). Keep the queue and tell the person to answer it with `claude attach <id>`.
+3. If one runs: read `~/.claude/sessions/<pid>.json`. If its status is `waiting`, do not type into it (Enter would pick a menu choice). Keep the notes and tell the person to answer it with `claude attach <id>`.
 4. If one runs and does not wait: open a short `claude attach <id>` terminal (`D.pty.spawn`), wait until its screen draws, write the request as a bracketed paste with Esc removed (`"\x1b[200~" + text + "\x1b[201~"`), wait 300 ms, write `"\r"`, then close the terminal.
 5. If none runs: `claude --bg -n "<App name> change" "<brief>"` with the app folder as the working folder. Read the id from `claude attach <id>` in the output. Show the full error text if it fails. The usual one is "Workspace not trusted": the person must run `claude` once in the app folder.
-6. Clear the queue only after a send worked, and only the items that went.
+6. Clear the list only after a send worked, and only the notes that went.
 
 Because the worker asks with `tools/ask.py` and not in its terminal, it seldom waits on a terminal question, so later notes still reach it.
+
+## How notes wait and go (0.4)
+- There is no queue button. The comment box and the Change dialog have one **Send** button. Send puts the note in a saved list and drops a numbered pin on each part.
+- The chip in the bar (`#qSend`) counts down: "◐ 2 notes · send in 14 s". 20 seconds after the last note (`window.__app.sendWait`), every note goes to the worker as ONE batch. Each new note starts the wait again.
+- The wait stops while the list, the comment box, or the Change dialog is open ("⏸ 2 notes wait").
+- A click on the chip opens the list: Edit and ✕ Delete on each note, Delete all, and Send now. Pins come from the list, so a deleted note takes its pins with it.
+- One send at a time (`sending`), so the timer and a click never start two workers. A failed send holds the notes ("✖ 1 note not sent"), opens the list with the reason, and does not try again by itself. A new note, or Send now, tries again.
+- **Size check.** When a note joins the list, a quick Haiku call marks it small or large: `claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config --setting-sources "" "<prompt>"` (about 5 s; no tools, settings, or MCP servers). The batch puts large notes first. If the call fails, the note goes with no mark: the send never waits for it.
+- **The rule for a large note** is in one function, `largeRule()`. A note marked `(large)` makes the worker ask the person one question in the app (with `--point`) that names its plan, before it builds that change.
+- **Drag select and group select.** In pointing mode, drag a frame over parts: each part fully inside gets its own select box with four corner handles. A part whose parent is also inside counts as part of that parent (at most 30 parts). Shift-click adds or removes one part; a plain click on the last part opens one comment box for the group. The note names every part, joined by " + ". The kit's own UI is never a part (`KIT_UI`), and the click that ends a drag is not a click on a part.
+- **Claude asks back** with a highlight and a small animation: the part gets the dashed orange outline, which pulses three times; Claude's arrow glides from the ask card to the part and shows a click ripple. A question with `demo: {dx, dy, dw, dh}` (pixels; `ask.py --demo "dx,dy,dw,dh"`) also shows a ghost of the part that moves or grows to show the idea, three times. With reduced motion, the ghost shows the end state and nothing pulses.
+
+## Bring an app from kit 0.3 to 0.4
+1. In the bar, remove `#qBtn` and keep one `#qSend` (it is now the chip). In `#qPop`, put the list, `#qErr`, Delete all (`#qClear`), and Send now (`#qNow`). Remove the `Add to queue` buttons; `#pop-go` and `#c-go` say Send. Add `<div id="marq"></div>` after `#hl`.
+2. Copy the CSS for `#marq`, `.selbox`, `#qList`, `.qacts`, `.claude-mark.pulse`, and `.claude-ghost` from the template.
+3. Copy the script from "The waiting notes" to the end of `setupChange()`, and `askShow()` after `askMark()`.
+4. Change `["qPop", "qBtn"]` to `["qPop", "qSend"]` in `setupPops()`, and the tour text for `#qSend`.
+5. Add a `WHATS_NEW` entry with a demo for Send, the countdown chip, and drag select.
+6. Copy `qa/fake.js`, `qa/desk.mjs`, `qa/clicks.mjs`, `qa/mac_app.py`, `tools/ask.py`, and `verify.py` from the templates and fill their placeholders. Run the checks. Both must show 0 FAIL.
 
 ## Steps to add or repair
 1. Read the app's `index.html`, `intent.md`, and `changes.md`. If `changes.md` does not exist, copy `${CLAUDE_PLUGIN_ROOT}/templates/changes.md` and fill the app's name.
@@ -39,7 +58,7 @@ Because the worker asks with `tools/ask.py` and not in its terminal, it seldom w
 3. Check that the manifest tag lists `"full-access"` and that the page reaches the desktop API with `claude.use("desktop")`.
 4. Call `setupFeedback()` after full access is granted, not on load.
 5. Make sure the brief in `changeBrief(text, where, mac)` holds the ledger rules: one worker edits the page at a time; a WHATS_NEW entry with a demo for every visible change; `verify.py --selftest` 0 FAIL; questions in the app with `tools/ask.py`, one at a time, 10 to 20 words, `--point` for a part. For the artifact: merge main and read the live artifact before publishing, and batch changes into one publish. For the Mac app: do not publish.
-6. Add a `WHATS_NEW` entry, with a `demo`, that explains the new controls.
+6. Add a `WHATS_NEW` entry, with a `demo`, that explains the new controls: Send, the countdown chip, drag select, and group select.
 7. If the app has no `verify.py`, `qa/`, or `tools/ask.py`, copy them from the templates and fill `{{APP_NAME}}`, `{{APP_DIR}}`, `{{APP_SLUG}}` (see the verify-artifact-app skill). Then run `python3 verify.py --selftest` and `node qa/clicks.mjs`. Both must show 0 FAIL.
 8. Artifact: publish once to the same link, with `{"desktop": {}, "comments": {"composer_only": true}}` if the artifact lacks `comments`; otherwise omit capabilities. Mac app: nothing to publish.
 
@@ -66,7 +85,8 @@ The page needs no change. It finds `window.claude.isMacApp` and switches its bri
 - Build every element with text only (`textContent`). Never `innerHTML`.
 - Ask for permissions only from a click. Never click a permission dialog for the person.
 - A rejected comment write is not proof that nothing was written. Do not retry in a loop.
-- Do not start a second change worker while one runs.
+- Do not start a second change worker while one runs. Keep the one `sending` guard: the timer and a click share it.
+- A failed send must not try again by itself. A timer that retries can start many workers.
 - A tour demo only moves Claude's arrow. It never clicks, types, or changes data.
 - Connect Claude: keep Allow changes off by default. Keep the channel on 127.0.0.1, with its token check and the refusal of web pages. Never let the app edit a Claude config file.
 

@@ -40,9 +40,9 @@ Click tests:
 ```
 node qa/clicks.mjs
 ```
-They drive Point and comment, Add to queue, Send queue (one new worker by name, with the ledger rules in its brief), right-click Change this app…, reuse of a running worker (one bracketed paste, then Enter), a worker that waits on a question (nothing typed), Requests, text size, theme, Claude asks (card, outline, badge, a choice and a typed answer written back, a broken file skipped, Q and ✕), and the tour (nav bar, ring, card off the part, arrow, → keeps the nav bar still, Show it, Esc, seen count, catch-up list, Mark all as seen, ? Guide). Done means 0 FAIL. Add a step and a `check(...)` for each new control. To prove a test can fail, break the feature in a copy of the folder and run it there.
+They drive Point and comment, one Send, the countdown and the send by timer (one new worker by name, with the ledger rules and the large-note rule in its brief), the stop while the list is open, Edit and ✕ Delete, the Haiku size check (fake), a held note after a failed send that is not sent again, drag select (one box per part, a nested part not picked twice), Shift-click group select, right-click Change this app…, reuse of a running worker (one bracketed paste, then Enter), a worker that waits on a question (nothing typed), Requests, text size, theme, Claude asks (card, outline, Claude's arrow, the demo ghost, badge, a choice and a typed answer written back, a broken file skipped, Q and ✕), and the tour (nav bar, ring, card off the part, arrow, → keeps the nav bar still, Show it, Esc, seen count, catch-up list, Mark all as seen, ? Guide). Done means 0 FAIL. Add a step and a `check(...)` for each new control. To prove a test can fail, break the feature in a copy of the folder and run it there.
 
-`desk.mjs` steps: `shot=`, `click=CSS`, `clicktext=WORDS`, `rightclick=CSS`, `type=CSS::TEXT`, `key=`, `wait=`, `text=CSS`, `state`, `eval=JS`, `reload`. Run it with no steps for the list.
+`desk.mjs` steps: `shot=`, `click=CSS`, `clicktext=WORDS`, `rightclick=CSS`, `shiftclick=CSS`, `drag=CSS`, `drag=A::B`, `drag=X1,Y1,X2,Y2`, `type=CSS::TEXT`, `key=`, `wait=`, `text=CSS`, `state`, `eval=JS`, `reload`. Run it with no steps for the list.
 
 ## Layer 3a: the real Mac app
 ```

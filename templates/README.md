@@ -32,9 +32,9 @@
 <!-- /mac -->
 
 ## Feedback controls
-- **Point and comment**: click it, click any part of the app, write a note. The note waits in the queue.
-- **Send queue (N)**: sends every waiting note as one request. ✎ shows the list.
-- **Right-click > Change this app…**: write a change and send it at once, or add it to the queue.
+- **Point and comment**: click it, then click a part, drag a frame over parts, or Shift-click a group. Write a note and click Send.
+- **The notes chip**: your notes go to Claude as one batch 20 seconds after the last one. Click the chip first to edit a note, delete it, or send now.
+- **Right-click > Change this app…**: write a change and click Send. It joins the same waiting notes.
 <!-- artifact -->
 - **Artifact comments**: in the installed app, "Send to Claude" on a comment goes to the same worker.
 <!-- /artifact -->

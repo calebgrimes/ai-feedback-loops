@@ -1,6 +1,6 @@
 ---
 name: app-change-worker
-description: The procedure a Claude Code change worker follows when a kit app (an artifact desktop app or a kit Mac app) sends it a change request (from Point and comment, Send queue, right-click "Change this app…", or an artifact comment). Covers the ledger, questions to the person inside the app (tools/ask.py with --point), Claude's pointer (tools/app_drive.py in the Mac app), the worktree, the edit, the WHATS_NEW entry with a demo, verify.py --selftest, click tests, light and dark screenshots, ONE publish for an artifact (none for a Mac app), the commit, and the ledger row. Use when a brief starts "Change request for the … app" or "Batch of N change requests", or when someone says "change my artifact app" or "change my Mac app". NOT for building a new app (use new-artifact-app), NOT for adding the feedback loop (use feedback-controls).
+description: The procedure a Claude Code change worker follows when a kit app (an artifact desktop app or a kit Mac app) sends it a change request (from Point and comment, the waiting notes that go by themselves, right-click "Change this app…", or an artifact comment). Covers the ledger, questions to the person inside the app (tools/ask.py with --point), Claude's pointer (tools/app_drive.py in the Mac app), the worktree, the edit, the WHATS_NEW entry with a demo, verify.py --selftest, click tests, light and dark screenshots, ONE publish for an artifact (none for a Mac app), the commit, and the ledger row. Use when a brief starts "Change request for the … app" or "Batch of N change requests", or when someone says "change my artifact app" or "change my Mac app". NOT for building a new app (use new-artifact-app), NOT for adding the feedback loop (use feedback-controls).
 ---
 
 # App change worker
@@ -10,7 +10,7 @@ You are the ONE change worker for a kit app. The app sends you requests in its o
 Warning: one worker edits the page at a time. If another worker edits the same app, stop and tell the person.
 
 ## Ask in the app, not in the terminal
-- Ask the person with `tools/ask.py`. Do not type a question in your terminal: a worker that waits there blocks the next Send queue.
+- Ask the person with `tools/ask.py`. Do not type a question in your terminal: a worker that waits there blocks the next batch of notes.
   ```
   python3 tools/ask.py ask "Should the search box sit above the list, or in the top bar?" --point "#list" --choices "Above the list|Top bar" --row 4 --wait 540
   ```
@@ -18,8 +18,12 @@ Warning: one worker edits the page at a time. If another worker edits the same a
 - Add `--point "#css"` when the question is about a part of the screen. The app draws a dashed orange outline and a blue label on it. A name as Point and comment records it (`<button#reqBtn.btn> "Requests"`) also works.
 - Add `--choices "A|B"` (2 to 4 short choices) when there are clear options. Without it the app shows a text box.
 - Add `--row N` (the changes.md row), so the question joins that request's thread.
+- Add `--demo "dx,dy,dw,dh"` (pixels) with `--point` to show the idea as a small animation: a ghost of the part moves right and down by dx, dy and grows by dw, dh. For example, `--demo "0,0,0,40"` shows the part 40 px taller. The app also glides Claude's arrow to the part.
 - `--wait 540` prints the answer, and stays under the 10-minute limit of one command. If it runs out (exit 2), set the row to NEEDS YOU, and read the answer later with `python3 tools/ask.py answers`.
 - Mac app only: to show the person where something is, glide Claude's arrow there: `python3 tools/app_drive.py cursor "#css"`. To see the running app: `python3 tools/app_drive.py shot /tmp/now.png`. Both need Python with Playwright.
+
+## A note marked (large)
+The app marks each note small or large with a quick Haiku check, and puts large notes first in the batch. Before you build a note marked `(large)`, ask the person one question in the app that names your plan, with `--point` on the part (and `--demo` if a picture helps). Wait for the answer. A small note needs no question unless it is unclear.
 
 ## Steps
 1. **Read first.** In the app folder, read `changes.md` (rules and rows), `intent.md` (scope), and `README.md` (the artifact link, for an artifact).

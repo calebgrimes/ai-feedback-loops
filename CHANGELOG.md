@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (2026-12-03)
+One Send button. Your notes go by themselves, and Claude asks before a large change. Both the app and the Site Review page.
+
+- **No queue button.** The comment box and the Change dialog have one Send. The note waits in a saved list. The chip in the bar counts down, and 20 seconds after the last note every note goes to the worker as one batch. The wait stops while the list or a comment box is open.
+- **The list stays yours.** Click the chip to edit a note, delete it (its pins go with it), delete all, or send now. A failed send holds the notes, shows why, and does not try again by itself. One send at a time, so the timer and a click never start two workers.
+- **Size check.** A quick Haiku call (no tools, settings, or MCP servers) marks each note small or large. The batch puts large notes first, and a note marked large makes the worker ask one question in the app, with its plan, before it builds.
+- **Drag select and group select.** In pointing mode, drag a frame over parts: each part gets its own select box with corner handles. Shift-click builds a group. One note for the whole group, with a pin on each part.
+- **Claude asks back with a highlight and a small animation.** Claude's arrow glides from the card to the part, the outline pulses, and `ask.py --demo "dx,dy,dw,dh"` (and `demo` in `ask_user`) shows a ghost of the part that moves or grows.
+- **Site Review gets the whole loop,** and Claude asks in the page: `make` copies `ask.py` into the review folder, and the page reads `ask/` after full access. Until full access, the chip asks for one click ("● Click to send").
+- **Site Review fixes.** `make` prints the one-time trust step with the exact folder. `files` never lists `changes.md`.
+- **Tests.** New click tests for the timer, the stop while the list is open, Edit, Delete, the size mark, a held note, drag select, a nested part, and group select (`qa/clicks.mjs`). New page checks with breaks in `verify.py`. `desk.mjs` gets `drag`, `shiftclick`, `frame:` selectors, and `--url`. New `scripts/site_clicks.mjs` with `--break`.
+
 ## 0.3.0 (2026-12-03)
 A second use of the loop: review a whole static website, not only an app.
 

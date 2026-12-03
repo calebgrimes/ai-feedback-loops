@@ -9,7 +9,7 @@
       "name": "artifact-app-kit",
       "source": "./",
       "description": "Build your own desktop app from a Claude artifact, with feedback controls built in.",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "category": "productivity",
       "tags": [
         "artifact",

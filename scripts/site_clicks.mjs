@@ -1,6 +1,6 @@
 // site_clicks.mjs: click tests for the Site Review page, in real headless Chrome with the fake desktop layer. No real worker starts.
 // It builds a fake site, runs site_review.py make, serves the review folder on 127.0.0.1, and drives it with templates/qa/desk.mjs.
-//   node scripts/site_clicks.mjs           Done means 0 FAIL.
+//   node scripts/site_clicks.mjs           Done means 0 FAIL. SHOTS=<folder> also saves two screenshots there.
 //   node scripts/site_clicks.mjs --break   Three runs, each with one feature broken (auto-send, Delete, drag select); each run must fail its check.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } from "node:fs";
@@ -56,6 +56,7 @@ const steps = [
   "clicktext=Point and comment",
   "drag=frame:#title::frame:p.lead",
   check("drag select inside the page puts a select box on each part", `${F}.querySelectorAll(".__rv-sel").length === 2 && document.getElementById("popWhat").textContent.startsWith("2 parts")`),
+  ...(process.env.SHOTS ? [`shot=${join(process.env.SHOTS, "site-drag.png")}`] : []),
   "click=#popCancel",
   "drag=frame:#list",
   check("a part inside a picked part is not picked again", `${F}.querySelectorAll(".__rv-sel").length === 1 && document.getElementById("popWhat").textContent.includes("<ul#list")`),
@@ -69,6 +70,7 @@ const steps = [
   "wait=2200",
   check("a question opens the card and goes to the page it is about", `!document.getElementById("askPanel").hidden && document.getElementById("page").value === "about/" && document.getElementById("askBadge").textContent === "1"`),
   check("the part gets the outline, Claude's arrow, and a ghost of the idea", `!!${F}.querySelector(".__rv-mark") && !!${F}.querySelector(".__rv-ghost") && document.getElementById("claude-cursor").style.opacity === "1"`),
+  ...(process.env.SHOTS ? [`shot=${join(process.env.SHOTS, "site-ask.png")}`] : []),
   "clicktext=Keep it", "wait=600",
   check("a choice is written into the question file", `JSON.parse(__mem[__review.askDir() + "/q-1.json"]).answer === "Keep it" && document.getElementById("askPanel").hidden`),
 ];

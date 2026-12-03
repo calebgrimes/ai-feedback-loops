@@ -1,6 +1,6 @@
 ---
 name: site-review
-description: Review a whole static website with the point-and-comment loop. Makes a private Site Review artifact that shows copies of every page of the site in one frame, with Point and comment, a comment queue, Send queue to ONE Claude Code change worker in the site's folder, and a Requests list that reads changes.md. Covers make, check, the first publish, the hand-over to the person, and the republish after each site change. Use when someone says "review my website", "point and comment on my site", "comment on my site's pages", "a review page for my site", or runs /artifact-app-kit:site-review. NOT for a desktop app made from one page (use new-artifact-app), NOT for a site that needs a server to render its pages (the copy is static), and NOT for a public preview link for other people (full access works only for the person who publishes it).
+description: Review a whole static website with the point-and-comment loop. Makes a private Site Review artifact that shows copies of every page of the site in one frame, with Point and comment (click, drag a frame, or Shift-click a group), one Send button, notes that go by themselves 20 s after the last one to ONE Claude Code change worker in the site's folder, Claude asks questions in the page, and a Requests list that reads changes.md. Covers make, check, the first publish, the hand-over to the person, and the republish after each site change. Use when someone says "review my website", "point and comment on my site", "comment on my site's pages", "a review page for my site", or runs /artifact-app-kit:site-review. NOT for a desktop app made from one page (use new-artifact-app), NOT for a site that needs a server to render its pages (the copy is static), and NOT for a public preview link for other people (full access works only for the person who publishes it).
 ---
 
 # Site review
@@ -13,10 +13,12 @@ Template: `${CLAUDE_PLUGIN_ROOT}/templates/site-review/review.html`. Script: `${
 - The page fetches each site page from `site/` beside it and shows it in a same-origin frame (`srcdoc`). Point and comment can reach every element.
 - Root links (`/about/`, `url(/bg.png)`) would leave the artifact, so the page points them at the copies under `site/`.
 - A click on a link to another page in the list opens that page. A link to another site opens a new tab.
-- Send queue and Requests are the same as in a kit app: one worker named "<site name> change", and `changes.md` in the site's folder.
+- Send, the waiting notes, the size check, drag select, group select, and Requests work as in a kit app (see the feedback-controls skill): one worker named "<site name> change", and `changes.md` in the site's folder. Select boxes, pins, and the drag frame live in the page copy, so they scroll with it.
+- Full access comes only from a click. Until the person gives it, the chip says "● Click to send N notes" when the wait ends; one click asks for full access and sends. After that, notes go by themselves.
+- Claude asks: the worker runs `ask.py` in the review folder. The page reads `<review folder>/ask/` every second, opens the card, goes to the page the question is about, outlines the part, glides Claude's arrow to it, and plays the `--demo` ghost.
 
 ## Before you start
-- Check that the Claude Code CLI is on this computer (`~/.local/bin/claude`, `/opt/homebrew/bin/claude`, or `/usr/local/bin/claude`). Send queue needs it.
+- Check that the Claude Code CLI is on this computer (`~/.local/bin/claude`, `/opt/homebrew/bin/claude`, or `/usr/local/bin/claude`). Sending needs it.
 - Find the served folder: the folder whose files are the site as the host serves it. For a plain static site it is the repo. For a site with a build step it is the build output (for example `public/`, `dist/`, or `_site/`). It must have an `index.html`.
 - Find the work folder (`--repo`): the folder where the worker edits the sources. It defaults to the git root of the served folder.
 - Pick a review folder OUTSIDE the folder that you deploy, for example `<repo>/site-review/` when the deploy copies only the build output, or a sibling folder. If the review page goes live, anyone can see your page list.
@@ -34,9 +36,9 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/site_review.py make --site <served folder>
 python3 <review folder>/site_review.py check
 python3 <review folder>/site_review.py files
 ```
-- `make` writes `review.html`, a copy of `site_review.py`, and `README.md` (only if it is missing) into the review folder. Each page is an `index.html` (key `dir/`) or another `.html` file (key `name.html`). Each page's title comes from its `<title>`.
+- `make` writes `review.html`, a copy of `site_review.py`, `ask.py` (its folder is the review folder), and `README.md` (only if it is missing) into the review folder. It also prints the one-time trust step with the exact work folder. Each page is an `index.html` (key `dir/`) or another `.html` file (key `name.html`). Each page's title comes from its `<title>`.
 - `check` must show PASS. It fails when a page in the list has no file.
-- `files` prints the publish list: `review.html` as `index.html`, and each site file under `site/`. Read it. If it shows a file that must stay private, run `make` again with an `--exclude`.
+- `files` prints the publish list: `review.html` as `index.html`, and each site file under `site/`. It always leaves out `changes.md` (the worker's ledger), so the ledger never goes into the review copy. Read it. If it shows a file that must stay private, run `make` again with an `--exclude`.
 - If the list has more than 256 files, send the rest in later publishes, or exclude large media.
 - Run `make` again when the site gets a new page. It keeps `README.md`.
 
@@ -51,10 +53,10 @@ Write the artifact link into the review folder's `README.md` in place of `{{ARTI
 Open the artifact link and look at it yourself. Open each page in the Page menu. Check that the styles, the images, and the links between pages work. Turn on Point and comment, click a part, add a note, and see the numbered pin.
 
 ## Step 5: Hand over to the person
-1. Open the artifact link in the Claude desktop app, and pick "Install as app".
-2. Open the app from the Dock. Press Send queue or Requests once, then click Allow in the system dialog yourself.
-3. Run `claude` once in the work folder and accept the trust question. Without it the worker cannot start ("Workspace not trusted").
-4. To ask for a change: pick a page, click Point and comment, click a part, write a note. Do this for each note. Then press Send queue.
+1. Run `claude` once in the work folder and accept the trust question. `make` printed the exact folder. Do this first: without it, the first send fails with "Workspace not trusted".
+2. Open the artifact link in the Claude desktop app, and pick "Install as app".
+3. Open the app from the Dock. Press Requests, or the notes chip when it says "● Click to send", then click Allow in the system dialog yourself.
+4. To ask for a change: pick a page, click Point and comment, then click a part, drag a frame over parts, or Shift-click a group. Write a note and click Send. The notes go 20 seconds after the last one. Click the chip to edit, delete, or send now.
 
 Warning: never click a permission dialog for the person, and never use screen control to press Allow.
 
@@ -65,13 +67,13 @@ The page gives the worker a brief with these steps, so the worker needs no skill
 3. Run the site's own checks. Screenshot each changed page at desktop and phone width.
 4. Merge, then deploy as the folder's docs say. If they name no deploy step, stop at the merge.
 5. Run `site_review.py check`, then `files`, and publish to the same link. Omit capabilities.
-6. If a note is unclear, take the most likely reading and mark the row "DONE (assumed: ...)".
+6. Ask the person in the page with `ask.py` (`--point` with the "Pointed at" text, `--choices`, `--wait 540`), never in the terminal. A note marked `(large)` gets one question that names the plan first. If the wait runs out, take the most likely reading and mark the row "DONE (assumed: ...)".
 
 ## Known limits
 - The copy is static. Forms, spam checks, embeds, server functions, and anything that needs the real domain do not work in it.
 - A page that is not in the page list opens the home page. Run `make` again after you add a page.
 - Absolute links to the site's own domain (`https://example.com/about/`) open the live site in a new tab, not the copy.
-- The worker does not ask questions in the page. It records its assumption in `changes.md`.
+- Questions work only after the person gave full access in this visit (the page reads `ask/` through it). If nobody answers within 9 minutes, the worker records its assumption in `changes.md`.
 
 ## NOT for
 - A desktop app from one page: use new-artifact-app.
