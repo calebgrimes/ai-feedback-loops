@@ -4,7 +4,7 @@ Needs: npm install in electron/ (once), and Python with Playwright (pip install 
 Run:   python3 qa/mac_app.py        SHOTS=folder also saves screenshots (ask card and tour, light and dark).
 
 It copies the app folder into a temp HOME, so nothing touches your real files, and puts a stub `claude` there that
-only logs. Checks: the desktop shim (no gate, window buttons, a terminal through /usr/bin/script); Send queue starts
+only logs. Checks: the desktop shim (no gate, window buttons, a terminal through /usr/bin/script); Send now starts
 one worker by name with the Mac brief; tools/ask.py --wait gets a choice and a typed answer through the page, with the
 outline on the pointed part, the badge, and a notification; tools/app_drive.py cursor, mark and shot; the What's new
 tour (nav bar, ring, arrow keys, Esc); live reload; and, if tools/mcp_server.py exists, Connect Claude (initialize,
@@ -103,11 +103,11 @@ def main():
             out = pg.evaluate("""window.claude.use('desktop').then((d) => new Promise((res) => { let s = ''; const p = d.pty.spawn('/bin/echo', ['pty-ok']); p.onData((c) => { s += c; }); p.onExit(() => res(s)); setTimeout(() => res(s), 5000); }))""")
             check("pty-ok" in out, f"a terminal runs through /usr/bin/script ({out.strip()[:40]!r})")
 
-            # 2. Send queue starts one worker by name, with the Mac brief
+            # 2. The waiting notes: Send now starts one worker by name, with the Mac brief
             pg.click("#pointBtn"); pg.click("#starter h2"); pg.fill("#pop-text", "Make the title bigger"); pg.click("#pop-go"); pg.keyboard.press("Escape")
-            pg.click("#qSend")
+            pg.click("#qSend"); pg.click("#qNow")
             cl = wait_for(lambda: "--bg" in (home / "claude.log").read_text() and (home / "claude.log").read_text(), 10) or ""
-            check(f"--bg -n {name} change" in cl and "Do not publish anything" in cl and "tools/ask.py ask" in cl, "Send queue starts one change worker by name, with the Mac brief (no publish, ask in the app)")
+            check(f"--bg -n {name} change" in cl and "Do not publish anything" in cl and "tools/ask.py ask" in cl, "Send now starts one change worker by name, with the Mac brief (no publish, ask in the app)")
 
             # 3. Claude asks: a choice answer comes back to ask.py --wait
             q1 = "Should the Requests button move to the left side of the top bar?"

@@ -7,22 +7,23 @@
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <style>
 /* Site Review shell: a thin bar over copies of the site's pages. One light look; blue = good, orange = needs you. */
-:root{--bg:#F4F3EF;--ink:#1F2A30;--muted:#55626A;--line:#1F2A3033;--card:#FFFFFF;--accent:#0072B2;--good:#0072B2;--bad:#D55E00;
+:root{--bg:#F4F3EF;--ink:#1F2A30;--muted:#55626A;--line:#1F2A3033;--card:#FFFFFF;--accent:#0072B2;--good:#0072B2;--bad:#D55E00;--ask:#E69F00;
   --sans:system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,monospace;color-scheme:light}
 html,body{height:100%}
 body{margin:0}[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:400 15px/1.4 var(--sans);display:flex;flex-direction:column}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--card)}
 .bar label{font:500 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-select,button,textarea{font:inherit;color:var(--ink)}
+select,button,textarea,input{font:inherit;color:var(--ink)}
 select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:0;max-width:100%}
 .btn{padding:6px 12px;border:1px solid var(--ink);border-radius:6px;background:#fff;cursor:pointer;min-height:34px}
 .btn.primary{background:var(--ink);color:#fff}
 .btn[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
-button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--good);outline-offset:2px}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 .sp{flex:1}
 .muted{color:var(--muted)}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font:600 12px/18px var(--sans);text-align:center;margin-left:4px}
 main{position:relative;flex:1;min-height:0}
 #view{display:block;width:100%;height:100%;border:0;background:#fff}
 #hl{position:absolute;pointer-events:none;border:2px dashed var(--bad);background:#D55E0014;display:none;z-index:5}
@@ -32,20 +33,35 @@ main{position:relative;flex:1;min-height:0}
 .pop .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .pop ul{list-style:none;margin:0;padding:0;max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .pop li{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:6px}
-.pop li span{min-width:0;overflow-wrap:anywhere}
+.pop li > span{min-width:0;flex:1;overflow-wrap:anywhere}
+.pop li textarea{min-height:60px;width:100%;box-sizing:border-box}
+.qsz{display:block;font:500 12px var(--mono);color:var(--muted)}
+.qacts{display:flex;gap:6px;flex:none}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;white-space:nowrap}
 .err{color:var(--bad);margin:0}
 .mark{font:500 12px var(--mono);white-space:nowrap}.mark.good{color:var(--good)}.mark.bad{color:var(--bad)}
 .toast{position:fixed;z-index:30;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;max-width:calc(100vw - 32px)}
+/* Claude asks: a card at the bottom left; Claude's arrow glides to the part */
+#askPanel{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));top:auto;border-color:var(--ask);border-width:2px}
+#askPanel .ah{display:flex;justify-content:space-between;font-weight:600;color:var(--bad)}
+.askq{border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:6px}
+.askq p{margin:0;font-weight:600}
+.askcs,.askf{display:flex;gap:6px;flex-wrap:wrap}
+.askf input{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+#claude-cursor{position:fixed;z-index:40;left:50%;top:50%;margin:-3px 0 0 -3px;pointer-events:none;opacity:0;transition:left .7s cubic-bezier(.3,.7,.3,1),top .7s cubic-bezier(.3,.7,.3,1),opacity .4s;filter:drop-shadow(0 2px 3px rgb(0 0 0 / .4))}
+#ripple{position:fixed;z-index:39;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid var(--accent);box-shadow:0 0 0 2px #fff;pointer-events:none;display:none}
+#ripple.go{display:block;animation:rip .8s ease-out}
+@keyframes rip{from{transform:scale(.3);opacity:1}to{transform:scale(1.5);opacity:0}}
+@media (prefers-reduced-motion: reduce){#claude-cursor{transition:opacity .2s}#ripple.go{animation:none}}
 </style>
 
 <header class="bar">
   <label for="page">Page</label>
   <select id="page"></select>
   <button class="btn" id="pointBtn" type="button" aria-pressed="false">Point and comment</button>
-  <button class="btn primary" id="qSend" type="button" hidden>Send queue (0)</button>
-  <button class="btn" id="qBtn" type="button" hidden aria-label="Show the queue">✎ Queue</button>
+  <button class="btn primary" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" hidden></button>
   <span class="sp"></span>
+  <button class="btn" id="askBtn" type="button" aria-expanded="false" aria-controls="askPanel" hidden>◆ Questions<span class="badge" id="askBadge" hidden>0</span></button>
   <button class="btn" id="reqBtn" type="button">Requests</button>
 </header>
 <main><iframe id="view" title="Site page"></iframe><div id="hl"></div></main>
@@ -54,22 +70,29 @@ main{position:relative;flex:1;min-height:0}
   <div class="what" id="popWhat"></div>
   <textarea id="popText" aria-label="Your comment" placeholder="What should change?"></textarea>
   <p class="err" id="popErr"></p>
-  <div class="row"><button class="btn" id="popCancel" type="button">Cancel</button><button class="btn primary" id="popGo" type="button">Add to queue</button></div>
+  <div class="row"><button class="btn" id="popCancel" type="button">Cancel</button><button class="btn primary" id="popGo" type="button">Send</button></div>
 </div>
-<div class="pop" id="qPop" hidden role="dialog" aria-label="Queue">
+<div class="pop" id="qPop" hidden role="dialog" aria-label="Notes waiting to send">
   <ul id="qList"></ul>
   <p class="err" id="qErr"></p>
-  <div class="row"><button class="btn" id="qCopy" type="button">Copy all</button><button class="btn" id="qClear" type="button">Clear queue</button></div>
+  <div class="row"><button class="btn" id="qCopy" type="button">Copy all</button><button class="btn" id="qClear" type="button">Delete all</button><button class="btn primary" id="qNow" type="button">Send now</button></div>
 </div>
 <div class="pop" id="reqPop" hidden role="dialog" aria-label="Requests">
   <ul id="reqList"></ul>
   <p class="err" id="reqErr"></p>
 </div>
+<div class="pop" id="askPanel" hidden role="dialog" aria-label="Claude asks">
+  <div class="ah"><span>◆ Claude asks</span><button class="linkbtn" id="askX" type="button" aria-label="Close the questions">✕</button></div>
+  <div id="askList"></div>
+</div>
+<div id="ripple" aria-hidden="true"></div>
+<div id="claude-cursor" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M3 2l7 19 2.6-7.6L20 11z" fill="#0072B2" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
 
 <script>
 // Site Review (artifact-app-kit): copies of a static site's pages, published beside this page under site/,
-// shown in a same-origin frame so Point and comment can reach every part. Comments wait in a queue;
-// Send queue hands them to ONE Claude Code worker in the site's folder. Requests reads changes.md there.
+// shown in a same-origin frame so Point and comment can reach every part. Send puts a note in a waiting list;
+// 20 s after the last note the list goes to ONE Claude Code worker in the site's folder. Requests reads changes.md there.
+// The worker asks questions through files in the review folder (ask.py); the Claude asks card answers them.
 // scripts/site_review.py fills the SITE line. name: the site; dir: the folder the worker works in (changes.md lives there);
 // site: the served folder; review: this page's folder; pages: [path, title]; top: top-level names for the link rewrite.
 /* SITE START */ const SITE = {"name": "Example Site", "dir": "~/sites/example", "site": "~/sites/example", "review": "~/sites/example-review", "exclude": [], "pages": [["", "Home"]], "top": ""}; /* SITE END */
@@ -77,20 +100,21 @@ const CHANGE_NAME = SITE.name + " change", KEY = "site-review-" + SITE.name + "-
 const ROOT = new URL("site/", location.href).href;
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch { return d; } }
 function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} }
 function toast(text) { const t = el("div", "toast", text); document.body.append(t); setTimeout(() => t.remove(), 5000); }
 function show(pop, on, anchor) {
   for (const p of ["pop", "qPop", "reqPop"]) $(p).hidden = true;
-  pop.hidden = !on;
+  pop.hidden = !on; $("qSend").setAttribute("aria-expanded", String(!$("qPop").hidden));
   if (on && anchor) { const r = anchor.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.left = Math.max(16, Math.min(r.left, innerWidth - pop.offsetWidth - 16)) + "px"; }
 }
 document.title = SITE.name + " · Site Review"; $("view").title = SITE.name + " page";
 
 // ---- the site pages ----------------------------------------------------------
 // A page key is "" (the home page), "dir/" (dir/index.html), or "name.html".
-let page = "", doc = null;
+let page = "", doc = null, afterLoad = null;
 const fileOf = (k) => (k === "" || k.endsWith("/") ? k + "index.html" : k);
 // Root links ("/about/") would leave the artifact: point them at the copies under site/.
 function rewrite(html, dir) {
@@ -106,7 +130,7 @@ async function go(path) {
   $("page").value = page; save("page", page); setPointing(false);
   const r = await fetch("site/" + fileOf(page)).catch(() => null);
   const html = r && r.ok ? await r.text() : `<p style="font:16px system-ui;padding:24px">This page did not load.</p>`;
-  $("view").onload = () => { doc = $("view").contentDocument; wire(doc); if (hash) doc.getElementById(hash)?.scrollIntoView(); drawPins(); };
+  $("view").onload = () => { doc = $("view").contentDocument; wire(doc); if (hash) doc.getElementById(hash)?.scrollIntoView(); drawPins(); const f = afterLoad; afterLoad = null; if (f) f(); };
   $("view").srcdoc = rewrite(html, page.replace(/[^/]*$/, ""));
 }
 function wire(d) {
@@ -116,63 +140,168 @@ function wire(d) {
     if (a.href.startsWith(ROOT)) { ev.preventDefault(); const rel = a.href.slice(ROOT.length).split("?")[0]; go(rel.replace(/(^|\/)index\.html(?=$|#)/, "$1")); }
     else if (/^https?:/.test(a.href)) a.target = "_blank";
   }, true);
-  d.addEventListener("mousemove", pointMove, true);
+  d.addEventListener("pointerdown", pointDown, true);
+  d.addEventListener("pointermove", pointMove, true);
+  d.addEventListener("pointerup", pointUp, true);
+  // A drag that starts on a link or an image must draw the frame, not drag the link.
+  d.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0) ev.preventDefault(); }, true); // no native drag, no text selection
+  d.addEventListener("dragstart", (ev) => { if (pointing) ev.preventDefault(); }, true);
+  d.addEventListener("pointercancel", () => { drag = null; d.querySelector(".__rv-marq")?.remove(); }, true);
   d.addEventListener("keydown", (ev) => { if (ev.key === "Escape") setPointing(false); });
   d.addEventListener("scroll", () => { $("hl").style.display = "none"; }, true);
 }
 
 // ---- Point and comment ----------------------------------------------------------
-let pointing = false, target = null;
+// Click a part, or drag a frame over parts, or Shift-click parts: each part gets its own select box. One note for the group.
+// Pins, select boxes and the drag frame live in the page copy itself, so they scroll with it.
+let pointing = false, target = null, group = [], drag = null, ateClick = false;
+const OURS = ".__rv-pin, .__rv-sel, .__rv-marq, .__rv-mark, .__rv-ghost";
 function nameOf(e) {
   const t = (e.getAttribute?.("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80);
   return `/${page} · <${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.classList?.length ? "." + [...e.classList].slice(0, 3).join(".") : ""}>${t ? ` "${t}"` : ""}`;
 }
+function inDoc(tag, cls, r, css) { // a box in page coordinates, from a rect in frame coordinates
+  const w = doc.defaultView, b = doc.createElement(tag); b.className = cls;
+  b.style.cssText = `position:absolute;z-index:2147483646;pointer-events:none;left:${r.left + w.scrollX}px;top:${r.top + w.scrollY}px;width:${r.width}px;height:${r.height}px;` + css;
+  doc.body.append(b); return b;
+}
+function drawBoxes() {
+  if (!doc?.body) return;
+  doc.querySelectorAll(".__rv-sel").forEach((b) => b.remove());
+  for (const g of group) {
+    const r = g.el.getBoundingClientRect(), b = inDoc("div", "__rv-sel", { left: r.left - 2, top: r.top - 2, width: r.width + 4, height: r.height + 4 }, "border:2px solid #0072B2;border-radius:3px;box-sizing:border-box");
+    for (const [x, y] of [["-6px", "-6px"], ["calc(100% - 3px)", "-6px"], ["-6px", "calc(100% - 3px)"], ["calc(100% - 3px)", "calc(100% - 3px)"]]) {
+      const h = doc.createElement("i"); h.style.cssText = `position:absolute;left:${x};top:${y};width:9px;height:9px;background:#fff;border:2px solid #0072B2;box-sizing:border-box`; b.append(h);
+    }
+  }
+}
+const clearGroup = () => { group = []; drawBoxes(); };
 function setPointing(on) {
   pointing = on; $("pointBtn").setAttribute("aria-pressed", String(on));
-  $("pointBtn").textContent = on ? "✔ Click a part (Esc ends)" : "Point and comment";
-  if (doc?.body) doc.body.style.cursor = on ? "crosshair" : "";
-  if (!on) { $("pop").hidden = true; $("hl").style.display = "none"; }
+  $("pointBtn").textContent = on ? "✔ Click or drag over parts (Esc ends)" : "Point and comment";
+  if (doc?.body) { doc.body.style.cursor = on ? "crosshair" : ""; doc.body.style.userSelect = on ? "none" : ""; }
+  if (!on) { $("pop").hidden = true; $("hl").style.display = "none"; drag = null; doc?.querySelector(".__rv-marq")?.remove(); clearGroup(); }
 }
+function partsIn(m) { // the parts fully inside the frame; a part whose parent is also inside counts as part of that parent
+  const inside = new Set([...doc.body.querySelectorAll("*")].filter((e) => {
+    if (e.closest(OURS) || /^(SCRIPT|STYLE|TEMPLATE|BR)$/.test(e.tagName)) return false;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom;
+  }));
+  return [...inside].filter((e) => !inside.has(e.parentElement)).slice(0, 30);
+}
+function addToGroup(e, x, y) { if (!group.some((g) => g.el === e)) group.push({ el: e, x, y }); }
+function pointDown(ev) { if (pointing && ev.button === 0 && $("pop").hidden && !ev.target.closest?.(OURS)) drag = { x: ev.clientX, y: ev.clientY, moved: false }; }
 function pointMove(ev) {
   if (!pointing || !$("pop").hidden) return;
+  if (drag && (drag.moved || Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 6)) {
+    drag.moved = true; $("hl").style.display = "none";
+    const r = { left: Math.min(drag.x, ev.clientX), top: Math.min(drag.y, ev.clientY), width: Math.abs(ev.clientX - drag.x), height: Math.abs(ev.clientY - drag.y) };
+    doc.querySelector(".__rv-marq")?.remove(); inDoc("div", "__rv-marq", r, "border:1.5px solid #0072B2;background:#0072B21f;box-sizing:border-box");
+    return;
+  }
+  if (ev.target.closest?.(OURS)) return;
   const r = ev.target.getBoundingClientRect();
   Object.assign($("hl").style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
 }
+function pointUp(ev) {
+  const d = drag; drag = null;
+  if (!pointing || !d?.moved) return;
+  ateClick = true; setTimeout(() => { ateClick = false; }, 0); // the click that ends a drag is not a click on a part
+  const mq = doc.querySelector(".__rv-marq"), m = mq.getBoundingClientRect(); mq.remove();
+  const w = doc.defaultView;
+  for (const e of partsIn(m)) { const r = e.getBoundingClientRect(); addToGroup(e, r.left + r.width / 2 + w.scrollX, r.top + r.height / 2 + w.scrollY); }
+  drawBoxes();
+  if (group.length && !ev.shiftKey) openPop(ev);
+}
 function pointClick(ev) {
   ev.preventDefault(); ev.stopPropagation();
-  const f = $("view").getBoundingClientRect(), w = doc.defaultView;
-  target = { where: nameOf(ev.target), page, x: ev.clientX + w.scrollX, y: ev.clientY + w.scrollY };
-  $("popWhat").textContent = target.where; $("popErr").textContent = ""; $("popText").value = "";
+  if (ateClick || !$("pop").hidden || ev.target.closest?.(OURS)) return;
+  const w = doc.defaultView, i = group.findIndex((g) => g.el === ev.target);
+  if (ev.shiftKey) { if (i >= 0) group.splice(i, 1); else addToGroup(ev.target, ev.clientX + w.scrollX, ev.clientY + w.scrollY); drawBoxes(); return; }
+  addToGroup(ev.target, ev.clientX + w.scrollX, ev.clientY + w.scrollY); drawBoxes(); openPop(ev);
+}
+function openPop(ev) {
+  const f = $("view").getBoundingClientRect(), names = group.map((g) => nameOf(g.el));
+  target = { where: names.join(" + "), page, pins: group.map((g) => [g.x, g.y]) };
+  $("popWhat").textContent = names.length === 1 ? names[0] : `${names.length} parts: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ", …" : ""}`;
+  $("popErr").textContent = ""; $("popText").value = "";
   const pop = $("pop"); pop.hidden = false;
   pop.style.left = Math.max(16, Math.min(f.left + ev.clientX, innerWidth - pop.offsetWidth - 16)) + "px";
   pop.style.top = Math.max(16, Math.min(f.top + ev.clientY + 14, innerHeight - pop.offsetHeight - 16)) + "px";
   $("popText").focus();
 }
-// Numbered pins sit in the page itself, so they scroll with it.
 function drawPins() {
   if (!doc?.body) return;
   doc.querySelectorAll(".__rv-pin").forEach((p) => p.remove());
   queue.forEach((q, i) => {
-    if (q.page !== page || q.x == null) return;
-    const p = doc.createElement("div"); p.className = "__rv-pin"; p.textContent = String(i + 1);
-    p.style.cssText = `position:absolute;z-index:2147483647;left:${q.x - 12}px;top:${q.y - 12}px;width:24px;height:24px;border-radius:50%;background:#0072B2;color:#fff;font:600 12px/24px system-ui;text-align:center;pointer-events:none;box-shadow:0 0 0 2px #fff`;
-    doc.body.append(p);
+    if (q.page !== page) return;
+    for (const [x, y] of q.pins || (q.x != null ? [[q.x, q.y]] : [])) {
+      const p = doc.createElement("div"); p.className = "__rv-pin"; p.textContent = String(i + 1);
+      p.style.cssText = `position:absolute;z-index:2147483647;left:${x - 12}px;top:${y - 12}px;width:24px;height:24px;border-radius:50%;background:#0072B2;color:#fff;font:600 12px/24px system-ui;text-align:center;pointer-events:none;box-shadow:0 0 0 2px #fff`;
+      doc.body.append(p);
+    }
   });
 }
 
-// ---- the queue ----------------------------------------------------------------
-let queue = load("queue", []); if (!Array.isArray(queue)) queue = [];
+// ---- the waiting notes ------------------------------------------------------------
+// There is no queue button. Send puts a note here; 20 s after the last note the list goes as ONE batch.
+// The wait stops while the list or the comment box is open. A page may start Claude Code only after a click gave it
+// full access, so until then the chip asks for that one click ("● Click to send"). After that, notes go by themselves.
+window.__review = { sendWait: 20000 }; // tests make it shorter
+let queue = load("queue", []); queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : [];
+let due = 0, sending = false, held = false, needClick = false;
+function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note marked (large) is a large change. Before you build it, ask the person one question in the page (ask.py, with --point) that names your plan, and wait for the answer." : ""; }
+function queueText(q) {
+  const list = q.slice().sort((a, b) => (b.size === "large") - (a.size === "large"));
+  return `Batch of ${q.length} change request${q.length > 1 ? "s" : ""} for ${SITE.name}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n`
+    + list.map((x, i) => `${i + 1}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`).join("\n\n") + largeRule(list);
+}
 function saveQueue() { save("queue", queue); renderQueue(); drawPins(); }
-function queueText(q) { return `Batch of ${q.length} change request${q.length > 1 ? "s" : ""} for ${SITE.name}:\n\n` + q.map((x, i) => `${i + 1}. ${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`).join("\n\n"); }
+const arm = () => { due = queue.length ? Date.now() + window.__review.sendWait : 0; needClick = false; paintChip(); };
+const waitStops = () => !$("qPop").hidden || !$("pop").hidden;
+function paintChip() {
+  const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
+  c.hidden = !n; if (!n) return;
+  c.textContent = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
+}
+function sendTick() {
+  if (due && !sending && waitStops()) due = Date.now() + window.__review.sendWait;
+  if (due && !sending && Date.now() >= due) { if (ready) sendAll(); else { due = 0; needClick = true; } }
+  paintChip();
+}
+async function sendAll() { // one send at a time; a failed send holds the notes and does not try again by itself
+  if (sending || !queue.length) return;
+  const q = queue.slice(); sending = true; due = 0; needClick = false; $("qErr").textContent = ""; paintChip();
+  try { await connect(); const id = await startChange(queueText(q)); queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
+  catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qSend")); }
+  finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
+}
 function renderQueue() {
-  const n = queue.length;
-  $("qSend").hidden = $("qBtn").hidden = !n; $("qSend").textContent = `Send queue (${n})`;
-  if (!n) $("qPop").hidden = true;
+  if (!queue.length) $("qPop").hidden = true;
   $("qList").replaceChildren(...queue.map((x, i) => {
-    const li = el("li"), rm = el("button", "linkbtn", "✕ remove"); rm.type = "button";
+    const li = el("li"), txt = el("span"), acts = el("span", "qacts"), ed = el("button", "linkbtn", "Edit"), rm = el("button", "linkbtn", "✕ Delete");
+    ed.type = rm.type = "button"; ed.setAttribute("aria-label", `Edit note ${i + 1}`); rm.setAttribute("aria-label", `Delete note ${i + 1}`);
+    txt.append(el("span", null, `${i + 1}. ${x.text}`), el("span", "qsz", (x.size === "large" ? "● LARGE change · " : x.size === "small" ? "○ small change · " : "") + x.where.split(" · ")[0]));
     rm.onclick = () => { queue.splice(i, 1); saveQueue(); };
-    li.append(el("span", null, `${i + 1}. ${x.text} (${x.where.split(" · ")[0]})`), rm); return li;
+    ed.onclick = () => {
+      const ta = li.querySelector("textarea");
+      if (ta) { const v = ta.value.trim(); if (v && v !== x.text) { x.text = v; x.size = null; sizeOf(x); } saveQueue(); return; }
+      const box = el("textarea"); box.value = x.text; box.setAttribute("aria-label", `Note ${i + 1}`);
+      txt.firstChild.replaceWith(box); ed.textContent = "Save"; box.focus();
+    };
+    acts.append(ed, rm); li.append(txt, acts); return li;
   }));
+  paintChip();
+}
+// A quick model (Haiku) marks each note small or large. No tools, settings or MCP servers. It runs only after full access;
+// if it fails, the note goes with no mark. shortcut: no time limit on the call; upgrade if a slow call holds a process open.
+async function sizeOf(x) {
+  if (!ready || !CLAUDE || x.size) return;
+  const prompt = `You sort change requests for a website. Answer with JSON only: {"size":"small"} or {"size":"large"}.\nsmall: one tweak to one part (text, size, color, place, or one link).\nlarge: a new page or section, a change to many parts or pages, or to how the site works.\n\nPointed at: ${String(x.where || "(nothing)").slice(0, 400)}\nRequest: ${x.text.slice(0, 1500)}`;
+  const r = await run(CLAUDE, ["-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "", prompt]).catch(() => null);
+  const m = (r?.out || "").match(/"size"\s*:\s*"(small|large)"/);
+  if (m && queue.includes(x)) { x.size = m[1]; if ($("qList").querySelector("textarea")) save("queue", queue); else saveQueue(); }
 }
 
 // ---- the change worker ----------------------------------------------------------
@@ -204,7 +333,9 @@ function changeBrief(text) {
     "3. Run the folder's own checks, if it has any. Screenshot each changed page at desktop and phone width and look at every shot.",
     "4. Merge the branch, then make the change live the way the folder's docs say. If they name no deploy step, stop at the merge and say so in your result.",
     `5. Refresh the review copy: run python3 ${SITE.review}/site_review.py check (it must show PASS), then python3 ${SITE.review}/site_review.py files, and publish with that file list to the artifact link in ${SITE.review}/README.md. Omit capabilities.`,
-    "6. If a comment is unclear, take the most likely reading, mark the row 'DONE (assumed: ...)', and name the assumption in your result. Do not wait for an answer in this terminal: nobody watches it.",
+    `6. Questions: ask the person in the review page, never in this terminal. Run: python3 ${SITE.review}/ask.py ask "QUESTION" --point "<the Pointed at text>" --choices "A|B" --wait 540`,
+    "   It prints the answer. Ask one question at a time, 10 to 20 words. --demo \"dx,dy,dw,dh\" adds a small animation of the idea.",
+    "   If the wait runs out, take the most likely reading, mark the row 'DONE (assumed: ...)', and name the assumption in your result.",
     "7. End with one result line per comment. Stay in this one session for later batches.",
   ].join("\n");
 }
@@ -243,19 +374,102 @@ async function startChange(text) {
   if (r.code !== 0 || !id) throw new Error((r.err || r.out).trim().slice(0, 600) || "No session id came back from Claude Code.");
   return id;
 }
-// Full access is asked only from a click (Send queue or Requests). The person answers the dialog.
+// Full access is asked only from a click (the chip, Send now, or Requests). The person answers the dialog.
 async function connect() {
   if (ready) return true;
   if (!D?.fs) {
     const st = D?.install ? await D.install.state().catch(() => "unavailable") : "unavailable";
-    if (st === "available") { D.install.request().catch(() => {}); throw new Error("Install this page as an app, open it from the Dock, then press Send queue again."); }
+    if (st === "available") { D.install.request().catch(() => {}); throw new Error("Install this page as an app, open it from the Dock, then click Send now again."); }
     if (st === "installed") throw new Error("Open the installed Site Review app from the Dock to send. Here, use Copy all and paste the notes to Claude.");
     throw new Error("Sending needs the Claude desktop app. Use Copy all and paste the notes to Claude.");
   }
   let st = (await D.permissions.state().catch(() => ({})))["full-access"];
   if (st !== "granted") st = (await D.permissions.request(["full-access"]).catch(() => ({})))["full-access"];
   if (st !== "granted") throw new Error("Full access is off, so the page cannot start Claude Code. Use Copy all instead.");
-  HOME = await D.os.homedir().catch(() => "~"); CLAUDE = await findClaude().catch(() => null); ready = true; return true;
+  HOME = await D.os.homedir().catch(() => "~"); CLAUDE = await findClaude().catch(() => null); ready = true;
+  queue.forEach(sizeOf); askPoll(); setInterval(askPoll, 1000);
+  return true;
+}
+
+// ---- Claude asks: one JSON file per question in <review folder>/ask/ (ask.py writes them) ----------------
+const askDir = () => abs(SITE.review) + "/ask";
+const askFiles = new Map(); // file name -> { mt, q }
+let askSeen = new Set(load("askSeen", [])), askBusy = false;
+async function askPoll() {
+  if (askBusy || !ready) return; askBusy = true;
+  try {
+    let ents = []; try { ents = await D.fs.readdir(askDir()); } catch {}
+    const names = new Set((ents || []).map((e) => (typeof e === "string" ? e : e?.name)).filter((n) => /^[\w-]{1,80}\.json$/.test(n || "")));
+    let changed = false;
+    for (const n of [...askFiles.keys()]) if (!names.has(n)) { askFiles.delete(n); changed = true; }
+    for (const n of names) {
+      let mt = 0; try { mt = (await D.fs.stat(`${askDir()}/${n}`)).mtimeMs || 0; } catch {}
+      const old = askFiles.get(n); if (old && mt && old.mt === mt) continue;
+      let q = null; try { const d = JSON.parse(await D.fs.readFile(`${askDir()}/${n}`, "utf8")); if (d && typeof d === "object" && typeof d.text === "string" && d.text.trim()) q = d; } catch {}
+      askFiles.set(n, { mt, q }); changed = true;
+    }
+    if (changed) askRender();
+  } catch {} finally { askBusy = false; }
+}
+const askOpenList = () => [...askFiles].filter(([, v]) => v.q && v.q.answer == null).map(([n, v]) => ({ ...v.q, id: n.slice(0, -5) })).sort((a, b) => String(a.created || "").localeCompare(String(b.created || "")));
+function askRender() {
+  const open = askOpenList();
+  $("askBtn").hidden = !open.length; $("askBadge").hidden = !open.length; $("askBadge").textContent = String(open.length);
+  $("askList").replaceChildren(...open.map((q) => {
+    const box = el("div", "askq"); box.dataset.q = q.id; box.append(el("p", null, q.text));
+    if (Array.isArray(q.choices) && q.choices.length) { const cs = el("div", "askcs"); for (const c of q.choices.slice(0, 4)) { const b = el("button", "btn", String(c)); b.type = "button"; b.onclick = () => askAnswer(q.id, String(c)); cs.append(b); } box.append(cs); }
+    else { const f = el("form", "askf"), i = el("input"), s = el("button", "btn primary", "Answer"); i.type = "text"; i.maxLength = 500; i.setAttribute("aria-label", "Your answer"); s.type = "submit"; f.onsubmit = (ev) => { ev.preventDefault(); if (i.value.trim()) askAnswer(q.id, i.value.trim()); }; f.append(i, s); box.append(f); }
+    if (q.point) { const b = el("button", "linkbtn", "⌖ Show me the part"); b.type = "button"; b.onclick = () => askMark(q); box.append(b); }
+    return box;
+  }));
+  if (!open.length) { $("askPanel").hidden = true; return; }
+  const fresh = open.filter((q) => !askSeen.has(q.id));
+  if (fresh.length) {
+    fresh.forEach((q) => askSeen.add(q.id)); save("askSeen", [...askSeen].slice(-300));
+    $("askPanel").hidden = false; $("askBtn").setAttribute("aria-expanded", "true");
+    const pt = [...fresh].reverse().find((x) => x.point); if (pt) askMark(pt);
+  }
+}
+async function askAnswer(id, answer) {
+  const p = `${askDir()}/${id}.json`;
+  try {
+    const q = JSON.parse(await D.fs.readFile(p, "utf8"));
+    q.answer = answer; q.answeredAt = new Date().toISOString();
+    await D.fs.writeFile(p + ".page.tmp", JSON.stringify(q, null, 1), "utf8"); await D.fs.rename(p + ".page.tmp", p); // ask.py never reads half a file
+    askFiles.delete(id + ".json"); await askPoll(); toast("✔ Claude has your answer");
+  } catch (e) { toast("✖ The answer was not saved: " + String(e.message || e).split("\n")[0]); }
+}
+// A point is the "Pointed at" text ("/about/ · <h2#team.big> ...") or a CSS selector. Other pages open first.
+function askTarget(point) {
+  let s = String(point || "").trim(), pg = null;
+  const m = s.match(/^\/(\S*) · (.*)$/); if (m) { pg = m[1]; s = m[2]; }
+  const t = s.match(/^<([a-z][\w-]*)(?:#([\w-]+))?((?:\.[\w-]+)*)>/i);
+  const sel = t ? (t[2] ? "#" + t[2] : t[1] + t[3]) : s;
+  return { pg, sel };
+}
+function askMark(q) {
+  const { pg, sel } = askTarget(q.point);
+  if (pg != null && pg !== page && PAGES.some(([k]) => k === pg)) { afterLoad = () => askMark(q); go(pg); return; }
+  let e = null; try { e = [...doc.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().width > 0) || null; } catch {}
+  if (!e) { toast("◆ The part this question is about is not on this page."); return; }
+  e.scrollIntoView({ block: "center" });
+  const r = e.getBoundingClientRect();
+  const box = inDoc("div", "__rv-mark", { left: r.left - 4, top: r.top - 4, width: r.width + 8, height: r.height + 8 }, "outline:3px dashed #E69F00;border-radius:6px");
+  const lab = doc.createElement("div"); lab.textContent = "◆ Claude asks about this";
+  lab.style.cssText = "position:absolute;left:0;top:-28px;background:#0072B2;color:#fff;font:600 13px system-ui;padding:3px 8px;border-radius:4px;white-space:nowrap"; box.append(lab);
+  if (!calm()) box.animate([{ outlineOffset: "0px" }, { outlineOffset: "5px" }, { outlineOffset: "0px" }], { duration: 1000, iterations: 3 });
+  setTimeout(() => box.remove(), 8000);
+  // Claude's arrow glides from the card to the part and clicks it.
+  const f = $("view").getBoundingClientRect(), c = $("claude-cursor"), a = $("askPanel").getBoundingClientRect(), x = f.left + r.left + r.width / 2, y = f.top + r.top + r.height / 2;
+  c.style.transition = "none"; c.style.left = a.right - 20 + "px"; c.style.top = a.top + 20 + "px"; c.style.opacity = "1"; void c.offsetWidth; c.style.transition = "";
+  setTimeout(() => { c.style.left = x + "px"; c.style.top = y + "px"; }, 30);
+  setTimeout(() => { const rp = $("ripple"); rp.style.left = x + "px"; rp.style.top = y + "px"; rp.classList.remove("go"); void rp.offsetWidth; rp.classList.add("go"); setTimeout(() => { c.style.opacity = "0"; }, 2500); }, calm() ? 80 : 800);
+  // demo {dx, dy, dw, dh} in pixels: a ghost of the part moves or grows to show the idea, three times.
+  const d = q.demo; if (!d || typeof d !== "object") return;
+  const n = (v) => Math.max(-2000, Math.min(2000, Number(v) || 0)), g = inDoc("div", "__rv-ghost", r, "border:2px dashed #E69F00;border-radius:6px;background:#E69F001f;transform-origin:0 0;box-sizing:border-box");
+  const end = `translate(${n(d.dx)}px, ${n(d.dy)}px) scale(${(r.width + n(d.dw)) / (r.width || 1)}, ${(r.height + n(d.dh)) / (r.height || 1)})`;
+  if (calm()) { g.style.transform = end; setTimeout(() => g.remove(), 4000); return; }
+  g.animate([{ transform: "none", opacity: 0 }, { transform: "none", opacity: 1, offset: .15 }, { transform: end, opacity: 1, offset: .65 }, { transform: end, opacity: 0 }], { duration: 2000, iterations: 3, easing: "ease-in-out" }).onfinish = () => g.remove();
 }
 
 // ---- Requests: changes.md in the site's folder ------------------------------------
@@ -289,29 +503,32 @@ async function showRequests() {
 $("page").replaceChildren(...PAGES.map(([k, t]) => { const o = el("option", null, t); o.value = k; return o; }));
 $("page").onchange = () => go($("page").value);
 $("pointBtn").onclick = () => setPointing(!pointing);
-$("popCancel").onclick = () => { $("pop").hidden = true; };
+$("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
 $("popGo").onclick = () => {
   const text = $("popText").value.trim();
   if (!text) { $("popErr").textContent = "Write the comment first."; return; }
-  queue.push({ text, where: target.where, page: target.page, x: target.x, y: target.y, at: new Date().toISOString() });
-  saveQueue(); $("pop").hidden = true;
+  const x = { text, where: target.where, page: target.page, pins: target.pins, size: null, at: new Date().toISOString() };
+  queue.push(x); held = false; saveQueue(); arm(); sizeOf(x);
+  $("pop").hidden = true; clearGroup();
+  toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__review.sendWait / 1000)} s after the last one.`);
 };
-$("qBtn").onclick = () => show($("qPop"), $("qPop").hidden, $("qBtn"));
-$("qClear").onclick = () => { queue = []; saveQueue(); };
+$("qSend").onclick = () => { if (needClick) return sendAll(); show($("qPop"), $("qPop").hidden, $("qSend")); paintChip(); };
+$("qNow").onclick = () => { held = false; sendAll(); };
+$("qClear").onclick = () => { queue = []; held = false; needClick = false; saveQueue(); };
 $("qCopy").onclick = () => {
   const t = queueText(queue);
   navigator.clipboard.writeText(t).then(() => toast("✔ Copied. Paste it to Claude.")).catch(() => { $("qErr").textContent = "Copy did not work here. Select the list and copy it."; });
 };
-$("qSend").onclick = async () => {
-  const q = queue.slice(); $("qSend").disabled = true; $("qErr").textContent = "";
-  try { await connect(); const id = await startChange(queueText(q)); queue = queue.filter((x) => !q.includes(x)); saveQueue(); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
-  catch (e) { $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qBtn").hidden ? $("qSend") : $("qBtn")); }
-  finally { $("qSend").disabled = false; }
-};
 $("reqBtn").onclick = () => { const on = $("reqPop").hidden; show($("reqPop"), on, $("reqBtn")); if (on) showRequests(); };
-addEventListener("keydown", (ev) => { if (ev.key === "Escape") { setPointing(false); $("qPop").hidden = $("reqPop").hidden = true; } });
-renderQueue();
+$("askBtn").onclick = () => { $("askPanel").hidden = !$("askPanel").hidden; $("askBtn").setAttribute("aria-expanded", String(!$("askPanel").hidden)); };
+$("askX").onclick = () => { $("askPanel").hidden = true; $("askBtn").setAttribute("aria-expanded", "false"); };
+addEventListener("keydown", (ev) => { if (ev.key === "Escape") { setPointing(false); $("qPop").hidden = $("reqPop").hidden = true; paintChip(); } });
+renderQueue(); if (queue.length) arm(); setInterval(sendTick, 250);
 go(load("page", ""));
-(window.claude?.use ? window.claude.use("desktop") : Promise.resolve(null)).then((d) => { D = d; }).catch(() => {});
-window.__review = { go, queue: () => queue, rewrite, ROOT, SITE };
+// Full access given on an earlier visit: connect at load, with no request, so the size check and Claude asks work at once.
+(window.claude?.use ? window.claude.use("desktop") : Promise.resolve(null)).then(async (d) => {
+  D = d;
+  if (D?.fs && D.permissions && (await D.permissions.state().catch(() => ({})))["full-access"] === "granted") connect().catch(() => {});
+}).catch(() => {});
+Object.assign(window.__review, { go, queue: () => queue, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll });
 </script>

@@ -149,9 +149,34 @@ def c_brief(html):
 
 def c_queue(html):
     js = script(html)
-    fn = block(js, "function queueBrief(", "\nfunction addToQueue(")
-    out = node(fn + 'console.log(queueBrief([{text: "a", where: "w"}, {text: "b"}]))')
-    return out.startswith("Batch of 2 change requests") and "Pointed at: w" in out and 'save("queue"' in js, out[:200]
+    fn = block(js, "function largeRule(", "\nfunction addNote(")
+    out = node(fn + 'console.log(queueBrief([{text: "a", where: "w", size: "small"}, {text: "b", size: "large"}]))')
+    ok = (out.startswith("Batch of 2 change requests, large changes first") and out.index("(large) b") < out.index("(small) Pointed at: w")
+          and "ask the person one question in the app" in out and 'save("queue"' in js)
+    return ok, out[:200]
+
+
+def c_send_timer(html):
+    js = script(html)
+    need = ["window.__app.sendWait = 20000", "if (sending || !queue.length) return;", "held = true", "if (due && !sending && waitStops()) due = Date.now()",
+            '<button class="btn" id="pop-go" type="button">Send</button>']
+    miss = [n for n in need if n not in js and n not in html]
+    miss += ["(an Add to queue button is left)"] if "Add to queue" in html else []
+    return not miss, "missing: " + ", ".join(miss)
+
+
+def c_size(html):
+    fn = block(script(html), "async function sizeOf(", "\nfunction setupQueue(")
+    need = ['"-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""', '"size"\\s*:\\s*"(small|large)"']
+    miss = [n for n in need if n not in fn]
+    return not miss, "the size check must run Haiku with no tools, settings or MCP, and read only small or large; missing: " + ", ".join(miss)
+
+
+def c_box_select(html):
+    js = script(html)
+    fn = block(js, "function partsIn(", "\nfunction openPop(")
+    ok = "!inside.has(e.parentElement)" in fn and "mine(e)" in fn and "ateClick = true" in js and "ev.shiftKey" in js
+    return ok, "drag select must keep the outermost parts, skip the kit's own UI, eat the click after a drag, and take Shift-click"
 
 
 def c_paste(html):
@@ -277,7 +302,10 @@ CHECKS = [
     ("Claude asks: a pointed name becomes a selector for the outline", c_ask_point, lambda h: h.replace("(?:#([\\w-]+))?", "(?:#([\\w]+))?", 1).replace('m[2] ? "#" + m[2] : m[1]', "m[1]", 1)),
     ("feedback loop: --bg worker by name, comment hook, right-click menu", c_feedback, lambda h: h.replace('"onSendToClaude" in C', '"onSend" in C', 1).replace("C.onSendToClaude(", "C.onSend(", 1)),
     ("change brief carries the ledger rules, ask.py questions, and the right publish rule for each target", c_brief, lambda h: h.replace(" --wait 540", "", 1)),
-    ("comments wait in a saved queue and go as one batch", c_queue, lambda h: h.replace("`Batch of ${q.length}", "`${q.length}", 1)),
+    ("notes wait in a saved list and go as one batch, large changes first", c_queue, lambda h: h.replace('(b.size === "large") - (a.size === "large")', "0", 1)),
+    ("one Send; the notes go by themselves after 20 s, one send at a time, no retry loop", c_send_timer, lambda h: h.replace("if (sending || !queue.length) return;", "if (!queue.length) return;", 1)),
+    ("the Haiku size check runs with no tools, settings or MCP servers", c_size, lambda h: h.replace('"--tools", "", ', "", 1)),
+    ("drag select keeps the outermost parts; Shift-click builds a group", c_box_select, lambda h: h.replace(".filter((e) => !inside.has(e.parentElement))", "", 1)),
     ("a request typed into a running worker is a safe bracketed paste", c_paste, lambda h: h.replace('text.replace(/\\x1b/g, "")', "text", 1)),
     ("Requests reads only the Rows table of changes.md", c_ledger, lambda h: h.replace("if (on && /^##\\s/.test(line)) break;", "", 1)),
     ("every state mark has a shape and a word, not color alone", c_states, lambda h: h.replace('word: "FAILED"', 'word: ""', 1)),

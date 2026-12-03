@@ -14,11 +14,13 @@ Put --out outside the folder that you deploy, so the review page never goes live
 Pages: every index.html (key "dir/") and every other .html file (key "name.html"). Dotfiles, .git, node_modules,
 __pycache__, the review folder, and each --exclude glob (matched on the path inside --site) stay out.
 """
-import argparse, fnmatch, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, contextlib, fnmatch, io, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE.parent / "templates" / "site-review" / "review.html"
+ASK_TOOL = HERE.parent / "templates" / "tools" / "ask.py"
+LEDGER = "changes.md"  # the worker's ledger: never part of the published copy
 LINE = re.compile(r"/\* SITE START \*/.*?/\* SITE END \*/", re.S)
 SKIP_DIRS = {".git", "node_modules", "__pycache__"}
 MAX_FILES = 256  # one publish call takes at most 256 files
@@ -26,12 +28,14 @@ MAX_FILES = 256  # one publish call takes at most 256 files
 README = """# {name}: Site Review
 
 A private artifact that shows copies of every page of {name}, with Point and comment on top (from artifact-app-kit).
-Point at a part, write a note, and Send queue hands the notes to ONE Claude Code worker named "{name} change" in {repo}.
+Point at a part (or drag over parts), write a note, and click Send. 20 seconds after the last note, the notes go to ONE Claude Code
+worker named "{name} change" in {repo}. The worker asks questions in the page through ask.py in this folder.
 Requests reads changes.md in that folder.
 
 - Link: {{{{ARTIFACT_URL}}}}
 - The page: review.html. The site files are published beside it under site/.
-- Send queue works only in the installed app (Install as app, then full access). Elsewhere, Copy all puts the notes on the clipboard.
+- Sending works only in the installed app (Install as app, then full access from one click on the notes chip). Elsewhere, Copy all puts the notes on the clipboard.
+- Claude Code asks once to trust a new folder. Run `claude` once in {repo} and accept, or the first send fails with "Workspace not trusted".
 
 ## Republish after a site change
 1. Run `python3 {review}/site_review.py check`. It must show PASS.
@@ -41,7 +45,8 @@ Requests reads changes.md in that folder.
 ## Known limits
 - Forms, spam checks, embeds, and anything that needs the real domain or a server do not work in the copy.
 - Links to other sites open in a new tab. Pages that are not in the page list open the home page.
-- The worker does not ask questions in the page. It takes the most likely reading and marks the row "DONE (assumed: ...)".
+- If nobody answers a question within 9 minutes, the worker takes the most likely reading and marks the row "DONE (assumed: ...)".
+- changes.md is never in the publish list, so the ledger does not go into the review copy.
 """
 
 
@@ -117,7 +122,15 @@ def make(o):
         shutil.copy2(__file__, out / "site_review.py")
     if not (out / "README.md").exists():
         (out / "README.md").write_text(README.format(name=name, repo=tilde(repo), review=tilde(out)))
+    if ASK_TOOL.is_file():  # the worker asks in the page through this copy; its folder is this review folder
+        (out / "ask.py").write_text(ASK_TOOL.read_text().replace("{{APP_DIR}}", tilde(out)).replace("{{APP_NAME}}", name + " Site Review"))
+    gi = out / ".gitignore"  # questions and answers stay on this computer, even if the review folder is in a public repo
+    lines = gi.read_text().splitlines() if gi.exists() else []
+    if "ask/" not in lines:
+        gi.write_text("\n".join(lines + ["# Claude asks: questions and answers stay on this computer", "ask/"]) + "\n")
     print(f"✔ Site Review written to {out}: {len(data['pages'])} pages, {len(files)} files")
+    print(f"◆ NOTE Claude Code asks once to trust a new folder. Before the first send, run `claude` in {repo} and accept,\n"
+          f"  or the first send fails with \"Workspace not trusted\".")
     return 0
 
 
@@ -137,7 +150,7 @@ def check(out: Path):
 def files(out: Path):
     data = read_site(out / "review.html")
     site = expand(data["site"])
-    rels = site_files(site, data["exclude"], out)
+    rels = [r for r in site_files(site, data["exclude"], out) if r != LEDGER]
     items = [{"as": "index.html", "path": str(out / "review.html")}] + [{"as": "site/" + r, "path": str(site / r)} for r in rels]
     if len(items) > MAX_FILES:
         print(f"◆ NOTE {len(items)} files: one publish takes {MAX_FILES}. Send the rest in later publishes, or add --exclude globs.", file=sys.stderr)
@@ -161,7 +174,14 @@ def selftest():
             (site / rel).parent.mkdir(parents=True, exist_ok=True)
             (site / rel).write_text(body)
         args = ["make", "--site", str(site), "--name", "Test Site", "--out", str(out), "--repo", str(site), "--exclude", "drafts/*"]
-        expect("make runs", main(args) == 0)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            made = main(args)
+        expect("make runs", made == 0)
+        expect("make warns about the one-time trust question, with the exact folder", "Workspace not trusted" in buf.getvalue() and f"run `claude` in {tilde(site.resolve())}" in buf.getvalue())
+        ask = (out / "ask.py").read_text() if (out / "ask.py").is_file() else ""
+        expect("make keeps ask/ out of git", "ask/" in (out / ".gitignore").read_text().splitlines() if (out / ".gitignore").is_file() else False)
+        expect("ask.py is copied, and its folder is the review folder", f'APP_DIR = "{tilde(out.resolve())}"' in ask and "{{" not in ask)
         data = read_site(out / "review.html")
         expect("pages are home, about/, notes.html", [k for k, _ in data["pages"]] == ["", "about/", "notes.html"])
         expect("page titles come from <title>", data["pages"][1][1] == "About us")
@@ -170,6 +190,19 @@ def selftest():
         expect("review.html has no template sample left", "Example Site" not in (out / "review.html").read_text())
         expect("README.md and the script copy exist", (out / "README.md").is_file() and (out / "site_review.py").is_file())
         expect("check passes on the fake site", check(out) == 0)
+        # The worker's ledger in the site folder must never go into the published copy; prove the test can fail.
+        global LEDGER
+        (site / "changes.md").write_text("# Change ledger\n")
+        def listed():
+            b = io.StringIO()
+            with contextlib.redirect_stdout(b):
+                files(out)
+            return [i["as"] for i in json.loads(b.getvalue())]
+        expect("files leaves out changes.md", "site/changes.md" not in listed() and "site/index.html" in listed())
+        keep, LEDGER = LEDGER, ""
+        expect("(break) without the rule, changes.md would be published", "site/changes.md" in listed())
+        LEDGER = keep
+        (site / "changes.md").unlink()
         node = shutil.which("node")
         if node:
             js = re.search(r"<script>\n(.*?)</script>", (out / "review.html").read_text(), re.S).group(1)
