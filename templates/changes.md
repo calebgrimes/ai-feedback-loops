@@ -20,7 +20,7 @@ One list of every change the person asked for. Each request gets one row, one st
 <!-- /mac -->
 6. Run `python3 verify.py --selftest` and `node qa/clicks.mjs` before you finish. Both must show 0 FAIL.
 7. Name the part the person means in plain words. Quote their words in the Request column.
-8. When you finish a row, set its status to DONE and add the version and the commit in Where.
+8. Edit this file in the app's own folder, never a copy inside a git worktree: the app reads only this one. When you finish a row, set its status to DONE and add the version and the commit in Where.
 9. Never click a permission dialog for the person. They click Allow themselves.
 10. Ask the person questions inside the app, not in the terminal: `python3 tools/ask.py ask "QUESTION" --point "#css" --choices "A|B" --row N --wait 540`. Ask one question at a time, 10 to 20 words. While you wait, set the row to NEEDS YOU.
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2 (2026-12-05)
+Fixes from a test of the Site Review page.
+
+- **The hover box goes away.** The dashed box that follows the pointer no longer stays on a part. It hides when the comment box opens, after Send or Cancel, and when the pointer leaves the page. Same fix in the app.
+- **Sent notes that never finish.** The worker brief now says to keep `changes.md` in the main folder, never in a git worktree, so the page can read the rows and clear the note's ◐. The app brief and `changes.md` rules say the same. In Site Review, a sent note that waits more than 10 minutes shows the notes chip, and the notes list shows it as "◐ Sent, waiting for DONE" with a "✕ Clear" button.
+- **The comment field fits the card.** The text field no longer sticks out past the right edge of the comment box in Site Review. The app was already right, and its test now guards it.
+- **Cancel and Send in the comment box are round ✕ and arrow buttons.** Each is 34 px, with an aria-label and a title. The "◐ SENT" pill after Send stays. With "Show word labels" on, each shows its word.
+- **A picked page or body no longer shows the page's style text in its name.**
+- **The Point and comment button shows a Claude spark.** It keeps its color. While pointing, the spark turns white on the blue button.
+- **Tests.** New checks for the hover box, the field width with short and very long text, clearing a stuck note, and the brief wording, each with a break, in `qa/clicks.mjs` and `scripts/site_clicks.mjs`.
+
 ## 0.5.1 (2026-12-03)
 Send a comment with the keyboard.
 

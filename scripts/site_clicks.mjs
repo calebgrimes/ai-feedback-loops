@@ -1,7 +1,7 @@
 // site_clicks.mjs: click tests for the Site Review page, in real headless Chrome with the fake desktop layer. No real worker starts.
 // It builds a fake site, runs site_review.py make, serves the review folder on 127.0.0.1, and drives it with templates/qa/desk.mjs.
 //   node scripts/site_clicks.mjs           Done means 0 FAIL. SHOTS=<folder> also saves two screenshots there.
-//   node scripts/site_clicks.mjs --break   Eleven runs, each with one feature broken (auto-send, Delete, drag select, Edit, size before send, read from this Mac, eight handles, plain name, ◐ SENT, orange arrow, DONE stamp); each run must fail its check.
+//   node scripts/site_clicks.mjs --break   One run per break (auto-send, Delete, drag select, Edit, size before send, read from this Mac, eight handles, plain name, ◐ SENT, orange arrow, DONE stamp, Command+Enter, hover box, stuck note, field width, worker brief); each run must fail its check.
 // Limit: headless Chrome starts no native drag from test events, so the guard against a link drag is not proven here.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } from "node:fs";
@@ -36,6 +36,13 @@ const BREAKS = [
   ["st.done > x.done0 && st.open === 0", "st.done > 999", "when the change is DONE, a tilted"],
   ['(ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $("popGo").click(); }', '(ev.metaKey || ev.ctrlKey) && !ev.isComposing) { }', "Command+Enter in the comment box sends the note"],
   ['ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)', 'ev.key === "Enter"', "plain Enter does not send"],
+  ['function openPop(ev) {\n  $("hl").style.display = "none";\n', "function openPop(ev) {\n", "the hover box is hidden once the comment box opens"],
+  ['d.documentElement.addEventListener("mouseleave", () => { $("hl").style.display = "none"; });', "", "the hover box hides when the pointer leaves the page copy"],
+  ["clr.onclick = () => { sent.splice(sent.indexOf(x), 1);", "clr.onclick = () => { ", "a stuck sent note can be cleared"],
+  [".pop.pcbox textarea{box-sizing:border-box;display:block;", ".pop.pcbox textarea{display:block;", "the comment field stays inside the card"],
+  [".pop.pcbox .btn.rnd{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:34px;height:34px;padding:0}", ".pop.pcbox .btn.rnd{width:auto;height:auto}", "Cancel and Send are round 34px icon buttons"],
+  ['const t = (e.getAttribute?.("aria-label") || textOf(e) ||', 'const t = (e.getAttribute?.("aria-label") || e.textContent ||', "a picked page keeps its style text out of its name"],
+  ["Always edit this changes.md in the main folder, never a copy inside a git worktree", "Edit changes.md", "the worker is told to keep changes.md in the main folder"],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -50,9 +57,15 @@ const F = 'document.querySelector("iframe").contentDocument';
 const steps = [
   check("the bar shows no words by default: only icons, counts, and numbers", `["pointBtn", "reqBtn", "gearBtn"].every((id) => !/[A-Za-z]{3,}/.test(document.getElementById(id).innerText))`),
   `eval=__review.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`, "wait=400",
-  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Make the title bigger",
+  "clicktext=Point and comment",
+  `eval=(${F}.querySelector("#title").dispatchEvent(new PointerEvent("pointermove", { bubbles: true })), "ok")`, // the pointer is over the part, so the hover box shows
+  "click=frame:#title", "type=#popText::Make the title bigger",
   check("the comment box names the part in plain words, no code", `(() => { const t = document.getElementById("popWhat").textContent; return t.length > 0 && !t.includes("<") && !t.includes("#") && document.getElementById("pop").dataset.what.includes("<h1#title") && !!${F}.querySelector(".__rv-out.__rv-pick") && document.querySelector(".gpill").textContent === "1 part"; })()`),
+  check("the hover box is hidden once the comment box opens", `getComputedStyle(document.getElementById("hl")).display === "none"`),
+  check("Cancel and Send are round 34px icon buttons with an aria-label, a title, and an icon", `["popCancel", "popGo"].every((id) => { const b = document.getElementById(id); return b.offsetWidth >= 34 && b.offsetWidth <= 36 && b.offsetHeight === b.offsetWidth && !!b.querySelector("svg") && !b.querySelector(".lb").offsetWidth && b.getAttribute("aria-label") === (id === "popCancel" ? "Cancel" : "Send") && b.title.length > 5; }) && document.getElementById("popGo").getAttribute("aria-keyshortcuts") === "Meta+Enter Control+Enter"`),
+  check("the comment field stays inside the card, with short text", `(() => { const a = document.getElementById("popText").getBoundingClientRect(), b = document.getElementById("pop").getBoundingClientRect(); return a.width > 0 && a.right <= b.right + .5 && a.left >= b.left - .5; })()`),
   "click=#popGo",
+  check("the hover box stays hidden after Send", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".btn:not(.sent)").hidden && document.getElementById("pop").hidden; })()`),
   check("one Send: the note waits, the chip counts down, and a pin shows in the page", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
@@ -110,10 +123,30 @@ const steps = [
   `eval=window.__n0 = __review.queue().length, "ok"`,
   "clicktext=Point and comment", "click=frame:#team", "type=#popText::Key test", "key=Enter",
   check("plain Enter does not send: the box stays open and the note count is the same", `!document.getElementById("pop").hidden && __review.queue().length === __n0 && document.getElementById("popText").value.includes("\\n")`),
+  `eval=(document.getElementById("popText").value += "W".repeat(400), "ok")`,
+  check("the comment field stays inside the card, with very long text", `(() => { const a = document.getElementById("popText").getBoundingClientRect(), b = document.getElementById("pop").getBoundingClientRect(); return a.width > 0 && a.right <= b.right + .5 && a.left >= b.left - .5; })()`),
   "key=Meta+Enter",
   check("Command+Enter in the comment box sends the note", `document.getElementById("pop").hidden && __review.queue().length === __n0 + 1 && !!document.querySelector(".pcsent")`),
   "click=frame:p", "type=#popText::Ctrl key test", "key=Control+Enter",
   check("Ctrl+Enter in the comment box sends the note", `document.getElementById("pop").hidden && __review.queue().length === __n0 + 2`),
+  // The whole page can be picked; its name must not carry the page's style text.
+  `eval=(document.getElementById("hl").style.display = "block", ${F}.documentElement.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 })), "ok")`,
+  check("the hover box is hidden once the comment box opens, even with no scroll", `getComputedStyle(document.getElementById("hl")).display === "none"`),
+  check("a picked page keeps its style text out of its name", `(() => { const w = document.getElementById("pop").dataset.what; return !document.getElementById("pop").hidden && w.includes("<html") && !w.includes("{") && !w.includes("__rv"); })()`),
+  "click=#popCancel",
+  // The hover box follows the pointer over a part, and goes when the pointer leaves the page copy.
+  `eval=(${F}.querySelector("h1, h2").dispatchEvent(new PointerEvent("pointermove", { bubbles: true })), "ok")`,
+  check("the hover box shows over a part while pointing", `getComputedStyle(document.getElementById("hl")).display === "block"`),
+  `eval=(${F}.documentElement.dispatchEvent(new Event("mouseleave")), "ok")`,
+  check("the hover box hides when the pointer leaves the page copy", `getComputedStyle(document.getElementById("hl")).display === "none"`),
+  // A sent note whose worker never wrote a DONE row waits for ever. It shows the chip after a while, and ✕ Clear takes it away.
+  `eval=(localStorage.setItem("site-review-Test Site-queue", "[]"), localStorage.setItem("site-review-Test Site-page", '""'),localStorage.setItem("site-review-Test Site-sent", JSON.stringify([{ text: "Stuck note", where: "/ · <h1#title> Example", page: "", sels: ["#title"], b: Date.now() - 700000, done0: 0, no: 1 }])), "ok")`,
+  "reload", "wait=900",
+  check("a stuck sent note keeps its ◐ pin and shows the chip", `${F}.querySelectorAll(".__rv-pin i").length === 1 && !document.getElementById("qSend").hidden && document.getElementById("qSend").title.includes("1 sent note wait for DONE")`),
+  "click=#qSend",
+  check("the notes list shows it as ◐ Sent, waiting for DONE, with a ✕ Clear button", `document.getElementById("qList").textContent.includes("◐ Sent, waiting for DONE") && !!document.querySelector('[aria-label="Clear sent note 1"]')`),
+  `click=[aria-label="Clear sent note 1"]`, "wait=400",
+  check("a stuck sent note can be cleared: the ◐ pin, the chip, and the saved note go", `${F}.querySelectorAll(".__rv-pin").length === 0 && document.getElementById("qSend").hidden && document.getElementById("qPop").hidden && localStorage.getItem("site-review-Test Site-sent") === "[]"`),
 ];
 
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });
@@ -126,6 +159,7 @@ const visit2 = [
   "key=Escape", "wait=2300",
   check("and the notes go by themselves, large first, with no click", `__bg.length === 1 && __bg[0].includes("(large)") && document.getElementById("qSend").hidden`),
   check("the worker is told not to republish, so full access stays on", `__bg[0].includes("Do not republish the review page")`),
+  check("the worker is told to keep changes.md in the main folder, not in a worktree", `__bg[0].includes("in your folder itself") && __bg[0].includes("never a copy inside a git worktree") && __bg[0].includes("WORKING, DONE) there too")`),
   // The worker changes the page on disk: the review shows it from this Mac, with its new style, and no new version.
   `eval=(() => { const s = __review.SITE.site.replace(/^~/, "/Users/example"); __put(s + "/index.html", '<!doctype html><title>Home</title><link rel="stylesheet" href="/s.css"><body><h1 id="title">From this Mac</h1></body>'); __put(s + "/s.css", "h1{color:rgb(1, 2, 3)}"); return "ok"; })()`,
   "wait=4500",
