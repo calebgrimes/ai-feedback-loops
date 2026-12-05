@@ -34,6 +34,7 @@ main{position:relative;flex:1;min-height:0}
 .ibtn .ic{width:18px;height:18px;flex:none}
 .ibtn .qm{font:800 17px/1 var(--sans)}
 .lb{display:none}body.labels .lb{display:inline}
+#pointBtn[aria-pressed="true"] .ic path{stroke:#fff}
 #pointBtn[aria-pressed="true"]{background:var(--pc-label);border-color:var(--pc-label)}
 #qSend,#qSend.primary{background:#fff;color:var(--ink);border-color:var(--line);font-weight:700;box-shadow:0 4px 12px #03081426;transform-origin:0 50%}
 #qSend b{color:var(--pc-wait);font-weight:800}
@@ -45,11 +46,12 @@ main{position:relative;flex:1;min-height:0}
 @keyframes pcBox{from{transform:scale(.82);opacity:0}35%{opacity:1}to{transform:scale(1);opacity:1}}
 .pop.pcbox .hd{padding:11px 15px 0;font:600 13px var(--sans);color:var(--pc-quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pop.pcbox .hd b{color:var(--pc-label);font-weight:700}
-.pop.pcbox textarea{display:block;width:calc(100% - 26px);margin:7px 13px 0;padding:8px 11px;min-height:46px;resize:none;border:2px solid var(--pc-blue);border-radius:9px;background:var(--pc-field);caret-color:var(--pc-blue);font:600 20px/1.16 var(--sans);letter-spacing:-.01em;field-sizing:content;max-height:130px}
+.pop.pcbox textarea{box-sizing:border-box;display:block;width:calc(100% - 26px);margin:7px 13px 0;padding:8px 11px;min-height:46px;resize:none;border:2px solid var(--pc-blue);border-radius:9px;background:var(--pc-field);caret-color:var(--pc-blue);font:600 20px/1.16 var(--sans);letter-spacing:-.01em;field-sizing:content;max-height:130px}
 .pop.pcbox textarea::placeholder{color:var(--pc-ph)}
 .pop.pcbox .err{padding:0 15px}
 .pop.pcbox .row{padding:9px 13px 12px;align-items:center}
 .pop.pcbox .btn{border-radius:999px;font-weight:700;border-width:1.5px;padding:6px 15px}
+.pop.pcbox .btn.rnd{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:34px;height:34px;padding:0}.pop.pcbox .rnd .ic{width:16px;height:16px;flex:none}body.labels .pop.pcbox .btn.rnd{width:auto;padding:0 14px}
 .pop.pcbox .btn:not(.primary){border-color:var(--pc-gb);color:var(--pc-gt)}
 .pop.pcbox .btn.primary{background:var(--pc-ink);border-color:var(--pc-ink);color:#fff}
 .pop.pcbox .btn.sent{background:#fff;border-color:var(--pc-waitb);color:var(--pc-wait)}
@@ -90,7 +92,7 @@ main{position:relative;flex:1;min-height:0}
 <header class="bar">
   <label for="page">Page</label>
   <select id="page"></select>
-  <button class="btn ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 8.8L12.0 1.5M13.9 9.4L16.7 5.5M15.0 11.0L22.0 8.8M15.0 13.0L19.6 14.5M13.9 14.6L18.2 20.5M12.0 15.2L12.0 20.0M10.1 14.6L5.8 20.5M9.0 13.0L4.4 14.5M9.0 11.0L2.0 8.8M10.1 9.4L7.3 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
+  <button class="btn ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L12.00 1.80 M12 12L16.04 4.41 M12 12L20.72 6.34 M12 12L20.99 11.69 M12 12L21.36 16.98 M12 12L16.57 19.04 M12 12L12.35 21.99 M12 12L7.54 20.05 M12 12L3.10 17.56 M12 12L3.21 12.31 M12 12L3.00 7.41 M12 12L7.02 4.03" fill="none" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
   <button class="btn primary ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
   <span class="sp"></span>
   <button class="btn ibtn" id="askBtn" type="button" aria-expanded="false" aria-controls="askPanel" aria-label="Claude asks" title="Claude asks: questions from the change worker" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
@@ -103,7 +105,7 @@ main{position:relative;flex:1;min-height:0}
   <div class="hd">Comment on <b id="popWhat"></b></div>
   <textarea id="popText" rows="1" aria-label="Your comment" placeholder="What should change? (⌘↩ to send)"></textarea>
   <p class="err" id="popErr"></p>
-  <div class="row"><button class="btn" id="popCancel" type="button">Cancel</button><button class="btn primary" id="popGo" type="button" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter">Send</button></div>
+  <div class="row"><button class="btn rnd" id="popCancel" type="button" aria-label="Cancel" title="Cancel (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="lb">Cancel</span></button><button class="btn primary rnd" id="popGo" type="button" aria-label="Send" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Send</span></button></div>
 </div>
 <div class="pop" id="qPop" hidden role="dialog" aria-label="Notes waiting to send">
   <ul id="qList"></ul>
@@ -222,6 +224,7 @@ function wire(d) {
   d.addEventListener("pointercancel", () => { drag = null; d.querySelector(".__rv-marq")?.remove(); }, true);
   d.addEventListener("keydown", (ev) => { if (ev.key === "Escape") setPointing(false); });
   d.addEventListener("scroll", () => { $("hl").style.display = "none"; }, true);
+  d.documentElement.addEventListener("mouseleave", () => { $("hl").style.display = "none"; }); // the pointer left the page copy
 }
 
 // ---- Point and comment ----------------------------------------------------------
@@ -253,9 +256,11 @@ const DOC_CSS = `
 @keyframes rvFade{to{opacity:0}}@keyframes rvRing{from{transform:scale(.25);opacity:1}to{transform:scale(1.25);opacity:0}}
 @keyframes rvStamp{from{transform:translate(-50%,-50%) rotate(-5deg) scale(2.2);opacity:0}30%{opacity:1}to{transform:translate(-50%,-50%) rotate(-5deg) scale(1);opacity:1}}
 @media (prefers-reduced-motion: reduce){.__rv-out,.__rv-out .dash,.__rv-sel,.__rv-pin,.__rv-stamp{animation:none}.__rv-ring{display:none}}`;
+// The text of a part without the page's style and script text (the whole page would otherwise name itself with its CSS).
+const textOf = (e) => { if (/^(STYLE|SCRIPT)$/.test(e.tagName)) return ""; const c = e.cloneNode(true); c.querySelectorAll("style, script, template, " + OURS + "").forEach((n) => n.remove()); return c.textContent; };
 // The code name of a part: it goes in the brief to the worker (the worker needs it to find the part), never on screen.
 function nameOf(e) {
-  const t = (e.getAttribute?.("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80);
+  const t = (e.getAttribute?.("aria-label") || textOf(e) || "").trim().replace(/\s+/g, " ").slice(0, 80);
   return `/${page} · <${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.classList?.length ? "." + [...e.classList].slice(0, 3).join(".") : ""}>${t ? ` "${t}"` : ""}`;
 }
 // The plain name of a part, for the comment box: its label, or its first words, or a role word. Never code.
@@ -265,7 +270,7 @@ function humanName(e) {
   const clean = (v) => String(v || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
   const lab = clean(e.getAttribute?.("aria-label") || e.getAttribute?.("alt") || e.getAttribute?.("title") || e.getAttribute?.("placeholder"));
   if (lab) return lab.length > 28 ? lab.slice(0, 27) + "…" : lab;
-  const words = clean(e.textContent).split(" ").filter(Boolean);
+  const words = clean(textOf(e)).split(" ").filter(Boolean);
   if (words.length && e.children.length < 2 && !/^(UL|OL|TABLE|FORM|NAV|MAIN|SECTION|ARTICLE|ASIDE|HEADER|FOOTER)$/.test(e.tagName)) { const t = words.slice(0, 3).join(" "); return t.length > 28 ? t.slice(0, 27) + "…" : t + (words.length > 3 ? "…" : ""); }
   return roleOf(e);
 }
@@ -325,7 +330,7 @@ function drawPill() {
   if (pillN && n !== pillN) p.classList.add("bump");
   pillN = n; document.body.append(p);
 }
-const clearGroup = () => { group = []; drawBoxes(); };
+const clearGroup = () => { group = []; drawBoxes(); $("hl").style.display = "none"; };
 function setPointing(on) {
   pointing = on; $("pointBtn").setAttribute("aria-pressed", String(on));
   $("pointBtn").title = on ? "✔ Click or drag over parts (Esc ends)" : "Point and comment"; $("pointBtn").querySelector(".lb").textContent = on ? "✔ Pointing" : "Point and comment";
@@ -373,6 +378,7 @@ function pointClick(ev) {
   addToGroup(ev.target, ev.clientX + w.scrollX, ev.clientY + w.scrollY); drawBoxes(); openPop(ev);
 }
 function openPop(ev) {
+  $("hl").style.display = "none";
   const f = $("view").getBoundingClientRect(), es = group.map((g) => g.el), names = es.map(nameOf), same = es.length > 1 && es.every((e) => roleOf(e) === roleOf(es[0])) && roleOf(es[0]) !== "part";
   target = { where: names.join(" + "), page, pins: group.map((g) => [g.x, g.y]), sels: es.map(selOf) };
   $("pop").dataset.what = target.where; // the code names, for the brief and the tests
@@ -450,7 +456,7 @@ setInterval(sentTick, 1000);
 // There is no queue button. Send puts a note here; 20 s after the last note the list goes as ONE batch.
 // The wait stops while the list or the comment box is open. A page may start Claude Code only after a click gave it
 // full access, so until then the chip asks for that one click ("● Click to send"). After that, notes go by themselves.
-window.__review = { sendWait: 20000 }; // tests make it shorter
+window.__review = { sendWait: 20000, stuckAfter: 600000 }; // tests make them shorter
 let queue = load("queue", []); queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : [];
 let due = 0, sending = false, held = false, needClick = false;
 function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note marked (large) is a large change. Before you build it, ask the person one question in the page (ask.py, with --point) that names your plan, and wait for the answer." : ""; }
@@ -462,9 +468,11 @@ function queueText(q) {
 function saveQueue() { save("queue", queue); renderQueue(); drawPins(); }
 const arm = () => { due = queue.length ? Date.now() + window.__review.sendWait : 0; needClick = false; paintChip(); };
 const waitStops = () => !$("qPop").hidden || !$("pop").hidden;
+const waiting = () => sent.filter((x) => !x.done); // sent notes that wait for DONE (the popover lists them, each with ✕ Clear)
 function paintChip() {
-  const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
-  c.hidden = !n; if (!n) return;
+  const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`, stuck = waiting().filter((x) => Date.now() - x.b > window.__review.stuckAfter).length;
+  c.hidden = !n && !stuck; if (c.hidden) return;
+  if (!n) { const t = `◐ ${stuck} sent note${stuck === 1 ? "" : "s"} wait for DONE`; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, "◐"), ` ${stuck}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; } // a note that waited too long shows the chip, so ✕ Clear can be reached
   const s = Math.max(0, Math.ceil((due - Date.now()) / 1000)), t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
   const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : needClick ? `● ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n} · ${s} s`; // the bar shows only the shape and the numbers; the words are the title
   if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(...(short[0] === "◐" ? [el("b", null, "◐"), short.slice(1)] : [short])); c.replaceChildren(qt, el("span", "lb", "Notes")); } // the ◐ is orange
@@ -485,7 +493,15 @@ async function sendAll() { // 0.4.1: every note is sized before it goes, even on
   finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
 }
 function renderQueue() {
-  if (!queue.length) $("qPop").hidden = true;
+  if (!queue.length && !waiting().length) $("qPop").hidden = true;
+  $("qPop").querySelector(".row").style.display = queue.length ? "" : "none";
+  const sentLis = waiting().map((x, i) => {
+    const li = el("li"), clr = el("button", "linkbtn", "✕ Clear"), txt = el("span");
+    clr.type = "button"; clr.setAttribute("aria-label", `Clear sent note ${i + 1}`);
+    txt.append(el("span", null, x.text), el("span", "qsz", "◐ Sent, waiting for DONE · " + String(x.where || "").split(" · ")[0]));
+    clr.onclick = () => { sent.splice(sent.indexOf(x), 1); save("sent", sent); renderQueue(); drawPins(); };
+    li.append(txt, el("span", "qacts", null)); li.lastChild.append(clr); return li;
+  });
   $("qList").replaceChildren(...queue.map((x, i) => {
     const li = el("li"), txt = el("span"), acts = el("span", "qacts"), ed = el("button", "linkbtn", "Edit"), rm = el("button", "linkbtn", "✕ Delete");
     ed.type = rm.type = "button"; ed.setAttribute("aria-label", `Edit note ${i + 1}`); rm.setAttribute("aria-label", `Delete note ${i + 1}`);
@@ -498,7 +514,7 @@ function renderQueue() {
       txt.firstChild.replaceWith(box); ed.textContent = "Save"; box.focus();
     };
     acts.append(ed, rm); li.append(txt, acts); return li;
-  }));
+  }), ...sentLis);
   paintChip();
 }
 // A quick model (Haiku) marks each note small or large. No tools, settings or MCP servers. It runs only after full access;
@@ -535,7 +551,7 @@ function changeBrief(text) {
     `These are comments from the Site Review page for ${SITE.name} (an artifact that shows copies of the site's pages). Each "Pointed at" gives the page path and the element.`,
     `Your folder is ${SITE.dir}. The served pages are in ${SITE.site}. First read the folder's CLAUDE.md, README.md, and intent.md if they exist, and ${SITE.review}/README.md.`,
     "Steps:",
-    "1. Add one row per comment to changes.md in your folder (create it if missing: a '## Rows' heading, then a table | # | Request | Status | Where |). Set each row WORKING, then DONE <commit>.",
+    "1. Add one row per comment to changes.md in your folder itself (create it if missing: a '## Rows' heading, then a table | # | Request | Status | Where |). Set each row WORKING, then DONE <commit>. Always edit this changes.md in the main folder, never a copy inside a git worktree: the review page reads only the main folder's file, so rows in a worktree never show. Write each status change (WORKING, DONE) there too.",
     "2. Work in a git worktree on a new branch. If the served pages are built from other files, edit those sources and run the build that the folder's docs name. Keep the folder's own rules.",
     "3. Run the folder's own checks, if it has any. Screenshot each changed page at desktop and phone width and look at every shot.",
     "4. Merge the branch, then make the change live the way the folder's docs say. If they name no deploy step, stop at the merge and say so in your result.",
