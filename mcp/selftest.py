@@ -89,6 +89,8 @@ BREAKS = {
                        "an unknown surface gives a tool error, not a crash, and the server still answers"),
     "one worker": ("server.doorbell.find_worker = lambda claude, name: None",
                    "a second wake messages the running worker, with no second start"),
+    "collected marks": ("import adapters.website as w; o = w.write_atomic; w.write_atomic = lambda p, t: None if str(p).endswith('collected.json') else o(p, t)",
+                        "website collect from notes.json gives the waiting and sent notes as valid protocol notes, with their boxes, and a second call gives none"),
     "question length": ("server.question_ok = lambda text, choices: None",
                         "a question of 26 words is refused and writes no file"),
 }
@@ -225,6 +227,26 @@ def run(patch=None):
         check("website collect gives the open ledger rows as valid protocol notes",
               lambda: not bad and [n["id"] for n in wn["notes"]] == ["2", "3"] and valid(wn["notes"], "test-site")
               and [n["status"] for n in wn["notes"]] == ["working", "waiting"])
+        saved = json.loads((MCP.parent / "protocol" / "examples" / "website" / "notes.json").read_text())
+        kit = web / ".kit"
+        kit.mkdir()
+        (kit / "notes.json").write_text(json.dumps(saved))
+        n1, bad = c.call("collect_notes", {"surface": "test-site"})
+        n2, bad2 = c.call("collect_notes", {"surface": "test-site"})
+        check("website collect from notes.json gives the waiting and sent notes as valid protocol notes, with their boxes, and a second call gives none",
+              lambda: not bad and not bad2 and [n["id"] for n in n1["notes"]] == ["5", "6"] and valid(n1["notes"], "test-site")
+              and n1["notes"][1]["parts"][0]["box"]["w"] == 300 and n2["notes"] == []
+              and json.loads((kit / "collected.json").read_text())["ids"] == ["5", "6"])
+        saved["notes"].append({**saved["notes"][3], "id": "7", "status": "waiting"})
+        (kit / "notes.json").write_text(json.dumps(saved))
+        n3, _ = c.call("collect_notes", {"surface": "test-site"})
+        check("a note added later is collected once, and the old ones are not given again",
+              lambda: [n["id"] for n in n3["notes"]] == ["7"])
+        (kit / "notes.json").rename(kit / "gone.json")
+        n4, bad = c.call("collect_notes", {"surface": "test-site"})
+        check("website collect falls back to the changes.md rows when notes.json is missing",
+              lambda: not bad and [n["id"] for n in n4["notes"]] == ["2", "3"])
+        (kit / "gone.json").rename(kit / "notes.json")
         tn, bad = c.call("collect_notes", {"surface": "Test TV"})
         check("TV collect reads the saved batch: valid notes, a group key gives 2 parts, a pipe in the text survives",
               lambda: not bad and valid(tn["notes"], "test-tv") and [n["id"] for n in tn["notes"]] == ["5", "6"]

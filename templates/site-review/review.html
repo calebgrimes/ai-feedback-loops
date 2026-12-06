@@ -176,7 +176,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch { return d; } }
-function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} }
+function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} if (k === "queue" || k === "sent") notesDirty(); }
 function toast(text) { const t = el("div", "toast", text); document.body.append(t); setTimeout(() => t.remove(), 5000); }
 const POPS = [["qPop", "qSend"], ["reqPop", "reqBtn"], ["gearPop", "gearBtn"], ["askPanel", "askBtn"], ["tPop", "tChip"]];
 function syncAria() { for (const [p, b] of POPS) $(b).setAttribute("aria-expanded", String(!$(p).hidden)); }
@@ -445,10 +445,22 @@ function pointClick(ev) {
   if (ev.shiftKey) { if (i >= 0) group.splice(i, 1); else addToGroup(ev.target, ev.clientX + w.scrollX, ev.clientY + w.scrollY); drawBoxes(); return; }
   addToGroup(ev.target, ev.clientX + w.scrollX, ev.clientY + w.scrollY); drawBoxes(); openPop(ev);
 }
+// The protocol part of an element (kit 0.10): its plain name, kind, page path, selector, and its box in the frame, measured now.
+const KINDS = { H1: "heading", H2: "heading", H3: "heading", H4: "heading", H5: "heading", H6: "heading", P: "text", SPAN: "text", LABEL: "text", LI: "text", BUTTON: "button", A: "link", IMG: "image", SVG: "image", VIDEO: "image", CANVAS: "image",
+  UL: "list", OL: "list", TABLE: "list", INPUT: "field", TEXTAREA: "field", SELECT: "field", HEADER: "region", FOOTER: "region", NAV: "region", MAIN: "region", SECTION: "region", ARTICLE: "region", ASIDE: "region", HTML: "page", BODY: "page" };
+function partOf(e) {
+  const r = e.getBoundingClientRect(), v = $("view"), vw = Math.max(1, v.clientWidth), vh = Math.max(1, v.clientHeight); // the box is cut to the frame, so it lies inside its viewport
+  const x = Math.min(vw, Math.max(0, r.left)), y = Math.min(vh, Math.max(0, r.top)), sel = selOf(e), t = textOf(e).trim().replace(/\s+/g, " ").slice(0, 80);
+  const p = { id: (page + " " + sel).slice(0, 200), name: humanName(e), kind: KINDS[e.tagName] || "other", location: "/" + page, selector: sel,
+    box: { x, y, w: Math.max(0, Math.min(vw, r.right) - x), h: Math.max(0, Math.min(vh, r.bottom) - y), unit: "css-px", viewport: { w: vw, h: vh } },
+    state: { scrollY: Math.round(doc.defaultView.scrollY) } };
+  if (t) p.text = t;
+  return p;
+}
 function openPop(ev) {
   $("hl").style.display = "none";
   const f = $("view").getBoundingClientRect(), es = group.map((g) => g.el), names = es.map(nameOf), same = es.length > 1 && es.every((e) => roleOf(e) === roleOf(es[0])) && roleOf(es[0]) !== "part";
-  target = { where: names.join(" + "), page, pins: group.map((g) => [g.x, g.y]), sels: es.map(selOf) };
+  target = { where: names.join(" + "), page, pins: group.map((g) => [g.x, g.y]), sels: es.map(selOf), parts: es.map(partOf) };
   $("pop").dataset.what = target.where; // the code names, for the brief and the tests
   $("popWhat").textContent = es.length === 1 ? humanName(es[0]) : `${es.length} ${same ? roleOf(es[0]) + "s" : "parts"}`;
   $("popErr").textContent = ""; $("popText").value = ""; $("popLead").textContent = "Comment on"; $("pop").classList.remove("tool");
@@ -491,7 +503,8 @@ const cleanNote = (x) => x && typeof x.text === "string" ? { ...x, where: x.wher
   sels: Array.isArray(x.sels) ? x.sels.filter((c) => typeof c === "string") : [], pins: Array.isArray(x.pins) ? x.pins.filter((a) => Array.isArray(a) && isFinite(a[0]) && isFinite(a[1])) : x.x != null && isFinite(x.x) && isFinite(x.y) ? [[x.x, x.y]] : [],
   b: Number(x.b) || 0, done0: Number.isFinite(x.done0) ? x.done0 : 1e9 } : null;
 let sent = load("sent", []); sent = Array.isArray(sent) ? sent.map(cleanNote).filter(Boolean) : [];
-const nextNo = () => Math.max(0, ...sent.map((x) => x.no || 0), ...queue.map((x) => x.no || 0)) + 1;
+// The number is the note id in notes.json and collected.json, so a number is never used twice, even after its note is gone (seq).
+const nextNo = () => { const n = Math.max(Number(load("seq", 0)) || 0, ...sent.map((x) => x.no || 0), ...queue.map((x) => x.no || 0)) + 1; return n; }; // the pick pin shows it before the note exists; the note saves it as seq
 function numberAll() { const seen = new Set(); for (const x of [...sent, ...queue]) { if (!Number.isInteger(x.no) || x.no < 1 || seen.has(x.no)) x.no = Math.max(0, ...seen, ...sent.map((y) => y.no || 0), ...queue.map((y) => y.no || 0)) + 1; seen.add(x.no); } }
 async function ledgerStat() {
   const rows = parseLedger(await D.fs.readFile(abs(SITE.dir) + "/changes.md", "utf8").catch(() => ""));
@@ -526,6 +539,43 @@ async function sentTick() {
 }
 setInterval(sentTick, 1000);
 
+// ---- notes.json and collected.json (kit 0.10) ---------------------------------------------------------------
+// With full access the page writes <site folder>/.kit/notes.json on every change of the lists, so the MCP server's collect_notes can PULL them.
+// The page is the only writer of notes.json; the server is the only writer of collected.json, which the page only reads.
+// shortcut: one write at most each 500 ms, and the surface id is the site name as a slug; upgrade if a site needs its own id (SITE.surface).
+const surfaceId = () => SITE.surface || String(SITE.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site";
+const kitFile = (n) => abs(SITE.dir) + "/.kit/" + n; // in the work folder (where changes.md is), not the served folder: a build may wipe that one
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+function protoNote(x, status) {
+  const sid = surfaceId(), vw = Math.max(1, $("view").clientWidth), vh = Math.max(1, $("view").clientHeight);
+  const parts = (x.parts?.length ? x.parts : [{ id: ((x.page || "") + " " + (x.sels?.[0] || "page")).slice(0, 200), name: "The page", kind: "page", location: "/" + (x.page || ""), selector: x.sels?.[0] || "body", // an older note has no box
+    box: { x: 0, y: 0, w: 0, h: 0, unit: "css-px", viewport: { w: vw, h: vh } } }]).slice(0, 30).map((p) => ({ ...p, surface: sid }));
+  const n = { id: String(x.no), text: String(x.text).slice(0, 4000), parts, created: ISO.test(x.at) ? x.at : new Date(x.b || Date.now()).toISOString(), channel: "work", status };
+  if (x.size === "small" || x.size === "large") n.size = x.size;
+  return n;
+}
+let nwTimer = 0, nwFailed = false;
+function notesDirty() { if (!nwTimer && ready && D?.fs) nwTimer = setTimeout(writeNotes, 500); }
+async function writeNotes() {
+  nwTimer = 0; if (!ready || !D?.fs) return;
+  try {
+    const f = kitFile("notes.json");
+    await D.fs.mkdir(abs(SITE.dir) + "/.kit", { recursive: true });
+    await D.fs.writeFile(f + ".page.tmp", JSON.stringify({ surface: surfaceId(), updated: new Date().toISOString(), notes: [...queue.map((x) => protoNote(x, "waiting")), ...sent.filter((x) => !x.done).map((x) => protoNote(x, "sent"))] }, null, 1), "utf8");
+    await D.fs.rename(f + ".page.tmp", f); nwFailed = false; // a reader never sees half a file
+  } catch (e) { if (!nwFailed) toast("✖ The notes file .kit/notes.json was not saved: " + String(e.message || e) + ". The worker still gets the brief."); nwFailed = true; }
+}
+let collected = new Set(), collectedKey = "";
+const isCollected = (x) => collected.has(String(x.no));
+async function collectTick() {
+  if (!ready || !D?.fs) return;
+  let ids; try { ids = JSON.parse(await D.fs.readFile(kitFile("collected.json"), "utf8")).ids; } catch { return; }
+  if (!Array.isArray(ids)) return;
+  collected = new Set(ids.map(String));
+  const mv = queue.filter(isCollected); // the worker already has these: they are with the worker, and the page's own push skips them
+  if (mv.length) { const st = await ledgerStat().catch(() => ({ done: 0 })), b = Date.now(); sent.push(...mv.map((x) => ({ ...x, b, done0: st.done }))); save("sent", sent); queue = queue.filter((x) => !mv.includes(x)); saveQueue(); }
+  const k = [...collected].join(); if (k !== collectedKey) { collectedKey = k; renderQueue(); }
+}
 // ---- the waiting notes ------------------------------------------------------------
 // There is no queue button. Send puts a note here; 15 s after the last note the list goes as ONE batch.
 // The wait stops while Point is on, the comment box or the list is open, or a note is in edit; the full wait starts again when the person stops. A page may start Claude Code only after a click gave it
@@ -553,8 +603,9 @@ const waitStops = () => pointing || !$("qPop").hidden || !$("pop").hidden || !!$
 const waiting = () => sent.filter((x) => !x.done); // sent notes that wait for DONE (the popover lists them, each with ✕ Clear)
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`, stuck = waiting().filter((x) => Date.now() - x.b > window.__review.stuckAfter).length;
-  c.hidden = !n && !stuck; if (c.hidden) return;
-  if (!n) { const t = `◐ ${stuck} sent note${stuck === 1 ? "" : "s"} wait for DONE`; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, "◐"), ` ${stuck}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; } // a note that waited too long shows the chip, so ✕ Clear can be reached
+  const wk = waiting().filter(isCollected).length; // notes the worker already collected (0.10): the chip stays so the list can be opened
+  c.hidden = !n && !stuck && !wk; if (c.hidden) return;
+  if (!n) { const t = wk ? `◐ ${wk} note${wk === 1 ? "" : "s"} with the worker` : `◐ ${stuck} sent note${stuck === 1 ? "" : "s"} wait for DONE`; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, "◐"), ` ${wk || stuck}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; } // a note that waited too long shows the chip, so ✕ Clear can be reached
   const s = Math.max(0, Math.ceil((due - Date.now()) / 1000)), t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
   const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : needClick ? `● ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n}`; // the bar shows only the shape and the numbers; the words are the title
   c.ariaLabel = `Notes, ${n} ${sending ? "sending" : held ? "not sent" : needClick ? "waiting, click to send" : "waiting"}`; // no countdown in the label: a screen reader would read it every second
@@ -567,9 +618,9 @@ function sendTick() {
 }
 async function sendAll() { // 0.8: one quick call sizes and groups the batch just before it goes // one send at a time; a failed send holds the notes and does not try again by itself
   if (sending || !queue.length) return;
-  const q = queue.slice(); sending = true; due = 0; needClick = false; $("qErr").textContent = ""; paintChip();
+  sending = true; due = 0; needClick = false; $("qErr").textContent = ""; paintChip();
   try {
-    await connect(); const plan = await quickStep(q); if (plan) q.forEach((x, i) => { x.size = plan.size[i]; }); const st = await ledgerStat().catch(() => ({ done: 0 })); const id = await startChange(queueText(q, plan));
+    await connect(); await collectTick(); const q = queue.slice(); if (!q.length) return; const plan = await quickStep(q); if (plan) q.forEach((x, i) => { x.size = plan.size[i]; }); const st = await ledgerStat().catch(() => ({ done: 0 })); const id = await startChange(queueText(q, plan));
     const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done }))); save("sent", sent); // the pins keep ◐ until DONE
     queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); if (!queue.length) shut($("qPop")); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qSend")); }
@@ -581,7 +632,7 @@ function renderQueue() {
   const sentLis = waiting().map((x, i) => {
     const li = el("li"), clr = el("button", "linkbtn", "✕ Clear"), txt = el("span");
     clr.type = "button"; clr.setAttribute("aria-label", `Clear sent note ${i + 1}`);
-    txt.append(el("span", null, `${x.no}. ${x.text}`), el("span", "qsz", "◐ Sent, waiting for DONE · " + String(x.where || "").split(" · ")[0]));
+    txt.append(el("span", null, `${x.no}. ${x.text}`), el("span", "qsz", (isCollected(x) ? "◐ with the worker · " : "◐ Sent, waiting for DONE · ") + String(x.where || "").split(" · ")[0]));
     clr.onclick = () => { sent.splice(sent.indexOf(x), 1); save("sent", sent); renderQueue(); drawPins(); };
     li.append(txt, el("span", "qacts", null)); li.lastChild.append(clr); return li;
   });
@@ -683,8 +734,17 @@ async function findClaude() {
   const p = r?.stdout?.trim().split("\n").pop();
   return p && p.startsWith("/") ? p : null;
 }
-function changeBrief(text) {
-  return [text, "",
+const NOTES_LINE = "The notes are also in .kit/notes.json; collect_notes from the ai-feedback-loops MCP tools returns them if you have it.";
+// shortcut: looks only at the work folder itself for .git, not at a parent folder; upgrade if the folder sits deeper in a repo.
+async function gitNote() {
+  try {
+    if (!(await D.fs.exists(abs(SITE.dir) + "/.git"))) return "";
+    const g = await D.fs.readFile(abs(SITE.dir) + "/.gitignore", "utf8").catch(() => "");
+    return /^\/?\.kit\/?\s*$/m.test(g) ? "" : `Add .kit/ to .gitignore in ${SITE.dir} (the review page keeps its notes file there), and commit that with your first change.`;
+  } catch { return ""; }
+}
+function changeBrief(text, git = "") {
+  return [text, "", NOTES_LINE, ...(git ? [git] : []), "",
     `These are comments from the Site Review page for ${SITE.name} (an artifact that shows copies of the site's pages). Each "Pointed at" gives the page path and the element.`,
     `Your folder is ${SITE.dir}. The served pages are in ${SITE.site}. First read the folder's CLAUDE.md, README.md, and intent.md if they exist, and ${SITE.review}/README.md.`,
     "Steps:",
@@ -726,10 +786,10 @@ async function startChange(text) {
   const w = await findWorker();
   if (w) {
     if (await workerWaits(w)) throw new Error(`The change worker waits on a question. Answer it first: claude attach ${w.id}`);
-    if (!(await attachSend(w.id, "Another batch. Use the same steps as before. Do not republish the review page unless the person asks: it reads the site from this Mac.\n\n" + text))) throw new Error(`Could not reach the change worker ${w.id}.`);
+    if (!(await attachSend(w.id, "Another batch. Use the same steps as before. Do not republish the review page unless the person asks: it reads the site from this Mac.\n" + NOTES_LINE + "\n\n" + text))) throw new Error(`Could not reach the change worker ${w.id}.`);
     return w.id;
   }
-  const r = await run(CLAUDE, ["--bg", "-n", CHANGE_NAME, changeBrief(text)], abs(SITE.dir));
+  const r = await run(CLAUDE, ["--bg", "-n", CHANGE_NAME, changeBrief(text, await gitNote())], abs(SITE.dir));
   const id = (r.out.match(/claude attach ([0-9a-f]{8})/) || [])[1];
   if (r.code !== 0 || !id) throw new Error((r.err || r.out).trim().slice(0, 600) || "No session id came back from Claude Code.");
   return id;
@@ -747,7 +807,7 @@ async function connect() {
   if (st !== "granted") st = (await D.permissions.request(["full-access"]).catch(() => ({})))["full-access"];
   if (st !== "granted") throw new Error("Full access is off, so the page cannot start Claude Code. Use Copy all instead.");
   HOME = await D.os.homedir().catch(() => "~"); CLAUDE = await findClaude().catch(() => null); ready = true;
-  askPoll(); setInterval(askPoll, 1000);
+  askPoll(); setInterval(askPoll, 1000); setInterval(collectTick, 1000); notesDirty();
   if (!pointing) go(page); // show the page from this Mac from now on
   return true;
 }
@@ -862,7 +922,7 @@ async function showRequests() {
 // ---- Kit feedback (0.6): notes about this tool itself ------------------------------
 // Tool mode points at the kit's own parts in this page (never the framed site). Tool notes have their own list,
 // never go to the site worker, and never change the kit. Copy for Claude gives them as text; with full access they also join kit-notes.md.
-const KIT_VERSION = "0.9.0";
+const KIT_VERSION = "0.10.0";
 const KIT = { pointBtn: "Point button", toolBtn: "Tool note button", tChip: "Tool notes button", qSend: "Notes chip", askBtn: "Questions button", reqBtn: "Requests button", gearBtn: "Settings button", page: "Page menu",
   pop: "Comment box", popText: "Comment field", popGo: "Send button", popCancel: "Cancel button", qPop: "Notes popover", qNow: "Send now button", qCopy: "Copy all button", qClear: "Delete all button",
   gearPop: "Settings popover", lblChk: "Labels checkbox", reqPop: "Requests popover", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tCopy: "Copy for Claude button", tClear: "Clear button" };
@@ -971,12 +1031,12 @@ document.addEventListener("keydown", (ev) => { if (ev.target.id === "popText" &&
 $("popGo").onclick = () => {
   const text = $("popText").value.trim(); $("popText").value = "";
   if (!text) { $("popErr").textContent = "Write the comment first."; return; }
-  const x = { no: nextNo(), text, where: target.where, page: target.page, pins: target.pins, sels: target.sels, size: null, at: new Date().toISOString() };
+  const x = { text, where: target.where, page: target.page, pins: target.pins, sels: target.sels, parts: target.parts, size: null, at: new Date().toISOString() };
   if (target.tool) { // a tool note: its own list, never the site queue, never a send
     tools.push({ text, part: target.part, state: target.state, at: new Date().toISOString() }); save("tools", tools); renderTools();
     $("pop").hidden = true; target = null; toast(`✔ Tool note ${tools.length} saved. Tool notes lists it; it never goes to the site worker.`); return;
   }
-  flashSent(text);
+  flashSent(text); x.no = nextNo(); save("seq", x.no);
   queue.push(x); held = false; $("qErr").textContent = ""; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
   $("pop").hidden = true; clearGroup();
   toast(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(window.__review.sendWait / 1000)} s after the last one.`);
@@ -999,5 +1059,5 @@ go(load("page", ""));
   D = d;
   if (D?.fs && D.permissions && (await D.permissions.state().catch(() => ({})))["full-access"] === "granted") connect().catch(() => {});
 }).catch(() => {});
-Object.assign(window.__review, { go, selOf, queue: () => queue, sent: () => sent, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll, tools: () => tools });
+Object.assign(window.__review, { go, selOf, queue: () => queue, sent: () => sent, gitNote, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll, tools: () => tools });
 </script>

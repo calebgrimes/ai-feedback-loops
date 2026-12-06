@@ -19,16 +19,19 @@ It is a local stdio server: the AI client starts it as a child process and talks
 
 A failure comes back as a tool error with a plain sentence (`isError: true`), never as a crash. An unknown tool name is a JSON-RPC error (-32602).
 
+## The website notes file (0.10)
+With full access, the Site Review page saves its notes to `<project>/.kit/notes.json` (`{surface, updated, notes}`, written whole, at most once in 500 ms). Each part has its real box, measured in the page frame when the person pointed. The page is the only writer of that file. `collect_notes` returns each waiting or sent note once, and writes its id to `.kit/collected.json` (the server is the only writer). The page reads that file and shows a collected note as "◐ with the worker". The page still sends its brief too, so a worker with no MCP tools works as before. If the project is a git repo, the brief asks the worker to add `.kit/` to `.gitignore`.
+
 ## What each surface does today
 | | website | fire-tv | app |
 |---|---|---|---|
-| `collect_notes` | the OPEN rows of `changes.md` (not DONE or DROPPED). The page pushes its notes in the brief and keeps them in the browser, so the ledger is the only copy on disk. It changes nothing. | runs `tools/tv_notes.py collect` and reads the batch file it saves. The notes are then `sent`. | `supported: false` (stub) |
+| `collect_notes` | the notes in `<project>/.kit/notes.json` that are waiting or sent and not yet in `.kit/collected.json`, each once (see below). Without that file: the OPEN rows of `changes.md` (not DONE or DROPPED), and it changes nothing. | runs `tools/tv_notes.py collect` and reads the batch file it saves. The notes are then `sent`. | `supported: false` (stub) |
 | `ask`, `answers` | one JSON file for each question in `<review>/ask/`, the `ask.py` form; shares `ask/.seen` with `ask.py` | `tv_notes.py ask` and `answers`; `part` is a part key from a note | `supported: false` |
 | `mark_done` | sets the rows to `DONE <commit> (assumed: ...)`, and `summary` goes in Where. An unknown id changes nothing. | `tv_notes.py done <ids>`; ids must be numbers | `supported: false` |
 | `whats_new` | `supported: false` (no tour) | `supported: false` (the tour is in the app's code) | `supported: false` |
 | state, wake | yes | yes | yes |
 
-Boxes: the protocol needs a box for each part, but the website ledger and the TV do not store one. Those parts get a zero box in a nominal viewport, and `part.state.box_stored` is `false`. A website note also gets the time of the collect as `created` (`created_stored: false`).
+Boxes: the protocol needs a box for each part, but the website ledger rows and the TV do not store one. Those parts get a zero box in a nominal viewport, and `part.state.box_stored` is `false`. A website note also gets the time of the collect as `created` (`created_stored: false`).
 
 ## The config
 The server reads the first file that exists:

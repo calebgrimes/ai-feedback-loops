@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 (2026-12-06)
+- **Site Review saves its notes to a file.** With full access, the page writes `<work folder>/.kit/notes.json` each time the notes change (add, edit, delete, sent, size or group). It writes a temp file and renames it, at most once in 500 ms. Without full access nothing is written. The page is the only writer of that file.
+- **Each part has its real box.** When you point, the page measures the part in the frame (its box and the frame size), and keeps its plain name, kind, page path, selector, and a short text excerpt. Old notes without a box get a zero box.
+- **The MCP server can pull them.** `collect_notes` on a website returns each waiting or sent note once, and records the ids in `.kit/collected.json`. The server is the only writer of that file. Without `notes.json` it still returns the open `changes.md` rows. The page shows a collected note as "◐ with the worker" and never sends it again in its own push.
+- **Push stays.** The brief still carries the notes, and now says the notes are also in `.kit/notes.json`. If the work folder is a git repo with no `.kit/` ignore line, the brief tells the worker to add one. The page edits no site file.
+- **Note numbers are never used twice.** The page keeps the last number, so a new note never gets the number of a note that is gone (the number is the note id in the two files).
+- **Protocol.** The example `notes.json` for the website is now in the form the page saves, and `conformance.py` reads that form.
+- **Tests.** New checks, each with a break: a valid box inside its viewport, an edit and a delete rewrite the file, no file without full access, "with the worker", a collected note is not pushed again, and the `.gitignore` line. `mcp/selftest.py` checks collect once, a later note, and the changes.md fallback.
+
 ## 0.9.0 (2026-12-06)
 - **The MCP server.** `mcp/server.py` gives any AI worker (Claude Code, Gemini CLI, Codex CLI, or another MCP client) the same tools for the worker's half of the loop: `list_surfaces`, `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, `read_state`, `write_state`, and `wake`. It is a local stdio server, Python standard library only, with no port.
 - **One adapter file for each surface.** `mcp/adapters/website.py` reads and writes `changes.md` and the `ask/` folder in the `ask.py` form. `mcp/adapters/fire_tv.py` runs a TV project's `tools/tv_notes.py`. `app.py` is a stub that says `supported: false`. A new surface is one file.
