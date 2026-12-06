@@ -13,7 +13,7 @@
   "mark": "claude-spark",
   "confirmed": true
  },
- "debounce_seconds": 20,
+ "debounce_seconds": 15,
  "pause_while": [
   "notes list",
   "comment box",

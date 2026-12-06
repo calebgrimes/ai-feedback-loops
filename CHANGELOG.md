@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-05)
+- **Quieter chip, shorter wait.** The notes chip shows only "◐ 2", with no countdown in the bar (its title still says when). Notes now go 15 seconds after the last one, not 20.
+- **Better buttons.** The bar's buttons are soft white pills like the notes chip. The wrench, Requests, and Settings icons come from the Lucide set.
+- **Look settings.** The gear now has a Look group. Pick a text size (Small, Medium, Large, Extra large) and a color theme (Blue, Teal, Graphite, High contrast, Dark). It changes only the kit's own tools: the bar, the pop-ups, the comment box, the notes list, the pins, and the Claude asks card. It never changes your site or app.
+- **Saved and quick.** The choice is saved on this computer and applied before the page shows, so it does not flash. Reset look goes back to Medium and Blue.
+- **Readable in every theme.** Each theme keeps text at 4.5 to 1 contrast or better. Orange still means "needs you" in every theme.
+- **Both templates.** The same Look group is in Site Review and in the app template.
+- **Clearer bar icons.** The wrench, Requests (now a three-line checklist), and Settings (now sliders) are redrawn to fit their round buttons with the same line weight as the spark. The Tool notes chip now shows the wrench and the count, and says "Tool notes (2)" when you hover or use a screen reader. The app has the same Requests and Settings icons.
+- **Tests.** Six new checks in each suite (sizes in order, Extra large fits a 390 px window, each theme sets its colors, contrast, reload keeps the choice, Reset), each with a break.
 - **The protocol.** `protocol/` writes down the loop that the website, the app, and the TV already run: seven stages, two channels, JSON Schemas for parts, notes, asks, and the surface manifest (with the agent it uses), a surface contract, and `conformance.py` (`--selftest`, `--break`) with one passing example for each surface.
 - **Fork watch and update check.** A weekly workflow (`scripts/forks.py`) lists forks that are ahead of the kit and opens one issue with their new commits. A SessionStart hook (`scripts/update_check.py`) says once a day if a newer version exists. Both have `--selftest` and `--break`.
 - **Doorbell, for screens without Claude.** A TV or a kiosk can now start or wake its change worker on your Mac by itself. `scripts/doorbell.py` listens for a short ring (a token and an IP allow list for each screen). It types one line into the running worker, or it starts one with `claude --bg`. Each worker reads and rewrites a state file, so the next one knows what happened. At most one action per screen in 30 s. One log line for each ring, with no note text.

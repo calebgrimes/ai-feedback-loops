@@ -8,6 +8,7 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } f
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { lookSteps, LOOK_NAMES } from "../templates/qa/look_steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), kit = join(here, ".."), BREAK = process.argv.includes("--break");
 const t = mkdtempSync(join(tmpdir(), "site-clicks-")), site = join(t, "site"), out = join(t, "review");
@@ -68,7 +69,7 @@ const BREAKS = [
   ['c.ariaLabel = `Notes, ${n} ${sending ? "sending" : held ? "not sent" : needClick ? "waiting, click to send" : "waiting"}`;', "c.ariaLabel = c.title;", "the Notes chip keeps one aria-label"],
   ["--pc-ph:#636E82;", "--pc-ph:#A9B2C2;", "the placeholder in the comment box has contrast"],
   ["--bad:#B84F00;", "--bad:#D55E00;", "white text on the orange badge"],
-  ['<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>', "", "the Settings button is an icon button with a gear drawing"],
+  ['M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4', 'M3 3', "the Settings button is an icon button with a sliders drawing"],
   ['held = false; $("qErr").textContent = ""; saveQueue(); arm();', "held = false; saveQueue(); arm();", "a new note clears the old Not sent error"],
   ['needClick = false; $("qErr").textContent = ""; saveQueue(); };', "needClick = false; saveQueue(); };", "Delete all clears the old Not sent error"],
   ['$("popText").addEventListener("input", () => { $("popErr").textContent = ""; });', "", "typing in the comment box clears its error message"],
@@ -88,6 +89,13 @@ const BREAKS = [
   ["  if (on) setTool(false);\n  pointing = on;", "  pointing = on;", "turning on page Point turns tool mode off"],
   ["if (on) setPointing(false); else if (target?.tool)", "if (false) setPointing(false); else if (target?.tool)", "turning on tool mode turns page Point off"],
   ['await D.fs.rename(f + ".page.tmp", f);', "", "with full access, Copy for Claude also saves the notes to kit-notes.md"],
+  // 0.7
+  [':root[data-ks="l"]{--ks:1.2}', ':root[data-ks="l"]{--ks:1}', LOOK_NAMES.size],
+  ["width:min(calc(340px*var(--ks)),calc(100vw - 32px));border:0", "width:calc(340px*var(--ks));border:0", LOOK_NAMES.fit],
+  [':root[data-kt="teal"]{', ':root[data-kt="tealx"]{', LOOK_NAMES.vars],
+  [':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;', ':root[data-kt="dark"]{--bg:#14181E;--ink:#5A6470;', LOOK_NAMES.contrast],
+  ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
+  ['$("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -221,7 +229,7 @@ const steps = [
   `eval=(window.__a1 = document.getElementById("qSend").getAttribute("aria-label"), window.__t1 = document.getElementById("qSend").title, "ok")`, "wait=1300",
   check("the Notes chip keeps one aria-label while the countdown runs", `__t1 !== document.getElementById("qSend").title && /^Notes, \\d+ waiting$/.test(__a1) && __a1 === document.getElementById("qSend").getAttribute("aria-label")`),
   check("the Requests and Settings buttons name the popover they open", `["reqBtn:reqPop", "gearBtn:gearPop"].every((s) => { const [b, p] = s.split(":"); return document.getElementById(b).getAttribute("aria-controls") === p; })`),
-  check("the Settings button is an icon button with a gear drawing", `(() => { const g = document.getElementById("gearBtn"); return g.classList.contains("ibtn") && !!g.querySelector("svg.ic circle") && !g.textContent.includes("⚙"); })()`),
+  check("the Settings button is an icon button with a sliders drawing", `(() => { const g = document.getElementById("gearBtn"), d = (g.querySelector("svg.ic path") || {}).getAttribute?.("d") || ""; return g.classList.contains("ibtn") && d.split("M").length > 8 && !g.textContent.includes("⚙"); })()`),
   "click=frame:p.lead", "type=#popText::Box test", "wait=400",
   `eval=(window.__cr = (a, b) => { const l = (s) => { const [r, g, bl] = s.match(/[\\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * bl; }, x = l(a), y = l(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }, "ok")`,
   check("the placeholder in the comment box has contrast 4.5 to 1 on its field", `__cr(getComputedStyle(document.getElementById("popText"), "::placeholder").color, getComputedStyle(document.getElementById("popText")).backgroundColor) >= 4.5`),
@@ -289,7 +297,7 @@ const steps = [
   `eval=(window.__clip = "", navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`,
   "click=#tChip", "click=#tCopy", "wait=300",
   check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.6.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.6.0] The point button is too small"`),
-  check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").textContent === "Tool notes (1)"`),
+  check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").getAttribute("aria-label") === "Tool notes (1)" && document.getElementById("tChip").textContent.trim() === "1" && !!document.getElementById("tChip").querySelector("svg")`),
   "click=#tClear",
   check("✕ Clear empties the tool notes", `__review.tools().length === 0 && document.getElementById("tChip").hidden && localStorage.getItem("site-review-Test Site-tools") === "[]"`),
   `eval=(document.getElementById("toolBtn").click(), document.getElementById("pointBtn").onclick(), "ok")`,
@@ -297,6 +305,7 @@ const steps = [
   `eval=(document.getElementById("toolBtn").click(), "ok")`,
   check("turning on tool mode turns page Point off", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "true" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false"`),
   "key=Escape",
+  ...lookSteps(check, { gear: "gearBtn", pop: "gearPop", ta: "popText", boxId: "pop", open: ["clicktext=Point and comment", "click=frame:#title"] }),
 ];
 
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });

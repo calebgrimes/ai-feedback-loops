@@ -76,12 +76,12 @@ What is known today:
 
 | | Website | App | TV |
 |---|---|---|---|
-| Wait | 20 s | 20 s | 20 s |
+| Wait | 15 s | 15 s | 20 s |
 | Pause | list, comment box, an edit | list, comment box, Change dialog | point mode only |
 
-**The protocol picks:** 20 s, and a pause for every sensor view. The TV pauses only for point mode today.
+**The protocol picks:** 15 s (a surface may set its own), and a pause for every sensor view. The TV pauses only for point mode today.
 
-Do not mix this wait with the doorbell's 30 s window. The 20 s wait merges notes on the surface. The 30 s window merges rings at the doorbell.
+Do not mix this wait with the doorbell's 30 s window. The 15 s wait merges notes on the surface. The 30 s window merges rings at the doorbell.
 
 ## Stage 4: Act
 **Purpose.** One worker makes the change, proves it, and records it.
