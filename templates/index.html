@@ -797,7 +797,7 @@ function changeBrief(text, where, mac) {
     "8. End with one result line that says what changed.",
     'Questions: ask the person inside the app, not in this terminal. Run: python3 tools/ask.py ask "QUESTION" --point "#css-selector" --choices "A|B" --row N --wait 540',
     "It prints the answer. If the wait runs out, read the answer later with: python3 tools/ask.py answers. Ask one question at a time, 10 to 20 words. Add --point when the question is about a part of the screen, and --choices when there are clear options.",
-    "Before an edit, read the part's history (collect_notes gives it; else .kit/notes.json and changes.md) and .kit/library/INDEX.md. If the person goes back and forth on one part, add a control for it (slider, steppers, toggle, picker). If they ask for \"more X\" on one part 2 or more times, ask ONE question in the app: should you research X? On yes, save what you learn in .kit/library/<topic>.md and INDEX.md.",
+    "Before an edit, read the part's history (collect_notes gives it; else .kit/notes.json and changes.md) and .kit/library/INDEX.md. If the person goes back and forth on one part, add a control for it (slider, steppers, toggle, picker). If they ask for \"more X\" on one part 2 or more times, ask ONE question in the app: should you research X? On yes, save what you learn in .kit/library/<topic>.md and INDEX.md in the main folder, never in a worktree. Ask in the app before any download, install, paid API, or new tool.",
     "Stay in this one session for every later change request. If a job is large, hand parts to sub-agents.",
   ].join("\n");
 }

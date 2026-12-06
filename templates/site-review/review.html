@@ -780,7 +780,7 @@ function changeBrief(text, git = "") {
     `6. Questions: ask the person in the review page, never in this terminal. Run: python3 ${SITE.review}/ask.py ask "QUESTION" --point "<the Pointed at text>" --choices "A|B" --wait 540`,
     "   It prints the answer. Ask one question at a time, 10 to 20 words. --demo \"dx,dy,dw,dh\" adds a small animation of the idea.",
     "   If the wait runs out, take the most likely reading, mark the row 'DONE (assumed: ...)', and name the assumption in your result.",
-    "   Before an edit, read each note's history (.kit/notes.json, changes.md) and .kit/library/INDEX.md. If the person goes back and forth on one part, add a control for it (slider, steppers, toggle, picker). If they ask for \"more X\" on one part 2 or more times, ask ONE question in the page: should you research X? On yes, save what you learn in .kit/library/<topic>.md and INDEX.md.",
+    "   Before an edit, read each note's history (.kit/notes.json, changes.md) and .kit/library/INDEX.md. If the person goes back and forth on one part, add a control for it (slider, steppers, toggle, picker). If they ask for \"more X\" on one part 2 or more times, ask ONE question in the page: should you research X? On yes, save what you learn in .kit/library/<topic>.md and INDEX.md in the main folder, never in a worktree. Ask in the page before any download, install, paid API, or new tool.",
     "7. End with one result line per comment. Stay in this one session for later batches.",
   ].join("\n");
 }

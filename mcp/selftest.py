@@ -250,7 +250,7 @@ def run(patch=None):
         wn, bad = c.call("collect_notes", {"surface": "test-site"})
         check("website collect gives the open ledger rows as valid protocol notes",
               lambda: not bad and [n["id"] for n in wn["notes"]] == ["2", "3"] and valid(wn["notes"], "test-site")
-              and [n["status"] for n in wn["notes"]] == ["working", "waiting"])
+              and [n["status"] for n in wn["notes"]] == ["working", "waiting"] and all(n["history"] == [] for n in wn["notes"]))
         saved = json.loads((MCP.parent / "protocol" / "examples" / "website" / "notes.json").read_text())
         kit = web / ".kit"
         kit.mkdir()

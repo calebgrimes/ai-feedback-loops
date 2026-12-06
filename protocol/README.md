@@ -21,6 +21,7 @@ The key words MUST, SHOULD, and MAY have their usual meaning (RFC 2119).
                                                        ▼  │
                                                      5 Ask back
                                    7 Remember: the worker reads state first, writes it last
+                                   8 Grow: repeats on one part give a control or a research question; the library grows in .kit/library/
 ```
 Two channels sit beside the loop: **Wake** (how the surface reaches a sleeping worker) and **Meta** (notes about the loop itself).
 
@@ -168,7 +169,7 @@ Do not mix this wait with the doorbell's 30 s window. The 15 s wait merges notes
 - When a procedure can be used again, a project skill: `.claude/skills/<name>/SKILL.md`.
 It records the library entry in the state file (Stage 7), then goes back to the change and uses what it learned. A later worker reads `.kit/library/INDEX.md` before it starts.
 
-**Rules.** A download, an install, a paid API, or a new tool needs the person's yes first, asked on the surface. If the person says "No, keep trying", the worker does not ask again about the same part and topic. The library holds notes and procedures, not private data. Git ignores `.kit/`, so the library stays on this computer unless the person moves it.
+**Rules.** A download, an install, a paid API, or a new tool needs the person's yes first, asked on the surface. If the person says "No, keep trying", the worker does not ask again about the same part and topic. The library holds notes and procedures, not private data. Write the library in the main project folder, never in a git worktree copy: Git ignores `.kit/`, so a worktree copy is lost when the worktree goes. The same holds for `.claude/skills/`: write the skill in the main folder, and commit it there. The library stays on this computer unless the person moves it.
 
 **The protocol picks:** plain files in `.kit/library/`, no new tool. The `history` field on a collected note (`note.schema.json`) shows the repeats without a search.
 

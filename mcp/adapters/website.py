@@ -111,6 +111,7 @@ class Website(Adapter):
             notes.append({
                 "id": c[0][:80], "text": c[1][:4000], "created": now_iso(),
                 "status": "working" if status.startswith(("WORKING", "NEEDS", "BLOCKED")) else "waiting",
+                "history": [],  # shortcut: ledger rows carry no part, so none can be matched; upgrade when rows name a part
                 "parts": [{"id": "page", "name": "The page", "kind": "page", "surface": self.s["id"], "location": "/",
                            "box": unknown_box(*VIEWPORT, "css-px"), "selector": "body",
                            "state": {"from": "changes.md row", "box_stored": False, "created_stored": False}}],

@@ -70,7 +70,7 @@ The page gives the worker a brief with these steps, so the worker needs no skill
 3. Run the site's own checks. Screenshot each changed page at desktop and phone width.
 4. Merge, then deploy as the folder's docs say. If they name no deploy step, stop at the merge.
 5. Do not republish the review page. With full access, the page reads the site from this Mac and shows each change by itself. A new version turns off the person's full access, so republish only when the person asks (see Republish).
-6. Before an edit, read the note's history (`.kit/notes.json`, `changes.md`, and `.kit/library/INDEX.md`). Back and forth on one part: add a control for it in the site, so the person sets it. "More X" 2 or more times: ask ONE question in the page ("Should I research X?"), and on yes save `.kit/library/<topic>.md` and an INDEX.md line. See protocol/README.md, Stage 8.
+6. Before an edit, read the note's history (`.kit/notes.json`, `changes.md`, and `.kit/library/INDEX.md`). Back and forth on one part: add a control for it in the site, so the person sets it. "More X" 2 or more times: ask ONE question in the page ("Should I research X?"), and on yes save `.kit/library/<topic>.md` and an INDEX.md line in the main folder, never in a worktree. A download, install, paid API, or new tool needs the person's yes first, asked in the page. See protocol/README.md, Stage 8.
 7. Ask the person in the page with `ask.py` (`--point` with the "Pointed at" text, `--choices`, `--wait 540`), never in the terminal. A note marked `(large)` gets one question that names the plan first. If the wait runs out, take the most likely reading and mark the row "DONE (assumed: ...)".
 
 ## Republish
