@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Site Review</title>
-<script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement;h.dataset.ks=l.size||"m";h.dataset.kt=l.theme||"blue"}catch{}</script>
+<script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement,P={s:13,m:15,l:18,xl:21},p=Math.min(24,Math.max(10,Math.round(Number(l.pt))||P[l.size]||13));h.style.setProperty("--ks",p/15);h.dataset.ks=Object.keys(P).find((k)=>P[k]===p)||"c";h.dataset.kt=l.theme||"blue"}catch{}</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <style>
@@ -78,6 +78,7 @@ main{position:relative;flex:1;min-height:0}
 .mark{font:500 calc(12px*var(--ks)) var(--mono);white-space:nowrap}.mark.good{color:var(--good)}.mark.bad{color:var(--bad)}
 .toast{position:fixed;z-index:30;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--on);padding:10px 14px;border-radius:8px;max-width:calc(100vw - 32px)}
 /* Claude asks: a card at the bottom left; Claude's arrow glides to the part */
+#wnCard{right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));top:auto;left:auto;max-height:50vh;overflow:auto}#wnCard h3{margin:0;font-size:1rem}#wnCard p{margin:0;color:var(--muted)}
 #askPanel{max-height:60vh;overflow:auto;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));top:auto;border:3px solid var(--pc-or);border-radius:15px;box-shadow:0 17px 38px #03081459;transform-origin:0 100%;animation:pcBox .2s cubic-bezier(.34,1.56,.64,1) both}
 #askPanel .ah{display:flex;justify-content:space-between;font:800 calc(13px*var(--ks)) var(--sans);letter-spacing:.02em;color:var(--pc-wait)}
 .askq{border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:6px}
@@ -97,7 +98,8 @@ main{position:relative;flex:1;min-height:0}
 @media (prefers-reduced-motion: reduce){#claude-cursor{transition:opacity .2s}#ripple.go{animation:none}.pop.pcbox,#askPanel,.bump{animation:none}}
 
 /* Look (0.7): text size and colors for the kit's own UI. Never the site in the frame. */
-:root[data-ks="s"]{--ks:.88}:root[data-ks="l"]{--ks:1.2}:root[data-ks="xl"]{--ks:1.4}
+.look .ptrow{align-items:center}.look .ptb{width:calc(30px*var(--ks));padding:4px 0;text-align:center}
+.look .pti{width:3.6em;text-align:center;border:1px solid var(--line);border-radius:999px;padding:3px 6px;background:var(--card);color:var(--ink);-moz-appearance:textfield;appearance:textfield}.look .pti::-webkit-inner-spin-button,.look .pti::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .btn,.ibtn{min-height:calc(34px*var(--ks))}.ibtn .ic{width:calc(20px*var(--ks));height:calc(20px*var(--ks))}
 .pop.pcbox .btn.rnd{width:calc(34px*var(--ks));height:calc(34px*var(--ks))}body.labels .pop.pcbox .btn.rnd{width:auto}
 .look{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.look legend{padding:0;font-weight:700}
@@ -144,7 +146,8 @@ main{position:relative;flex:1;min-height:0}
 <div class="pop" id="gearPop" hidden role="dialog" aria-label="Settings">
   <label><input type="checkbox" id="lblChk" autocomplete="off"> Show word labels</label>
   <fieldset class="look"><legend>Look</legend>
-    <div class="grp" role="group" aria-label="Text size" id="lookSize"></div>
+    <div class="grp ptrow" role="group" aria-label="Text size in pixels"><span class="agl">Text size</span><button class="btn ptb" id="lookPtDn" type="button" aria-label="Smaller text">−</button><input class="pti" id="lookPt" type="number" min="10" max="24" step="1" inputmode="numeric" aria-label="Text size in pixels" autocomplete="off"><span>px</span><button class="btn ptb" id="lookPtUp" type="button" aria-label="Larger text">+</button></div>
+    <div class="grp" role="group" aria-label="Text size presets" id="lookSize"></div>
     <div class="grp" role="group" aria-label="Colors" id="lookTheme"></div>
     <div class="grp" role="group" aria-label="AI" id="lookAgent"><span class="agl">AI</span></div>
     <button class="linkbtn" id="lookReset" type="button">Reset look</button>
@@ -153,6 +156,11 @@ main{position:relative;flex:1;min-height:0}
 <div class="pop" id="reqPop" hidden role="dialog" aria-label="Requests">
   <ul id="reqList"></ul>
   <p class="err" id="reqErr"></p>
+</div>
+<div class="pop" id="wnCard" hidden role="dialog" aria-label="What's new from the worker">
+  <h3>What's new from the worker</h3>
+  <div id="wnList"></div>
+  <div class="row"><button class="btn" id="wnOk" type="button">Got it</button></div>
 </div>
 <div class="pop" id="askPanel" hidden role="dialog" aria-label="Claude asks">
   <div class="ah"><span>◆ Claude asks</span><button class="linkbtn" id="askX" type="button" aria-label="Close the questions">✕</button></div>
@@ -565,6 +573,22 @@ async function writeNotes() {
     await D.fs.rename(f + ".page.tmp", f); nwFailed = false; // a reader never sees half a file
   } catch (e) { if (!nwFailed) toast("✖ The notes file .kit/notes.json was not saved: " + String(e.message || e) + ". The worker still gets the brief."); nwFailed = true; }
 }
+// ---- What's new from the worker (kit 0.11): the MCP server writes .kit/whats-new.json; the page only reads it. A new entry shows once, in a small card. ----
+let wnShown = [], wnText = "", wnSeen = new Set(load("wn-seen", []));
+async function wnTick() {
+  if (!ready || !D?.fs) return;
+  let raw; try { raw = await D.fs.readFile(kitFile("whats-new.json"), "utf8"); } catch { return; } // no file: nothing to show
+  if (raw === wnText) return; wnText = raw;
+  let es; try { es = JSON.parse(raw).entries; } catch { return; } // bad JSON: nothing to show, no error
+  if (!Array.isArray(es)) return;
+  const fresh = es.filter((e) => e && typeof e.id === "string" && e.id && typeof e.title === "string" && e.title.trim() && !wnSeen.has(e.id) && !wnShown.some((w) => w.id === e.id))
+    .map((e) => ({ id: e.id.slice(0, 100), title: e.title.slice(0, 200), text: typeof e.text === "string" ? e.text.slice(0, 2000) : "", at: typeof e.at === "string" ? e.at : "" }));
+  if (!fresh.length) return;
+  wnShown.push(...fresh.slice(-10)); fresh.forEach((e) => wnSeen.add(e.id)); save("wn-seen", [...wnSeen]); // shown once: marked seen now
+  $("wnList").replaceChildren(...wnShown.flatMap((e) => [el("b", null, e.title), el("p", null, e.text + (e.at ? " (" + e.at.slice(0, 10) + ")" : ""))])); // text only: never markup
+  $("wnCard").hidden = false;
+}
+$("wnOk").onclick = () => { wnShown = []; $("wnCard").hidden = true; };
 let collected = new Set(), collectedKey = "";
 const isCollected = (x) => collected.has(String(x.no));
 async function collectTick() {
@@ -807,7 +831,7 @@ async function connect() {
   if (st !== "granted") st = (await D.permissions.request(["full-access"]).catch(() => ({})))["full-access"];
   if (st !== "granted") throw new Error("Full access is off, so the page cannot start Claude Code. Use Copy all instead.");
   HOME = await D.os.homedir().catch(() => "~"); CLAUDE = await findClaude().catch(() => null); ready = true;
-  askPoll(); setInterval(askPoll, 1000); setInterval(collectTick, 1000); notesDirty();
+  askPoll(); setInterval(askPoll, 1000); setInterval(collectTick, 1000); setInterval(wnTick, 1000); wnTick(); notesDirty();
   if (!pointing) go(page); // show the page from this Mac from now on
   return true;
 }
@@ -997,13 +1021,16 @@ $("pointBtn").onclick = () => setPointing(!pointing);
 { const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
 $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
 // Look: text size and colors for the kit's own UI. One key, applied before first paint by the script in the head.
-const LOOK_SIZES = [["s", "Small"], ["m", "Medium"], ["l", "Large"], ["xl", "Extra large"]];
+const LOOK_SIZES = [["s", "Small", 13], ["m", "Medium", 15], ["l", "Large", 18], ["xl", "Extra large", 21]]; // the preset buttons set the number (px)
 const LOOK_THEMES = [["blue", "Blue", "#0072B2"], ["teal", "Teal", "#00695C"], ["graphite", "Graphite", "#3D4852"], ["hc", "High contrast", "#000"], ["dark", "Dark", "#14181E"]];
-let look = { size: "m", theme: "blue" };
-try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); if (LOOK_SIZES.some((x) => x[0] === l.size)) look.size = l.size; if (LOOK_THEMES.some((x) => x[0] === l.theme)) look.theme = l.theme; } catch {}
+const PT_MIN = 10, PT_MAX = 24, clampPt = (n) => Math.min(PT_MAX, Math.max(PT_MIN, Math.round(n)));
+let look = { size: "s", pt: 13, theme: "blue" }; // no saved choice = Small
+try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt)) && l.pt !== null && l.pt !== "") look.pt = clampPt(Number(l.pt)); else if (pr) look.pt = pr[2]; if (LOOK_THEMES.some((x) => x[0] === l.theme)) look.theme = l.theme; } catch {}
 function applyLook() {
-  document.documentElement.dataset.ks = look.size; document.documentElement.dataset.kt = look.theme;
+  look.pt = clampPt(look.pt); look.size = LOOK_SIZES.find((x) => x[2] === look.pt)?.[0] || "c";
+  document.documentElement.style.setProperty("--ks", String(look.pt / 15)); document.documentElement.dataset.ks = look.size; document.documentElement.dataset.kt = look.theme;
   try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}
+  $("lookPt").value = String(look.pt);
   for (const b of document.querySelectorAll("[data-ls]")) b.setAttribute("aria-pressed", String(b.dataset.ls === look.size));
   for (const b of document.querySelectorAll("[data-lt]")) b.setAttribute("aria-pressed", String(b.dataset.lt === look.theme));
   const g = document.getElementById("gearPop"); if (!g.hidden) g.style.left = Math.max(16, Math.min(parseFloat(g.style.left) || 0, innerWidth - g.offsetWidth - 16)) + "px"; // the popover grows with the text size: keep it on screen
@@ -1014,9 +1041,11 @@ function lookDoc() { // the pins in the page copy follow the look
   const cs = getComputedStyle(document.documentElement);
   r.style.setProperty("--rv-s", cs.getPropertyValue("--ks")); r.style.setProperty("--rv-b", cs.getPropertyValue("--pc-blue")); r.style.setProperty("--rv-on", cs.getPropertyValue("--on"));
 }
-for (const [k, name] of LOOK_SIZES) { const b = el("button", "btn", name); b.type = "button"; b.dataset.ls = k; $("lookSize").append(b); b.onclick = () => { look.size = k; applyLook(); }; }
+for (const [k, name, pt] of LOOK_SIZES) { const b = el("button", "btn", name); b.type = "button"; b.dataset.ls = k; $("lookSize").append(b); b.onclick = () => { look.pt = pt; applyLook(); }; }
+$("lookPtDn").onclick = () => { look.pt -= 1; applyLook(); }; $("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };
+$("lookPt").onchange = () => { const n = Number($("lookPt").value); if ($("lookPt").value.trim() !== "" && Number.isFinite(n)) look.pt = n; applyLook(); }; // a typed value is clamped; an empty or bad one goes back to the old number
 for (const [k, name, c] of LOOK_THEMES) { const b = el("button", "btn"); b.type = "button"; b.dataset.lt = k; const sw = el("span", "sw"); sw.style.background = c; sw.style.color = c === "#14181E" ? "#E8ECF0" : c; b.append(sw, name); $("lookTheme").append(b); b.onclick = () => { look.theme = k; applyLook(); }; }
-$("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };
+$("lookReset").onclick = () => { look = { size: "s", pt: 13, theme: "blue" }; applyLook(); };
 applyLook();
 for (const [k, name] of AGENTS) { const b = el("button", "btn", name); b.type = "button"; b.dataset.ag = k; $("lookAgent").append(b); b.onclick = () => setAgent(k); }
 paintMark();

@@ -367,7 +367,7 @@ CHECKS = [
     ("a request typed into a running worker is a safe bracketed paste", c_paste, lambda h: h.replace('text.replace(/\\x1b/g, "")', "text", 1)),
     ("Requests reads only the Rows table of changes.md", c_ledger, lambda h: h.replace("if (on && /^##\\s/.test(line)) break;", "", 1)),
     ("every state mark has a shape and a word, not color alone", c_states, lambda h: h.replace('word: "FAILED"', 'word: ""', 1)),
-    ("light and dark color tokens", c_themes, lambda h: h.replace(':root[data-theme="dark"] {', ":root.dark {", 1)),
+    ("light and dark color tokens", c_themes, lambda h: h.replace(':root[data-theme="dark"]', ":root.dark")),
     ("text boxes opt out of AutoFill", c_no_fill, lambda h: h.replace('<textarea id="c-text" autocomplete="off"', '<textarea id="c-text"', 1)),
     ("APP_DIR in the page is this folder (or a worktree of it)", c_app_dir, lambda h: re.sub(r'const APP_DIR = ".*?";', 'const APP_DIR = "~/not-this-folder";', h, count=1)),
     ("Connect Claude: Allow changes starts off and guards every act tool", c_connect, lambda h: h.replace("if (!CN_READ.includes(tool) && !cnAllow)", "if (false)", 1)),
