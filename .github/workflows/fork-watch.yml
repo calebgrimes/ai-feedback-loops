@@ -9,7 +9,7 @@ permissions:
 jobs:
   watch:
     # a fork that copies this workflow does nothing
-    if: github.repository == 'calebgrimes/artifact-app-kit'
+    if: github.repository == 'calebgrimes/ai-feedback-loops'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,5 +1,5 @@
 ---
-description: Build a new desktop app (a Claude artifact or a Mac app) with feedback controls, Claude asks, and a What's new tour built in.
+description: Build a new app with the feedback loop built in (a Claude artifact app or a Mac app).
 argument-hint: "[what the app is for]"
 ---
 

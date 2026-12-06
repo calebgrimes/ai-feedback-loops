@@ -1,5 +1,5 @@
 ---
-description: Add or repair the built-in feedback controls (Point and comment with drag and group select, notes that send by themselves, Change this app…, Requests, Claude asks, What's new tour) in a kit app, or turn an artifact app into a Mac app.
+description: Add or repair the feedback loop (Point and comment, notes that send by themselves, Change this app…, Requests, questions in the app, What's new tour) in an existing app, or turn an artifact app into a Mac app.
 argument-hint: "[path to the app folder]"
 ---
 

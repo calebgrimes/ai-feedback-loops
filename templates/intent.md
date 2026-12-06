@@ -49,4 +49,4 @@ Written {{DATE}}.
 - (none yet)
 
 ## Change log
-- {{DATE}}: written (draft), scaffold from artifact-app-kit.
+- {{DATE}}: written (draft), scaffold from ai-feedback-loops.

@@ -1,12 +1,15 @@
-# artifact-app-kit
+# ai-feedback-loops
 
-A Claude Code plugin that helps you build your own desktop app that changes itself. You point at any part of the app, write what should change, and a Claude Code worker on your computer changes the app for you. If the worker has a question, it asks you inside the app and points at the part. When the change lands, a short tour shows you what is new.
+An AI feedback loop for any surface: a website, an app, a TV screen, a CAD view, anything a person can look at. A person points at a part, leaves a note, and an AI worker makes the change. If the worker has a question, it asks on the same screen and points at the part. When the change lands, it marks the note done.
 
-The app is one page. It runs as a Claude artifact that you install from the Claude desktop app, or as a Mac app of its own. You pick the target when you start.
+The loop is a small protocol, not a product tied to one tool. Each kind of surface gets an adapter that speaks the protocol. Each kind of AI gets a setting that says which command to run. Today the kit ships these:
+
+- **Surfaces:** a Claude artifact app, a Mac app of its own, a static website (Site Review), and a TV home screen through the doorbell. A new kind of surface needs one adapter ([protocol/surface-contract.md](protocol/surface-contract.md)).
+- **Agents:** Claude Code is the first supported agent. Codex and Gemini are picked in the gear's AI row (Gemini already runs the quick step), and an MCP server for any agent is planned.
 
 The kit has two uses:
 - **Build an app** that changes itself (the sections below).
-- **Review a website.** A private Site Review artifact shows copies of every page of a static site. You point at any part of any page, and one worker changes the site. See [Review a website](#review-a-website).
+- **Review a website.** A private Site Review page shows copies of every page of a static site. You point at any part of any page, and one worker changes the site. See [Review a website](#review-a-website).
 
 ![Point at a part, type the change, send it](docs/images/loop.gif)
 
@@ -16,39 +19,39 @@ The kit has two uses:
 The website, the app, and a TV home screen all run the same loop in seven stages: Sense, Note, Wait, Act, Ask back, Confirm, and Remember. [protocol/README.md](protocol/README.md) names each stage, the data it needs, and the one form the protocol picks where the surfaces differ today. The loop does not depend on one AI: the surface's manifest names its agent (Claude Code, Codex CLI, Gemini CLI, or another). [protocol/surface-contract.md](protocol/surface-contract.md) says what an adapter for a new kind of surface must do. Run `python3 protocol/conformance.py --selftest` to check the schemas, and `python3 protocol/conformance.py <folder>` to check an adapter's sample files.
 
 ## The loop (60 seconds)
-1. **Point and comment.** Click the Claude spark button ("Point and comment"), then click a part of the app, drag a frame over several parts, or Shift-click a group. A click gives the part a dashed outline and a pin; a drag gives each part a select box with eight handles. A dark pill counts the parts ("1 part", "Group of 2", "4 selected"), and the comment box header names the part in plain words ("coin", "3 buttons"), not code. Send shows "◐ SENT" for about a second, the pin keeps a ◐ until the change is DONE, and then a tilted "✔ DONE" stamp lands on the changed part. The top bar shows icons only (starburst, ?, notes chip, checklist, gear); every icon has its words in its tooltip and aria-label, and Settings > Show word labels puts the words beside them. Write a note and click **Send**, or press Command+Enter (Ctrl+Enter on Windows and Linux). Plain Enter makes a new line.
-2. **The notes go by themselves.** 15 seconds after your last note, every note goes to one Claude Code background worker on your computer as one batch. Until then, click the countdown chip to edit a note, delete it, or send now. When the wait ends, ONE quick small-model call marks each note small or large and groups notes that one change can do together. The worker asks you before it builds a large one. The wait does not run while Point is on, the comment box or the list is open, or a note is in edit: it starts again when you stop.
-3. **Claude asks.** If the worker needs a choice from you, a small card opens at the bottom left of the app. Claude's arrow glides to the part it asks about, which gets an orange long-short dash outline with a light orange fill. Claude's arrow is orange and carries a small "Claude" tag; the choices are pills side by side, and the one you pick turns blue with a check. A short animation can show the idea, for example the part a little larger. You answer with a button or a few words, and the worker reads your answer at once.
+1. **Point and comment.** Click the point button ("Point and comment"; it shows the mark of the AI you pick in the gear), then click a part of the app, drag a frame over several parts, or Shift-click a group. A click gives the part a dashed outline and a pin; a drag gives each part a select box with eight handles. A dark pill counts the parts ("1 part", "Group of 2", "4 selected"), and the comment box header names the part in plain words ("coin", "3 buttons"), not code. Send shows "◐ SENT" for about a second, the pin keeps a ◐ until the change is DONE, and then a tilted "✔ DONE" stamp lands on the changed part. The top bar shows icons only (starburst, ?, notes chip, checklist, gear); every icon has its words in its tooltip and aria-label, and Settings > Show word labels puts the words beside them. Write a note and click **Send**, or press Command+Enter (Ctrl+Enter on Windows and Linux). Plain Enter makes a new line.
+2. **The notes go by themselves.** 15 seconds after your last note, every note goes to one background AI worker on your computer as one batch. Until then, click the countdown chip to edit a note, delete it, or send now. When the wait ends, ONE quick small-model call marks each note small or large and groups notes that one change can do together. The worker asks you before it builds a large one. The wait does not run while Point is on, the comment box or the list is open, or a note is in edit: it starts again when you stop.
+3. **The worker asks.** If the worker needs a choice from you, a small card opens at the bottom left of the app. An arrow glides to the part it asks about, which gets an orange long-short dash outline with a light orange fill. The arrow is orange and carries a small tag with the AI's name (Claude by default); the choices are pills side by side, and the one you pick turns blue with a check. A short animation can show the idea, for example the part a little larger. You answer with a button or a few words, and the worker reads your answer at once.
 4. **The change lands live.** The worker edits the page in a git worktree, runs the checks, and looks at screenshots. An artifact app gets one publish; a Mac app reloads its window by itself.
-5. **What's new.** A short tour starts: a glowing blue ring around each new part, and Claude's arrow glides to it. ← and → move through the steps.
+5. **What's new.** A short tour starts: a glowing blue ring around each new part, and the arrow glides to it. ← and → move through the steps.
 6. **✔ DONE.** Requests lists every change you asked for, with ✔ DONE next to the finished ones.
 
 The gear also has Look settings: a text size and a color theme for the kit's own tools.
 
 ## Install
-In Claude Code:
+You need an agent that can run the worker. Claude Code is the first one supported, so the install lines below are Claude Code commands. In Claude Code:
 
 ```
-/plugin marketplace add calebgrimes/artifact-app-kit
-/plugin install artifact-app-kit@artifact-app-kit
+/plugin marketplace add calebgrimes/ai-feedback-loops
+/plugin install ai-feedback-loops@ai-feedback-loops
 ```
 
-Then start a new app with `/artifact-app-kit:new`, or just say "make me a desktop app that …". Claude asks if you want an artifact or a Mac app.
+Then start a new app with `/ai-feedback-loops:new`, or just say "make me a desktop app that …" or "add a feedback loop to my app". The AI asks if you want a Claude artifact app or a Mac app.
 
 ## Review a website
 Use the same loop on a whole static website, not only on an app.
 
-1. Run `/artifact-app-kit:site-review <served folder>`, or say "make a review page for my site".
-2. Claude runs `scripts/site_review.py make`. It writes a review folder with `review.html`, a copy of the script, and `README.md`. Each `index.html` and each other `.html` file in the site becomes a page in the Page menu.
-3. Claude runs `site_review.py check` (it must show PASS) and `site_review.py files` (the publish list), and publishes one private artifact: `review.html` as the page, and the site's files under `site/`.
+1. Run `/ai-feedback-loops:site-review <served folder>`, or say "make a review page for my site".
+2. The AI runs `scripts/site_review.py make`. It writes a review folder with `review.html`, a copy of the script, and `README.md`. Each `index.html` and each other `.html` file in the site becomes a page in the Page menu.
+3. The AI runs `site_review.py check` (it must show PASS) and `site_review.py files` (the publish list), and publishes one private artifact: `review.html` as the page, and the site's files under `site/`.
 4. You run `claude` once in the site's folder (to trust it; `make` prints the folder), install the artifact as an app, and allow full access. Then pick a page, point at parts, write a note, and click Send.
 5. One worker named "<site name> change" works in the site's folder. It records each note in `changes.md`, edits in a git worktree, runs the site's checks, and deploys as the folder's docs say. With full access, the page reads the site from your Mac, so each change shows at once and no republish turns full access off.
 
-![Notes wait 15 seconds in a list you can edit, then go to Claude together](docs/images/notes-list.png)
+![Notes wait 15 seconds in a list you can edit, then go to the worker together](docs/images/notes-list.png)
 
-When Claude needs a decision, it asks in the page and points at the part:
+When the worker needs a decision, it asks in the page and points at the part:
 
-![Claude asks a question about a part, with two choices](docs/images/claude-asks.png)
+![The worker asks a question about a part, with two choices](docs/images/claude-asks.png)
 
 <img src="docs/images/phone.png" width="260" alt="The same tools at phone width">
 
@@ -61,8 +64,8 @@ When Claude needs a decision, it asks in the page and points at the part:
 | | App | Website |
 |---|---|---|
 | What you comment on | The app itself | Copies of the site's pages, in a frame |
-| Starts with | `/artifact-app-kit:new` | `/artifact-app-kit:site-review` |
-| Claude asks | Yes | Yes, in the page, after you allow full access in that visit |
+| Starts with | `/ai-feedback-loops:new` | `/ai-feedback-loops:site-review` |
+| The worker asks | Yes | Yes, in the page, after you allow full access in that visit |
 | What's new tour | Yes | No |
 | A change goes live | One publish (artifact) or a merge (Mac app) | The site's own deploy; the page reads the change from your Mac |
 
@@ -71,31 +74,31 @@ Limits: the app template still publishes a new version for each change, and a ne
 ## Artifact or Mac app?
 | | Artifact | Mac app |
 |---|---|---|
-| What it is | A Claude artifact. You pick "Install as app" in the Claude desktop app | A Mac app of its own, made with Electron |
+| What it is | A Claude artifact (today's first surface). You pick "Install as app" in the Claude desktop app | A Mac app of its own, made with Electron |
 | A change goes live | With one publish to the same artifact link | When the worker merges it: the window reloads by itself |
 | Pick it when | You want the simplest path | The app needs the **mic or the camera**, it must run **without claude.ai**, or you want a **native window** of its own |
-| Extras | Artifact comments go to the worker | Claude can see and point at the running app (`tools/app_drive.py`); your own Claude can connect to the app (Connect Claude, optional) |
+| Extras | Artifact comments go to the worker | The worker can see and point at the running app (`tools/app_drive.py`); your own Claude can connect to the app (Connect Claude, optional) |
 
 ## What is inside
 | Part | What it does |
 |---|---|
-| Skill `new-artifact-app` | Asks for the target (artifact or Mac app), interviews you, scaffolds the app folder, checks it, and publishes it or starts the Mac app |
+| Skill `new-artifact-app` | Builds a new app with the feedback loop. Asks for the target (Claude artifact app or Mac app), interviews you, scaffolds the app folder, checks it, and publishes it or starts the Mac app |
 | Skill `feedback-controls` | Adds or repairs the feedback loop in an app that already exists, adds the 0.2 parts to a 0.1 app, or turns an artifact app into a Mac app |
 | Skill `app-change-worker` | The steps the change worker follows for each request: ask in the app with `tools/ask.py`, point with `tools/app_drive.py`, add a What's new item with a demo, check, and make the change live |
 | Skill `verify-artifact-app` | Page and file checks (each proven to fail on a broken copy), preview screenshots in light and dark, click tests, and the real Mac app with a temp HOME |
-| Command `/artifact-app-kit:new` | Starts `new-artifact-app` |
-| Command `/artifact-app-kit:feedback` | Starts `feedback-controls` |
-| `templates/index.html` | The starter page: feedback controls, the Claude asks card, Claude's arrow (`#claude-cursor`), the What's new tour (fixed nav bar, blue ring, demos, Show it, catch-up list, Guide, reduced motion), and the Connect Claude panel |
+| Command `/ai-feedback-loops:new` | Starts `new-artifact-app` |
+| Command `/ai-feedback-loops:feedback` | Starts `feedback-controls` |
+| `templates/index.html` | The starter page: feedback controls, the asks card, the pointer arrow (`#claude-cursor`), the What's new tour (fixed nav bar, blue ring, demos, Show it, catch-up list, Guide, reduced motion), and the Connect Claude panel |
 | `templates/tools/` | `ask.py` (questions in the app), `app_drive.py` (Mac app: shot, eval, click, mark, cursor), `mcp_server.py` (Mac app, optional: Connect Claude) |
 | `templates/electron/` | The Mac app shell: a frameless window with its own close, minimize, and full-screen buttons, a `window.claude` desktop shim, live reload, a debug port on 127.0.0.1, and `npm run package` |
 | `templates/qa/` | A fake desktop layer, a preview, click tests, and `mac_app.py` (the real Mac app, end to end) |
 | Agent marks | The point button shows the mark of the AI you pick in the gear (Look, AI). Agent marks from Simple Icons (CC0); trademarks of their owners; shown only to say which AI is connected. |
 | Skill `site-review` | Makes a Site Review artifact for a static website: asks for the folders and excludes, runs `site_review.py`, publishes once, and hands over |
-| Command `/artifact-app-kit:site-review` | Starts `site-review` |
+| Command `/ai-feedback-loops:site-review` | Starts `site-review` |
 | `templates/site-review/review.html` | The Site Review page: the Page menu, a same-origin frame that rewrites root links to `site/`, Point and comment with drag and group select and numbered pins, the waiting notes with Send, Claude asks, and Requests |
 | `scripts/site_review.py` | `make` (fill the page from a site folder, copy `ask.py`, print the trust step), `check` (every page has its file), `files` (the publish list, never `changes.md`), and `--selftest` |
 | `scripts/site_clicks.mjs` | Click tests for the Site Review page in headless Google Chrome, and `--break` to prove they can fail |
-| `scripts/doorbell.py`, `scripts/doorbell-install.sh` | The doorbell for screens without Claude (see Doorbell), its `--selftest` and `--break`, and its launchd install |
+| `scripts/doorbell.py`, `scripts/doorbell-install.sh` | The doorbell for screens that cannot run an AI worker (see Doorbell), its `--selftest` and `--break`, and its launchd install |
 | `scripts/scaffold.py` | Copies the templates into a new folder: `--target artifact` or `--target mac`, and `--connect` for Connect Claude |
 
 Each app you make has:
@@ -105,8 +108,8 @@ Each app you make has:
 - `qa/`: a fake desktop layer, so the app runs in headless Chrome for screenshots and click tests.
 - `tools/ask.py`: the worker's way to ask you a question inside the app.
 
-## Doorbell (for screens without Claude)
-Some screens cannot run Claude: a TV, a kiosk, a wall tablet. The doorbell lets such a screen start or wake its change worker on your Mac by itself, with no timer and no person in the chat.
+## Doorbell (for screens that cannot run the AI)
+Some screens cannot run an AI worker: a TV, a kiosk, a wall tablet. The doorbell lets such a screen start or wake its change worker on your Mac by itself, with no timer and no person in the chat.
 
 **How it works.** `scripts/doorbell.py` is a small listener on your Mac. When a note on the screen is ready, the screen sends one short request ("ring"). The doorbell then does one of two things:
 - If the screen's worker runs, it types one line into it: "N new notes are waiting on <screen>. Collect them as your brief says." It uses `claude attach`, like the review page.
@@ -116,7 +119,7 @@ The notes stay on the screen. The worker collects them in the way the project's 
 
 **Memory between workers.** Each worker reads a state file first (default `<project>/.kit/worker-state.md`). Before it stops, it writes the file again in 30 lines or fewer: what it did, what is open, the person's decisions, and the last note ids. The next worker starts from there.
 
-**Config.** Write `~/.config/artifact-app-kit/doorbell.json` and make it private (`chmod 600`):
+**Config.** Write `~/.config/ai-feedback-loops/doorbell.json` and make it private (`chmod 600`):
 
 ```json
 {
@@ -163,13 +166,13 @@ Content-Type: application/json
 - If the worker waits on a question, the doorbell types nothing (Enter could answer the question). It writes "held" in the log.
 - The token is in the screen's app too. Anyone with that app file and a place on your network can ring. A ring can only start or wake the named worker.
 
-**The log.** `~/Library/Logs/artifact-app-kit/doorbell.log` has one line for each ring and each action: the time, the address, the screen, and what happened (started, sent, held, 403, error). It has no note text and no token.
+**The log.** `~/Library/Logs/ai-feedback-loops/doorbell.log` has one line for each ring and each action: the time, the address, the screen, and what happened (started, sent, held, 403, error). It has no note text and no token.
 
 **Limits.** The Mac must be awake to hear a ring. Give the Mac and the screen fixed addresses in your router, or update the config when they change. The macOS firewall can ask once to let Python take connections. A new worker has the normal permission mode, so it can stop at its first permission question until you answer it.
 
 ## Requirements
 Both targets:
-- Claude Code (the `claude` command) on the same computer. The app runs it to start its change worker.
+- An AI agent on the same computer to run the worker. Claude Code (the `claude` command) is the only one the worker start supports today.
 - `python3` and `node` 22 or newer for the checks. Google Chrome for screenshots.
 - Before the first change, run `claude` once in the app's folder and accept the trust question. Otherwise Claude Code refuses to start the worker there ("Workspace not trusted").
 - macOS first. The starter app runs its commands through `/bin/zsh`, so it does not work on Windows as is.
@@ -190,7 +193,7 @@ Mac app:
 - **The Mac app install**: `npm install` in `electron/` downloads Electron and the packager from the npm registry. A Mac app publishes nothing.
 - **Your app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), `claude attach <id>` (to type a new batch into that worker), and, once for each batch, `claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config --setting-sources "" "<prompt>"` (the quick step: the notes' text and the plain names of what they point at go to Claude, on your own account, with no tools). If the gear's AI row says Gemini and the page maker set a quick model, the quick step runs `gemini -p "<prompt>" -m <model> -o json` instead. It reads `changes.md`, the `ask/` folder, and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). It writes your answers into `ask/`. The starter page loads no external script or font.
 - **The Mac app** also opens a debug port on 127.0.0.1 (for `tools/app_drive.py`), and, with Connect Claude, a second local port with a token in `.connect.json`. Neither listens on the network.
-- **The doorbell** (only if you install it) listens on the port in its config, on your network. A ring runs `claude agents --json`, then `claude attach <id>` or `claude --bg -n "<worker name>" "<brief>"` in the project folder. It writes `~/Library/Logs/artifact-app-kit/doorbell.log`. It sends nothing out.
+- **The doorbell** (only if you install it) listens on the port in its config, on your network. A ring runs `claude agents --json`, then `claude attach <id>` or `claude --bg -n "<worker name>" "<brief>"` in the project folder. It writes `~/Library/Logs/ai-feedback-loops/doorbell.log`. It sends nothing out.
 - **The update check** (a SessionStart hook, `scripts/update_check.py`) sends one GET for the public `plugin.json` on GitHub, at most once a day, with a 3 s timeout. It sends no id and no user data. It prints one line if a newer version exists. Turn it off with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.
 - **The checks** run `node`, `python3`, and headless Google Chrome on a local debugging port, with a fake desktop layer. They start no real worker and read no real data. `verify.py` also runs `claude agents --json` once, read only. `qa/mac_app.py` starts the Mac app with a temp HOME and a stub `claude`.
 - **The change worker** (Claude Code) edits your app's folder in a git worktree, runs the checks, and publishes the page to the same artifact link (artifact only).
@@ -199,23 +202,23 @@ Mac app:
 - **The app gets full access to your computer.** With it, the app can read and change files and run commands. Nothing asks you again before each command. Read what the app runs (the feedback code is short and marked) before you click Allow.
 - **Notes send by themselves.** 15 seconds after your last note, the app sends the notes and starts or reuses the worker with no second click. Open the list (click the chip) to stop the wait, edit, or delete. A failed send is not tried again by itself.
 - **The change worker edits your app.** It works in a git worktree and commits each change, so you can see and undo every change with git.
-- **Never let an AI click a permission dialog.** You click Allow yourself. The skills tell Claude never to click Allow, Install, or Don't Allow for you.
+- **Never let an AI click a permission dialog.** You click Allow yourself. The skills tell the AI never to click Allow, Install, or Don't Allow for you.
 - **Keep private data out of the page.** The page is the app's code. The app reads your data from your computer when it runs. Sample data for previews must be invented. Questions and answers in `ask/` stay on your computer (git ignores the folder).
 - **One worker at a time.** The app reuses one worker by name, so two workers do not edit the page at once.
 - **Mac app debug port.** While the Mac app runs, any program on your computer can use its debug port (127.0.0.1 only) to drive the app. Start the app with `APP_DEBUG_PORT=off` to close it.
 - **Connect Claude is off until you add it, and read-only until you allow changes.** The channel listens on 127.0.0.1 only, on a random port, with a random token in a file only you can read (mode 600). A wrong token or a call from a web page is refused. "Allow changes" starts off. The app never edits a Claude config file.
 - **A Site Review publish copies the site's files.** Read the `site_review.py files` list before the first publish, and exclude drafts and private files. The page asks for full access, like an app.
 - **The doorbell listens on your network.** It is off until you install it. A ring needs the screen's token and an allowed address, and it never runs text from the ring. See Doorbell.
-- **A tour demo presses nothing.** Claude's arrow only moves and shows a ripple; it cannot change your data.
+- **A tour demo presses nothing.** The arrow only moves and shows a ripple; it cannot change your data.
 
 ## FAQ
 **Does my data go to the artifact?** No. The page holds only code. It reads files on your computer at run time.
 
 **Why does the artifact app ask for permission again after a change?** Each new published version asks once more. That is why a worker batches changes into one publish. A Mac app does not ask again.
 
-**Where do my comments go?** To one Claude Code background session named "<App name> change". See it with `claude agents`. Talk to it with `claude attach <id>`.
+**Where do my comments go?** To one background worker session (Claude Code today) named "<App name> change". See it with `claude agents`. Talk to it with `claude attach <id>`.
 
-**Where do Claude's questions come from?** The worker runs `python3 tools/ask.py ask "…" --point "#part" --wait 540`. It writes one file in `ask/`, and the app shows it within a second. Your answer goes into the same file.
+**Where do the worker's questions come from?** The worker runs `python3 tools/ask.py ask "…" --point "#part" --wait 540`. It writes one file in `ask/`, and the app shows it within a second. Your answer goes into the same file.
 
 **A send says "Workspace not trusted".** Run `claude` once in the app's folder and accept the question. Then send again.
 
@@ -228,8 +231,8 @@ Mac app:
 **Can I test without installing?** Yes. `python3 qa/build_preview.py` builds `qa/preview.html` with a fake desktop layer. `node qa/desk.mjs shot=/tmp/app.png` takes a screenshot.
 
 ## Forks and updates
-1. **Get new versions.** Auto-update is off by default for plugin marketplaces. Turn it on once: `/plugin` > Marketplaces > select `artifact-app-kit` > enable auto-update.
-2. **Or update by hand.** Run `/plugin marketplace update artifact-app-kit`, then `/reload-plugins`.
+1. **Get new versions.** Auto-update is off by default for plugin marketplaces. Turn it on once: `/plugin` > Marketplaces > select `ai-feedback-loops` > enable auto-update.
+2. **Or update by hand.** Run `/plugin marketplace update ai-feedback-loops`, then `/reload-plugins`.
 3. **You will see it.** A new version shows "Plugin updated ... Run /reload-plugins". You see a new version only when the `version` in `plugin.json` changes.
 
 The kit also checks once a day, at session start, if a newer version exists (see the line in "What the kit runs, reads, and sends"). Opt out with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.

@@ -1,4 +1,4 @@
-"""Scaffold a new app folder from the artifact-app-kit templates.
+"""Scaffold a new app folder from the ai-feedback-loops templates.
 
 Usage:
   python3 scaffold.py --name "Reading List" --dir ~/apps/reading-list [--target artifact|mac] [--connect] \

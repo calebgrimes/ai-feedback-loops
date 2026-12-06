@@ -27,7 +27,7 @@ MAX_FILES = 256  # one publish call takes at most 256 files
 
 README = """# {name}: Site Review
 
-A private artifact that shows copies of every page of {name}, with Point and comment on top (from artifact-app-kit).
+A private artifact that shows copies of every page of {name}, with Point and comment on top (from ai-feedback-loops).
 Point at a part (or drag over parts), write a note, and click Send. 20 seconds after the last note, the notes go to ONE Claude Code
 worker named "{name} change" in {repo}. The worker asks questions in the page through ask.py in this folder.
 Requests reads changes.md in that folder.

@@ -1,5 +1,5 @@
 ---
-description: Make a private Site Review artifact for a static website, with Point and comment on every page and one Claude Code change worker.
+description: Make a private Site Review artifact for a static website, with Point and comment on every page and one AI change worker.
 argument-hint: "[path to the site's served folder]"
 ---
 
