@@ -1,0 +1,40 @@
+{
+ "protocol": "0.1",
+ "id": "living-room-tv",
+ "name": "Living room TV",
+ "kind": "tv",
+ "worker": "Living room TV change",
+ "project": "~/code/tv-home",
+ "agent": {
+  "id": "claude",
+  "cli": "claude",
+  "start": "claude --bg -n {worker} {brief}",
+  "wake": "claude attach {session}  (then a bracketed paste of {line} and Enter)",
+  "mark": "claude-spark",
+  "confirmed": true
+ },
+ "debounce_seconds": 20,
+ "pause_while": [
+  "point mode"
+ ],
+ "notes": {
+  "store": "the app's settings file on the TV (fb_notes, a JSON list)",
+  "collect": "pull: tools/tv_notes.py collect calls the app's door over adb, saves tv-notes/batch-*.json, marks the notes sent (TAKEN)"
+ },
+ "asks": {
+  "store": "the app's settings file (fb_asks); tv_notes.py ask sends the question over adb",
+  "show": "a card with lettered choice pills, an orange outline on the part, the arrow glides to it",
+  "answers": "tv_notes.py answers reads them over adb and saves tv-notes/answers.jsonl"
+ },
+ "done": {
+  "ledger": "changes.md in the project folder (OPEN, DONE, DROPPED)",
+  "show": "tv_notes.py done <ids>; the app lands a DONE stamp on each part",
+  "whats_new": "an entry in News.java; the tour runs after the stamp"
+ },
+ "wake": {
+  "method": "doorbell",
+  "detail": "POST /ring with the surface name and a count to scripts/doorbell.py on the computer"
+ },
+ "checks": "sh test.sh && python3 tools/tv_notes.py --selftest",
+ "state_file": "<project>/.kit/worker-state.md"
+}

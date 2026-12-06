@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ask.schema.json",
+  "title": "Ask",
+  "description": "One question from the worker, shown on the surface. The person answers it there.",
+  "type": "object",
+  "required": ["id", "text", "created", "timeout"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 80},
+    "text": {"type": "string", "minLength": 1, "maxLength": 300, "description": "One question, 25 words or fewer (aim for 10 to 20)."},
+    "choices": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "string", "minLength": 1, "maxLength": 40}, "description": "Without choices, the surface shows a text field."},
+    "part": {"$ref": "part.schema.json", "description": "The part the question is about. The surface outlines it."},
+    "note": {"type": "string", "minLength": 1, "maxLength": 80, "description": "The id of the note the question is about."},
+    "created": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"},
+    "timeout": {"type": "integer", "minimum": 30, "maximum": 3600, "description": "Seconds the worker waits. After that it assumes the most likely answer and records it on the note."},
+    "answer": {"type": "string", "minLength": 1, "maxLength": 500},
+    "answered_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"}
+  }
+}

@@ -1,0 +1,64 @@
+[
+ {
+  "id": "q-20261205-180330-a1f2",
+  "text": "Should the cards get more space between them, or get smaller?",
+  "note": "4",
+  "choices": [
+   "More space",
+   "Smaller cards"
+  ],
+  "created": "2026-12-05T18:03:30Z",
+  "timeout": 540,
+  "part": {
+   "id": "about/ main>section:nth-child(3)>div:nth-child(2)",
+   "name": "Second team card",
+   "kind": "card",
+   "surface": "example-org-site",
+   "location": "/about/",
+   "box": {
+    "x": 472,
+    "y": 260,
+    "w": 360,
+    "h": 300,
+    "unit": "css-px",
+    "viewport": {
+     "w": 1280,
+     "h": 720
+    }
+   },
+   "selector": "main>section:nth-child(3)>div:nth-child(2)"
+  }
+ },
+ {
+  "id": "q-20261205-180610-0c9d",
+  "text": "Which page should the footer link open?",
+  "note": "5",
+  "choices": [
+   "Contact",
+   "About"
+  ],
+  "created": "2026-12-05T18:06:10Z",
+  "timeout": 540,
+  "answer": "Contact",
+  "answered_at": "2026-12-05T18:06:48Z",
+  "part": {
+   "id": "home footer",
+   "name": "Footer",
+   "kind": "region",
+   "surface": "example-org-site",
+   "location": "/",
+   "box": {
+    "x": 0,
+    "y": 620,
+    "w": 1280,
+    "h": 100,
+    "unit": "css-px",
+    "viewport": {
+     "w": 1280,
+     "h": 720
+    }
+   },
+   "selector": "footer"
+  }
+ }
+]

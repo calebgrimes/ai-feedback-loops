@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "part.schema.json",
+  "title": "Part descriptor",
+  "description": "One part of a surface that the person pointed at. The adapter writes it when the person points. The worker reads it, and the adapter uses it again to outline the part for a question or a DONE stamp.",
+  "type": "object",
+  "required": ["id", "name", "kind", "surface", "location", "box", "selector"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Stable within the surface. The same part gets the same id on the next visit."},
+    "name": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Plain human words, for example 'Our team heading'. Never code."},
+    "kind": {"type": "string", "enum": ["heading", "text", "button", "link", "image", "card", "tile", "list", "field", "region", "page", "tool-part", "other"]},
+    "surface": {"type": "string", "minLength": 1, "description": "The id of the surface manifest."},
+    "location": {"type": "string", "minLength": 1, "description": "Where the part lives: a page path, a route, or a screen name."},
+    "box": {
+      "type": "object",
+      "required": ["x", "y", "w", "h", "unit", "viewport"],
+      "additionalProperties": false,
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "w": {"type": "number", "minimum": 0},
+        "h": {"type": "number", "minimum": 0},
+        "unit": {"type": "string", "enum": ["css-px", "surface-px"]},
+        "viewport": {
+          "type": "object",
+          "required": ["w", "h"],
+          "additionalProperties": false,
+          "properties": {"w": {"type": "number", "minimum": 1}, "h": {"type": "number", "minimum": 1}}
+        }
+      }
+    },
+    "selector": {"type": "string", "minLength": 1, "description": "Opaque to the worker. Only the adapter resolves it again (a CSS selector, a view key, a native path)."},
+    "state": {"type": "object", "description": "Free. What was open, the text length, the theme, and so on."},
+    "text": {"type": "string", "maxLength": 200, "description": "A short excerpt of the part's text, if it has text."}
+  }
+}

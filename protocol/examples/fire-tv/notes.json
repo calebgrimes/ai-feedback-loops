@@ -1,0 +1,46 @@
+[
+ {
+  "id": "21",
+  "text": "Make the app icons in the dock a little larger.",
+  "created": "2026-11-02T09:14:05Z",
+  "status": "done",
+  "commit": "5c1d0e2",
+  "parts": [
+   {"id": "dock", "name": "Dock", "kind": "region", "surface": "living-room-tv", "location": "home",
+    "box": {"x": 160, "y": 820, "w": 1600, "h": 200, "unit": "surface-px", "viewport": {"w": 1920, "h": 1080}}, "selector": "dock"}
+  ]
+ },
+ {
+  "id": "22",
+  "text": "Can the date use a softer color?",
+  "created": "2026-11-02T09:14:40Z",
+  "status": "dropped",
+  "parts": [
+   {"id": "dateline", "name": "Date line", "kind": "text", "surface": "living-room-tv", "location": "home",
+    "box": {"x": 120, "y": 80, "w": 520, "h": 60, "unit": "surface-px", "viewport": {"w": 1920, "h": 1080}}, "selector": "dateline"}
+  ]
+ },
+ {
+  "id": "23",
+  "text": "Show the time in 24-hour form.",
+  "created": "2026-11-02T09:31:12Z",
+  "status": "done",
+  "assumed": "24-hour form on the home screen only",
+  "parts": [
+   {"id": "clock", "name": "Clock", "kind": "text", "surface": "living-room-tv", "location": "home",
+    "box": {"x": 120, "y": 140, "w": 520, "h": 160, "unit": "surface-px", "viewport": {"w": 1920, "h": 1080}}, "selector": "clock"}
+  ]
+ },
+ {
+  "id": "24",
+  "text": "Swap these two tiles.",
+  "created": "2026-11-02T10:02:17Z",
+  "status": "sent",
+  "parts": [
+   {"id": "tile:com.example.video", "name": "Video app tile", "kind": "tile", "surface": "living-room-tv", "location": "home",
+    "box": {"x": 180, "y": 860, "w": 220, "h": 124, "unit": "surface-px", "viewport": {"w": 1920, "h": 1080}}, "selector": "tile:com.example.video"},
+   {"id": "tile:com.example.music", "name": "Music app tile", "kind": "tile", "surface": "living-room-tv", "location": "home",
+    "box": {"x": 420, "y": 860, "w": 220, "h": 124, "unit": "surface-px", "viewport": {"w": 1920, "h": 1080}}, "selector": "tile:com.example.music"}
+  ]
+ }
+]
