@@ -20,7 +20,7 @@
       "properties": {
         "id": {"type": "string", "enum": ["claude", "codex", "gemini", "other"]},
         "cli": {"type": "string", "minLength": 1, "description": "The command name, for example claude."},
-        "start": {"type": "string", "minLength": 1, "description": "Command template that starts the worker. Fields: {worker}, {brief}, {project}."},
+        "start": {"type": "string", "minLength": 1, "description": "Command template that starts the worker. Fields: {worker}, {brief}, {project}. For an agent other than claude, the MCP server and the doorbell read the argv-list form of this field from their config (agent.start, with {brief}); see docs/help-wanted-agents.md."},
         "wake": {"type": "string", "minLength": 1, "description": "Command template that gives a running worker one more line. Fields: {worker}, {session}, {line}."},
         "mark": {"type": "string", "enum": ["claude-spark", "codex", "gemini", "generic"], "description": "The icon the surface shows on its point button."},
         "confirmed": {"type": "boolean", "description": "false while the templates are TO CONFIRM (not yet run end to end on this agent)."},
@@ -50,7 +50,8 @@
     },
     "done": {
       "type": "object", "required": ["ledger", "show", "whats_new"], "additionalProperties": false,
-      "properties": {"ledger": {"type": "string", "minLength": 1}, "show": {"type": "string", "minLength": 1}, "whats_new": {"type": "string", "minLength": 1}}
+      "properties": {"ledger": {"type": "string", "minLength": 1}, "show": {"type": "string", "minLength": 1},
+        "whats_new": {"type": "string", "minLength": 1, "description": "Where What's new entries go. A website or app names <project>/.kit/whats-new.json (rule R7): {entries: [{id, title, text, at}]}, the last 50, written only by the server's whats_new tool."}}
     },
     "wake": {
       "type": "object", "required": ["method"], "additionalProperties": false,

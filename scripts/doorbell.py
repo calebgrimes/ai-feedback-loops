@@ -114,11 +114,45 @@ def find_worker(claude, name):
     return None
 
 
+def transcript(session_id):
+    """The worker's session transcript (jsonl), or None."""
+    root = pathlib.Path(os.environ.get("DOORBELL_PROJECTS") or pathlib.Path.home() / ".claude" / "projects")
+    return next(root.glob(f"*/{session_id}.jsonl"), None) if session_id else None
+
+
+def turn_pending(path):
+    """True if the last turn did not end: the last assistant message asks for a tool (a permission prompt or a
+    question) and no tool result came after it. False if it ended (end_turn). None if the file cannot tell."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 262144))
+            lines = f.read().decode(errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("type") not in ("assistant", "user"):
+            continue
+        c = (d.get("message") or {}).get("content")
+        kinds = {x.get("type") for x in c if isinstance(x, dict)} if isinstance(c, list) else {"text"}
+        if d["type"] == "user":
+            return False  # a tool result or a typed line came last: nothing waits on the person
+        return "tool_use" in kinds
+    return None
+
+
 def worker_waits(w):
     """A worker on a question gets nothing typed in: Enter would answer the question."""
-    # shortcut: reads Claude Code's own session registry, whose format may change; upgrade when agents --json reports "waiting".
+    # shortcut: reads Claude Code's own session files, whose format may change; upgrade when agents --json reports "waiting".
     if w.get("state") == "blocked":
-        return True
+        # A background worker that ENDED its turn also shows "blocked", so read how its transcript ends.
+        t = transcript(w.get("sessionId"))
+        pending = turn_pending(t) if t else None
+        return pending is not False  # unknown = treat as waiting: never type into a possible question
     if not isinstance(w.get("pid"), int):
         return False
     try:
@@ -255,20 +289,63 @@ class Bell:
                     self.log("-", "error", f"{name}: {type(e).__name__}: {e}"[:300])
 
     def act(self, s, n):
-        if not self.claude:
+        if not self.claude and agent_id(s) == "claude":
             self.log("-", "error", f"{s['name']}: the claude command was not found")
             return
         text = f"{n} new note{'s are' if n != 1 else ' is'} waiting on {s['name']}. Collect them as your brief says."
         action, detail = wake_worker(self.claude, s, text, brief(s, n))
         msg = {"held": f"worker {detail} waits on a question; nothing typed", "sent": f"message to worker {detail} ({n} notes)",
-               "unreached": f"could not reach worker {detail} ({n} notes)", "started": f"worker {detail} ({n} notes)"}
+               "unreached": f"could not reach worker {detail} ({n} notes)", "running": f"agent {detail} runs; no second start ({n} notes)",
+               "started": f"worker {detail} ({n} notes)"}
         self.log("-", "error" if action in ("unreached", "error") else action, f"{s['name']}: " + msg.get(action, detail))
+
+
+def agent_id(s):
+    a = s.get("agent")
+    return (a.get("id") if isinstance(a, dict) else a) or "claude"
+
+
+def agent_running(pidfile):
+    """True if the pid in the file is a live process. shortcut: a reused pid reads as running; upgrade if that bites."""
+    try:
+        os.kill(int(pathlib.Path(pidfile).read_text().strip()), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def wake_other(s, start_brief):
+    """An agent that is not claude has no attach: start it once from agent.start (an argv list with {brief}), detached,
+    and do not start a second copy while its pid file names a live process. Returns the same (action, detail) pairs."""
+    a = s.get("agent")
+    start = a.get("start") if isinstance(a, dict) else None
+    if not (isinstance(start, list) and start and all(isinstance(x, str) and x for x in start)
+            and any("{brief}" in x for x in start)):
+        return "error", (f"agent {agent_id(s)} has no start command (agent.start: an argv list with {{brief}}). "
+                         "Read docs/help-wanted-agents.md.")
+    kit = pathlib.Path(s["project"]) / ".kit"
+    pidfile = kit / "agent.pid"
+    if agent_running(pidfile):
+        return "running", pidfile.read_text().strip()
+    kit.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(kit / "agent.log", "ab") as log:
+            p = subprocess.Popen([x.replace("{brief}", start_brief) for x in start], cwd=s["project"], stdin=subprocess.DEVNULL,
+                                 stdout=log, stderr=log, start_new_session=True)
+    except OSError as e:
+        return "error", f"start failed: {e}. Read docs/help-wanted-agents.md."
+    pidfile.write_text(str(p.pid))
+    threading.Thread(target=p.wait, daemon=True).start()  # reap it, so a finished agent is not a zombie that reads as running
+    return "started", str(p.pid)
 
 
 def wake_worker(claude, s, line, start_brief):
     """ONE step for the surface's one worker: type a line into it if it runs, else start it with the brief.
     Returns (action, detail): held, sent, unreached (detail = worker id), started (worker id), or error (text).
-    The MCP server (mcp/server.py) calls this too, so both wake a worker the same way."""
+    The MCP server (mcp/server.py) calls this too, so both wake a worker the same way.
+    Another agent than claude: see wake_other; it adds the action "running" (no second copy)."""
+    if agent_id(s) != "claude":
+        return wake_other(s, start_brief)
     w = find_worker(claude, s["worker"])
     if w:
         if worker_waits(w):
@@ -433,7 +510,26 @@ def selftest(broken=None):
     checks.append(("an unknown surface gets 403", post({"surface": "Nobody", "count": 1}) == 403))
     time.sleep(window + 1)
     checks.append(("a refused ring starts no action", len(calls("agents")) == before))
-    (tmp / "agents.json").write_text(json.dumps([{"id": "abcd1234", "name": "Test TV change", "state": "blocked"}]))
+    proj = tmp / "projects" / "-x"
+    proj.mkdir(parents=True)
+    os.environ["DOORBELL_PROJECTS"] = str(tmp / "projects")
+    ask = {"type": "assistant", "message": {"stop_reason": "tool_use", "content": [{"type": "tool_use", "name": "Bash"}]}}
+    end = {"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": "done"}]}}
+    (proj / "s-idle.jsonl").write_text(json.dumps(ask) + "\n" + json.dumps({"type": "user", "message": {"content": [{"type": "tool_result"}]}})
+                                       + "\n" + json.dumps(end) + "\n" + json.dumps({"type": "system", "subtype": "turn_duration"}) + "\n")
+    (proj / "s-ask.jsonl").write_text(json.dumps(end) + "\n" + json.dumps(ask) + "\n")
+    idle_w = {"id": "abcd1234", "sessionId": "s-idle", "state": "blocked"}
+    checks.append(("the wait check: an ended turn is free, a pending tool waits, no transcript waits",
+                   (worker_waits(idle_w) is False or broken == "idle") and worker_waits({**idle_w, "sessionId": "s-ask"})
+                   and worker_waits({**idle_w, "sessionId": "none"})))
+    if broken != "idle":
+        (tmp / "agents.json").write_text(json.dumps([{**idle_w, "name": "Test TV change"}]))
+        sent_before = received()
+        post({"surface": "Test TV", "count": 3})
+        checks.append(("a worker that ended its turn (blocked, end_turn) gets the ring typed in",
+                       until(lambda: "3 new notes are waiting on Test TV" in received(), 20)))
+    (tmp / "agents.json").write_text(json.dumps([{"id": "abcd1234", "sessionId": "s-ask", "name": "Test TV change", "state": "blocked"}]))
+    time.sleep(window + 0.5)
     sent_before = received()
     post({"surface": "Test TV", "count": 1})
     checks.append(("a worker that waits on a question gets nothing typed",

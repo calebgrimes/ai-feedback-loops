@@ -39,7 +39,7 @@
  ],
  "notes": {
   "store": "browser localStorage of the app (KEY + queue, then KEY + sent)",
-  "collect": "push: the app puts the batch text in the worker's brief (claude --bg, or claude attach)"
+  "collect": "pull: collect_notes reads <app folder>/.kit/notes.json, written by the app (the app is the only writer); push: the app puts the batch text in the worker's brief"
  },
  "asks": {
   "store": "<app folder>/ask/<id>.json (tools/ask.py)",
@@ -49,7 +49,7 @@
  "done": {
   "ledger": "changes.md in the app folder (QUEUED, WORKING, NEEDS YOU, DONE, DROPPED)",
   "show": "a tilted DONE stamp on the changed part",
-  "whats_new": "WHATS_NEW entry with a demo; the tour runs after the stamp"
+  "whats_new": "WHATS_NEW entry with a demo; the tour runs after the stamp. The whats_new tool also writes <app folder>/.kit/whats-new.json (the server is the only writer); the app reads it"
  },
  "wake": {
   "method": "push",

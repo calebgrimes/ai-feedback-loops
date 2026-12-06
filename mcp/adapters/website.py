@@ -157,10 +157,5 @@ class Website(Adapter):
         write_atomic(self.ledger, "\n".join(lines))
         return {"done": ids, "status": status, "shown": "the review page stamps DONE when it reads changes.md"}
 
-    def whats_new(self, title, text):
-        r = self.unsupported("What's new tour")
-        r["message"] += " The DONE stamp shows the change."
-        return r
-
 
 ADAPTER = Website

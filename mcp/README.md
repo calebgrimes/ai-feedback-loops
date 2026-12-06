@@ -22,13 +22,16 @@ A failure comes back as a tool error with a plain sentence (`isError: true`), ne
 ## The website notes file (0.10)
 With full access, the Site Review page saves its notes to `<project>/.kit/notes.json` (`{surface, updated, notes}`, written whole, at most once in 500 ms). Each part has its real box, measured in the page frame when the person pointed. The page is the only writer of that file. `collect_notes` returns each waiting or sent note once, and writes its id to `.kit/collected.json` (the server is the only writer). The page reads that file and shows a collected note as "◐ with the worker". The page still sends its brief too, so a worker with no MCP tools works as before. If the project is a git repo, the brief asks the worker to add `.kit/` to `.gitignore`.
 
+## The What's new file
+`whats_new` appends `{id, title, text, at}` to `<project>/.kit/whats-new.json` (`{"entries": [...]}`). The server is the only writer and writes the file whole (temp file, then rename). Ids are `w1`, `w2`, and so on, and only grow. The file keeps the last 50 entries. A damaged file is a tool error, and the server does not overwrite it. The tool returns `{id, path, shown}`. The page reads the file.
+
 ## What each surface does today
 | | website | fire-tv | app |
 |---|---|---|---|
-| `collect_notes` | the notes in `<project>/.kit/notes.json` that are waiting or sent and not yet in `.kit/collected.json`, each once (see below). Without that file: the OPEN rows of `changes.md` (not DONE or DROPPED), and it changes nothing. | runs `tools/tv_notes.py collect` and reads the batch file it saves. The notes are then `sent`. | `supported: false` (stub) |
-| `ask`, `answers` | one JSON file for each question in `<review>/ask/`, the `ask.py` form; shares `ask/.seen` with `ask.py` | `tv_notes.py ask` and `answers`; `part` is a part key from a note | `supported: false` |
-| `mark_done` | sets the rows to `DONE <commit> (assumed: ...)`, and `summary` goes in Where. An unknown id changes nothing. | `tv_notes.py done <ids>`; ids must be numbers | `supported: false` |
-| `whats_new` | `supported: false` (no tour) | `supported: false` (the tour is in the app's code) | `supported: false` |
+| `collect_notes` | the notes in `<project>/.kit/notes.json` that are waiting or sent and not yet in `.kit/collected.json`, each once (see below). Without that file: the OPEN rows of `changes.md` (not DONE or DROPPED), and it changes nothing. | runs `tools/tv_notes.py collect` and reads the batch file it saves. The notes are then `sent`. | the same as website, from `<app folder>/.kit/notes.json` (the app writes it) |
+| `ask`, `answers` | one JSON file for each question in `<review>/ask/`, the `ask.py` form; shares `ask/.seen` with `ask.py` | `tv_notes.py ask` and `answers`; `part` is a part key from a note | the same as website, in `<app folder>/ask/` |
+| `mark_done` | sets the rows to `DONE <commit> (assumed: ...)`, and `summary` goes in Where. An unknown id changes nothing. | `tv_notes.py done <ids>`; ids must be numbers | the same as website, in `<app folder>/changes.md` |
+| `whats_new` | writes `<project>/.kit/whats-new.json` (see below) | `supported: false` (the tour is in the app's code, `News.java`) | writes `<app folder>/.kit/whats-new.json` |
 | state, wake | yes | yes | yes |
 
 Boxes: the protocol needs a box for each part, but the website ledger rows and the TV do not store one. Those parts get a zero box in a nominal viewport, and `part.state.box_stored` is `false`. A website note also gets the time of the collect as `created` (`created_stored: false`).
@@ -42,7 +45,7 @@ The server reads the first file that exists:
 See `surfaces.example.json`. Each surface needs `name`, `worker`, and `project`. Optional fields:
 - `id`: default, the name in lower case with dashes.
 - `adapter`: `website`, `fire-tv`, or `app`. If it is missing, a project with `tools/tv_notes.py` or a name with the word "TV" gets `fire-tv`, a name with the word "app" gets `app`, and all others get `website`.
-- `agent`: the AI name that `list_surfaces` shows (default `claude`).
+- `agent`: the AI name that `list_surfaces` shows (default `claude`). It can also be an object `{id, start, confirmed}`; see `wake` below. Codex and Gemini stay `confirmed: false` until a person tests them: [docs/help-wanted-agents.md](../docs/help-wanted-agents.md).
 - `review`: the website's review folder, where `ask/` is (default: `project`).
 - `state`: the state file (default `<project>/.kit/worker-state.md`).
 - `brief` or `brief_file`: the start brief for `wake`, as in the doorbell.
@@ -60,7 +63,7 @@ The doorbell's `token` and `allow` fields are not used here, and no tool returns
   args = ["/path/to/kit/mcp/server.py"]
   ```
 
-`wake` starts and wakes a Claude Code worker today (`claude --bg`, `claude attach`), whatever client calls the tool. The other tools do not depend on the agent.
+`wake` starts and wakes a Claude Code worker (`claude --bg`, `claude attach`), whatever client calls the tool. For a surface whose `agent` is another agent, the config needs `agent.start`: an argv list with `{brief}`, for example `{"id": "codex", "start": ["<command>", "<flags>", "{brief}"]}`. The server starts it once in the project folder, detached, and keeps its pid in `.kit/agent.pid`. A wake while it runs sends nothing (there is no attach) and starts no second copy. With no `agent.start`, `wake` is an error that names [docs/help-wanted-agents.md](../docs/help-wanted-agents.md). The other tools do not depend on the agent.
 
 ## The adapter interface
 An adapter is one file in `mcp/adapters/`. The server finds each file that sets `ADAPTER` by itself.
@@ -78,7 +81,7 @@ class Kiosk(Adapter):
 ADAPTER = Kiosk
 ```
 - `self.s` is the surface's config entry (`id`, `name`, `project`, and your own fields).
-- A method you leave out returns `{supported: false}`.
+- A method you leave out returns `{supported: false}`, except `whats_new`: the base class writes `.kit/whats-new.json`.
 - Raise `ToolError("plain sentence")` when the surface fails.
 - The server checks the inputs before it calls a method: the 25-word limit, the choices, the note id form, the commit form, and the 30-line state cap. It also owns `read_state`, `write_state`, and `wake`. An adapter does only the surface's own reads and writes.
 - Run every child process with `stdin=subprocess.DEVNULL` and captured output: the server's stdin and stdout carry the MCP messages.
