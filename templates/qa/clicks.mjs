@@ -25,7 +25,7 @@ const steps = [
   check("the hover box stays hidden after Send", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".ghost").hidden && document.getElementById("pop").hidden; })()`),
   check("one Send: the note waits, the chip counts down, and a pin shows", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && document.querySelectorAll(".pin").length === 1 && __bg.length === 0 && !document.getElementById("c-queue")`),
-  check("the notes chip is an icon with the count and the countdown, and no words", `/^◐ 1 · \\d s$/.test(document.getElementById("qSend").innerText.trim()) && !/[A-Za-z]{3,}/.test(document.getElementById("qSend").innerText)`),
+  check("the notes chip is an icon with the count, no countdown and no words", `/^◐ 1$/.test(document.getElementById("qSend").innerText.trim()) && !/[A-Za-z]{3,}/.test(document.getElementById("qSend").innerText)`),
   check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "askBtn", "qSend", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
   "wait=300",
   check("the Haiku size check runs with no tools and marks the note", `__runs.some((r) => r.startsWith("claude -p --model haiku --tools  --no-session-persistence")) && __app.notes.list()[0].size === "large"`),

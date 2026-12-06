@@ -14,7 +14,7 @@ The kit has two uses:
 
 ## The loop (60 seconds)
 1. **Point and comment.** Click the Claude spark button ("Point and comment"), then click a part of the app, drag a frame over several parts, or Shift-click a group. A click gives the part a dashed outline and a pin; a drag gives each part a select box with eight handles. A dark pill counts the parts ("1 part", "Group of 2", "4 selected"), and the comment box header names the part in plain words ("coin", "3 buttons"), not code. Send shows "◐ SENT" for about a second, the pin keeps a ◐ until the change is DONE, and then a tilted "✔ DONE" stamp lands on the changed part. The top bar shows icons only (starburst, ?, notes chip, checklist, gear); every icon has its words in its tooltip and aria-label, and Settings > Show word labels puts the words beside them. Write a note and click **Send**, or press Command+Enter (Ctrl+Enter on Windows and Linux). Plain Enter makes a new line.
-2. **The notes go by themselves.** 20 seconds after your last note, every note goes to one Claude Code background worker on your computer as one batch. Until then, click the countdown chip to edit a note, delete it, or send now. A quick Haiku check marks each note small or large, and the worker asks you before it builds a large one.
+2. **The notes go by themselves.** 15 seconds after your last note, every note goes to one Claude Code background worker on your computer as one batch. Until then, click the countdown chip to edit a note, delete it, or send now. A quick Haiku check marks each note small or large, and the worker asks you before it builds a large one.
 3. **Claude asks.** If the worker needs a choice from you, a small card opens at the bottom left of the app. Claude's arrow glides to the part it asks about, which gets an orange long-short dash outline with a light orange fill. Claude's arrow is orange and carries a small "Claude" tag; the choices are pills side by side, and the one you pick turns blue with a check. A short animation can show the idea, for example the part a little larger. You answer with a button or a few words, and the worker reads your answer at once.
 4. **The change lands live.** The worker edits the page in a git worktree, runs the checks, and looks at screenshots. An artifact app gets one publish; a Mac app reloads its window by itself.
 5. **What's new.** A short tour starts: a glowing blue ring around each new part, and Claude's arrow glides to it. ← and → move through the steps.
@@ -41,7 +41,7 @@ Use the same loop on a whole static website, not only on an app.
 4. You run `claude` once in the site's folder (to trust it; `make` prints the folder), install the artifact as an app, and allow full access. Then pick a page, point at parts, write a note, and click Send.
 5. One worker named "<site name> change" works in the site's folder. It records each note in `changes.md`, edits in a git worktree, runs the site's checks, and deploys as the folder's docs say. With full access, the page reads the site from your Mac, so each change shows at once and no republish turns full access off.
 
-![Notes wait 20 seconds in a list you can edit, then go to Claude together](docs/images/notes-list.png)
+![Notes wait 15 seconds in a list you can edit, then go to Claude together](docs/images/notes-list.png)
 
 When Claude needs a decision, it asks in the page and points at the part:
 
@@ -193,7 +193,7 @@ Mac app:
 
 ## Safety
 - **The app gets full access to your computer.** With it, the app can read and change files and run commands. Nothing asks you again before each command. Read what the app runs (the feedback code is short and marked) before you click Allow.
-- **Notes send by themselves.** 20 seconds after your last note, the app sends the notes and starts or reuses the worker with no second click. Open the list (click the chip) to stop the wait, edit, or delete. A failed send is not tried again by itself.
+- **Notes send by themselves.** 15 seconds after your last note, the app sends the notes and starts or reuses the worker with no second click. Open the list (click the chip) to stop the wait, edit, or delete. A failed send is not tried again by itself.
 - **The change worker edits your app.** It works in a git worktree and commits each change, so you can see and undo every change with git.
 - **Never let an AI click a permission dialog.** You click Allow yourself. The skills tell Claude never to click Allow, Install, or Don't Allow for you.
 - **Keep private data out of the page.** The page is the app's code. The app reads your data from your computer when it runs. Sample data for previews must be invented. Questions and answers in `ask/` stay on your computer (git ignores the folder).

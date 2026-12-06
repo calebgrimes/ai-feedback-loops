@@ -1,6 +1,6 @@
 ---
 name: new-artifact-app
-description: Build a new desktop app with feedback controls built in (Point and comment with drag select and group select, notes that go by themselves 20 s after the last one, right-click "Change this app…", a Requests list, Claude asks questions in the app, and a What's new tour with Claude's arrow). Asks for the target - a Claude artifact installed with "Install as app", or a Mac app of its own (Electron) - then interviews the person, scaffolds the app folder (intent.md, changes.md, README.md, index.html, verify.py, qa/, tools/), checks it, and publishes the artifact or starts the Mac app. Use when someone says "make me a desktop app", "build an app from an artifact", "a Mac app that…", "an app I can change by pointing at it", or runs /artifact-app-kit:new. NOT for changing an app that already exists (use app-change-worker), NOT for adding feedback controls to an existing app (use feedback-controls), and NOT for a plain web page with no desktop install.
+description: Build a new desktop app with feedback controls built in (Point and comment with drag select and group select, notes that go by themselves 15 s after the last one, right-click "Change this app…", a Requests list, Claude asks questions in the app, and a What's new tour with Claude's arrow). Asks for the target - a Claude artifact installed with "Install as app", or a Mac app of its own (Electron) - then interviews the person, scaffolds the app folder (intent.md, changes.md, README.md, index.html, verify.py, qa/, tools/), checks it, and publishes the artifact or starts the Mac app. Use when someone says "make me a desktop app", "build an app from an artifact", "a Mac app that…", "an app I can change by pointing at it", or runs /artifact-app-kit:new. NOT for changing an app that already exists (use app-change-worker), NOT for adding feedback controls to an existing app (use feedback-controls), and NOT for a plain web page with no desktop install.
 ---
 
 # New artifact app
@@ -118,7 +118,7 @@ Mac app:
 
 Both:
 1. Run `claude` once in the app folder and accept the trust question. Without it, the app cannot start its change worker ("Workspace not trusted").
-2. To ask for a change: click Point and comment, click a part (or drag a frame over parts), write a note, and click Send. The notes go 20 seconds after the last one. Or right-click and pick "Change this app…".
+2. To ask for a change: click Point and comment, click a part (or drag a frame over parts), write a note, and click Send. The notes go 15 seconds after the last one. Or right-click and pick "Change this app…".
 3. When the worker has a question, a card opens at the bottom left. Answer with a button or a few words.
 4. To make the app's tools comfortable, open the gear, then Look: pick a text size and a color theme. Reset look undoes it.
 5. Optional, for a screen with no Claude on it (a TV, a kiosk): set up the doorbell so that screen can start or wake the worker by itself. See README > Doorbell.

@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.7.0 (2026-12-05)
+- **Quieter chip, shorter wait.** The notes chip shows only "◐ 2", with no countdown in the bar (its title still says when). Notes now go 15 seconds after the last one, not 20.
+- **Better buttons.** The bar's buttons are soft white pills like the notes chip. The wrench, Requests, and Settings icons come from the Lucide set.
 - **Look settings.** The gear now has a Look group. Pick a text size (Small, Medium, Large, Extra large) and a color theme (Blue, Teal, Graphite, High contrast, Dark). It changes only the kit's own tools: the bar, the pop-ups, the comment box, the notes list, the pins, and the Claude asks card. It never changes your site or app.
 - **Saved and quick.** The choice is saved on this computer and applied before the page shows, so it does not flash. Reset look goes back to Medium and Blue.
 - **Readable in every theme.** Each theme keeps text at 4.5 to 1 contrast or better. Orange still means "needs you" in every theme.

@@ -111,6 +111,7 @@ body.labels .lb { display: inline; }
 body.pointing, body.pointing * { cursor: crosshair !important; }
 body.pointing .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
 body.pointing { user-select: none; -webkit-user-select: none; }
+#pointBtn, #reqBtn, #gearBtn, #toolBtn { background: var(--pc-surf, var(--bg)); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(16 24 40 / .06), 0 2px 8px rgb(16 24 40 / .08); justify-content: center; min-width: calc(38px * var(--ks)); min-height: calc(38px * var(--ks)); }
 #pointBtn[aria-pressed="true"] .ic path { stroke: #fff; }
 #pointBtn[aria-pressed="true"] { background: var(--pc-label); border-color: var(--pc-label); color: var(--pc-on-blue); font-weight: 700; }
 /* the hover hint */
@@ -290,10 +291,10 @@ body.touring .toast { bottom: 84px; }
   <h1 id="appName">{{APP_NAME}}</h1>
   <span class="grow"></span>
   <button class="btn ghost ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L12.00 1.80 M12 12L16.04 4.41 M12 12L20.72 6.34 M12 12L20.99 11.69 M12 12L21.36 16.98 M12 12L16.57 19.04 M12 12L12.35 21.99 M12 12L7.54 20.05 M12 12L3.10 17.56 M12 12L3.21 12.31 M12 12L3.00 7.41 M12 12L7.02 4.03" fill="none" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
-  <button class="btn ghost ibtn" id="reqBtn" type="button" aria-expanded="false" aria-label="Requests" title="Requests" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.2l1.8 1.8 3.2-3.6M13 6.5h7M4 12.2l1.8 1.8 3.2-3.6M13 12.5h7M4 18.2l1.8 1.8 3.2-3.6M13 18.5h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <button class="btn ghost ibtn" id="reqBtn" type="button" aria-expanded="false" aria-label="Requests" title="Requests" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
   <button class="btn ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
   <button class="btn ghost ibtn" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
-  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="gdBadge" hidden>0</span></button>
+  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="gdBadge" hidden>0</span></button>
 </header>
 
 <main id="main">
@@ -340,7 +341,7 @@ body.touring .toast { bottom: 84px; }
     <button class="linkbtn" id="cnBtn" type="button" hidden>Connect Claude…</button></div>
 </div>
 
-<!-- Notes that wait to send: they go by themselves 20 s after the last note. The wait stops while this list is open. -->
+<!-- Notes that wait to send: they go by themselves 15 s after the last note. The wait stops while this list is open. -->
 <div class="pop" id="qPop" role="dialog" aria-label="Notes waiting to send" hidden>
   <h3>Notes waiting to send</h3>
   <ul id="qList"></ul>
@@ -515,7 +516,7 @@ const WHATS_NEW = [
   { v: 1, name: "Change this app from inside it", date: "{{DATE}}", items: [
     { sel: "#pointBtn", title: "Point and comment", text: "Click Point and comment, then click any part of the app, write what should change, and click Send. To comment on more than one part, drag a frame over them, or hold Shift and click each one.",
       demo: [{ move: "#pointBtn" }, { ripple: true }, { say: "Click it, then click or drag over parts" }] },
-    { sel: "#qSend", title: "Notes go by themselves", text: "Your notes wait here for 20 seconds after the last one, then go to one Claude Code worker as one batch. Click to edit a note, delete it, or send now.", hint: "(This shows after you send a note.)" },
+    { sel: "#qSend", title: "Notes go by themselves", text: "Your notes wait here for 15 seconds after the last one, then go to one Claude Code worker as one batch. Click to edit a note, delete it, or send now.", hint: "(This shows after you send a note.)" },
     { sel: "#askBtn", title: "Claude asks", text: "When the worker has a question, a small card opens at the bottom left. Claude's arrow goes to the part it is about, which gets a dashed orange outline. Answer with a button or a few words.", hint: "(This shows when Claude has a question.)" },
     { sel: "#reqBtn", title: "Requests", text: "Requests lists every change you asked for and its state, from changes.md in the app's folder." },
     { sel: "#themeSel", title: "Theme and text size", text: "⚙ sets the theme and the text size. It also has What's new, the Guide, and Change this app….", needs: "settings" },
@@ -524,7 +525,7 @@ const WHATS_NEW = [
 const GUIDE = [
   { id: "change", title: "Change this app", steps: [
     { sel: "#pointBtn", title: "Point at a part", text: "Click Point and comment, click a part of the app, write what should change, and click Send. Drag a frame, or Shift-click, to pick a group of parts." },
-    { sel: "#qSend", title: "Your notes wait 20 seconds", text: "Notes go to one Claude Code worker 20 seconds after the last one. Click here first to edit or delete a note. A quick check marks each note small or large.", hint: "(This shows after you send a note.)" },
+    { sel: "#qSend", title: "Your notes wait 15 seconds", text: "Notes go to one Claude Code worker 15 seconds after the last one. Click here first to edit or delete a note. A quick check marks each note small or large.", hint: "(This shows after you send a note.)" },
     { sel: "#reqBtn", title: "Follow your requests", text: "Requests shows each change with a shape and a word: ○ QUEUED, ◐ WORKING, ◆ NEEDS YOU, ✔ DONE." },
   ] },
   { id: "asks", title: "When Claude asks", steps: [
@@ -817,7 +818,7 @@ function sentNote(id) { toast(`✔ Sent to the change worker ${id}. Watch it wit
 // The waiting notes (saved). There is no queue button: Send adds a note here and starts a 20-second wait.
 // Each new note starts the wait again. When it ends, every note goes to the worker as ONE batch.
 // The wait stops while the list, the comment box, or the Change dialog is open. Click the chip to edit, delete, or send now.
-window.__app.sendWait = 20000; // tests make it shorter
+window.__app.sendWait = 15000; // tests make it shorter
 let queue = load("queue", []);
 queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : [];
 let due = 0, sending = false, held = false;
@@ -840,7 +841,7 @@ function paintChip() {
   c.hidden = !n; if (!n) return;
   const s = Math.max(0, Math.ceil((due - Date.now()) / 1000));
   const t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${s} s`; // the words: title and aria-label
-  const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n} · ${s} s`;       // the bar shows only the shape and the numbers
+  const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n}`;       // the bar shows only the shape and the numbers
   if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(...(short[0] === "◐" ? [el("b", null, "◐"), short.slice(1)] : [short])); c.replaceChildren(qt, el("span", "lb", "Notes")); } // the ◐ is orange
 }
 function sendTick() {

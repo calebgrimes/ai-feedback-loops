@@ -33,6 +33,7 @@ main{position:relative;flex:1;min-height:0}
 #thl{box-sizing:border-box;position:fixed;pointer-events:none;border:2px dashed var(--bad);border-radius:6px;background:#B84F000f;display:none;z-index:35}
 #thl.low::after{top:auto;bottom:-22px}
 #thl::after{content:"Tool note";position:absolute;left:-2px;top:-22px;font:700 calc(11px*var(--ks))/calc(16px*var(--ks)) var(--sans);background:var(--bad);color:var(--on);border-radius:8px;padding:0 7px;white-space:nowrap}
+#pointBtn,#toolBtn,#tChip,#askBtn,#reqBtn,#gearBtn{background:var(--surf);border:1px solid var(--line);box-shadow:0 1px 2px #1018280f,0 2px 8px #10182814;justify-content:center;min-width:calc(38px*var(--ks));min-height:calc(38px*var(--ks))}
 #toolBtn[aria-pressed="true"],#toolBtn[aria-pressed="true"]:hover{background:var(--bad);border-color:var(--bad);color:var(--on)}
 .pop.pcbox.tool{outline:2px dashed var(--bad);outline-offset:2px}.pop.pcbox.tool .hd b{color:var(--bad)}
 /* Point and comment: the look of the reel film (sizes are the film's divided by about 2.4). The parts inside the page copy are styled by DOC_CSS below. */
@@ -114,13 +115,13 @@ main{position:relative;flex:1;min-height:0}
   <label for="page">Page</label>
   <select id="page"></select>
   <button class="btn ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L12.00 1.80 M12 12L16.04 4.41 M12 12L20.72 6.34 M12 12L20.99 11.69 M12 12L21.36 16.98 M12 12L16.57 19.04 M12 12L12.35 21.99 M12 12L7.54 20.05 M12 12L3.10 17.56 M12 12L3.21 12.31 M12 12L3.00 7.41 M12 12L7.02 4.03" fill="none" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
-  <button class="btn ibtn" id="toolBtn" type="button" aria-pressed="false" aria-label="Comment on this tool" title="Comment on this tool"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5.2L9.4 21.8a2.1 2.1 0 0 1-3-3L16.7 8.5A4 4 0 0 0 14.7 6.3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(12 12) scale(.92) translate(-12 -12)"/></svg><span class="lb">Tool note</span></button>
+  <button class="btn ibtn" id="toolBtn" type="button" aria-pressed="false" aria-label="Comment on this tool" title="Comment on this tool"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Tool note</span></button>
   <button class="btn ibtn" id="tChip" type="button" aria-expanded="false" aria-controls="tPop" hidden></button>
   <button class="btn primary ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
   <span class="sp"></span>
   <button class="btn ibtn" id="askBtn" type="button" aria-expanded="false" aria-controls="askPanel" aria-label="Claude asks" title="Claude asks: questions from the change worker" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
-  <button class="btn ibtn" id="reqBtn" type="button" aria-expanded="false" aria-controls="reqPop" aria-label="Requests" title="Requests"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.2l1.8 1.8 3.2-3.6M13 6.5h7M4 12.2l1.8 1.8 3.2-3.6M13 12.5h7M4 18.2l1.8 1.8 3.2-3.6M13 18.5h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
-  <button class="btn ibtn" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="gearPop"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Settings</span></button>
+  <button class="btn ibtn" id="reqBtn" type="button" aria-expanded="false" aria-controls="reqPop" aria-label="Requests" title="Requests"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <button class="btn ibtn" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="gearPop"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Settings</span></button>
 </header>
 <main><iframe id="view" title="Site page"></iframe><div id="hl"></div></main>
 <div id="thl" aria-hidden="true"></div>
@@ -162,7 +163,7 @@ main{position:relative;flex:1;min-height:0}
 <script>
 // Site Review (artifact-app-kit): copies of a static site's pages, published beside this page under site/,
 // shown in a same-origin frame so Point and comment can reach every part. Send puts a note in a waiting list;
-// 20 s after the last note the list goes to ONE Claude Code worker in the site's folder. Requests reads changes.md there.
+// 15 s after the last note the list goes to ONE Claude Code worker in the site's folder. Requests reads changes.md there.
 // The worker asks questions through files in the review folder (ask.py); the Claude asks card answers them.
 // scripts/site_review.py fills the SITE line. name: the site; dir: the folder the worker works in (changes.md lives there);
 // site: the served folder; review: this page's folder; pages: [path, title]; top: top-level names for the link rewrite.
@@ -525,10 +526,10 @@ async function sentTick() {
 setInterval(sentTick, 1000);
 
 // ---- the waiting notes ------------------------------------------------------------
-// There is no queue button. Send puts a note here; 20 s after the last note the list goes as ONE batch.
+// There is no queue button. Send puts a note here; 15 s after the last note the list goes as ONE batch.
 // The wait stops while the list or the comment box is open. A page may start Claude Code only after a click gave it
 // full access, so until then the chip asks for that one click ("● Click to send"). After that, notes go by themselves.
-window.__review = { sendWait: 20000, stuckAfter: 600000 }; // tests make them shorter
+window.__review = { sendWait: 15000, stuckAfter: 600000 }; // tests make them shorter
 let queue = load("queue", []); queue = Array.isArray(queue) ? queue.map(cleanNote).filter(Boolean) : [];
 numberAll();
 let due = 0, sending = false, held = false, needClick = false;
@@ -547,7 +548,7 @@ function paintChip() {
   c.hidden = !n && !stuck; if (c.hidden) return;
   if (!n) { const t = `◐ ${stuck} sent note${stuck === 1 ? "" : "s"} wait for DONE`; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, "◐"), ` ${stuck}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; } // a note that waited too long shows the chip, so ✕ Clear can be reached
   const s = Math.max(0, Math.ceil((due - Date.now()) / 1000)), t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
-  const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : needClick ? `● ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n} · ${s} s`; // the bar shows only the shape and the numbers; the words are the title
+  const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : needClick ? `● ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n}`; // the bar shows only the shape and the numbers; the words are the title
   c.ariaLabel = `Notes, ${n} ${sending ? "sending" : held ? "not sent" : needClick ? "waiting, click to send" : "waiting"}`; // no countdown in the label: a screen reader would read it every second
   if (c.title !== t) { c.title = t; const qt = el("span", "qt"); qt.append(...(short[0] === "◐" ? [el("b", null, "◐"), short.slice(1)] : [short])); c.replaceChildren(qt, el("span", "lb", "Notes")); } // the ◐ is orange
 }
