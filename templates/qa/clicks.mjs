@@ -265,10 +265,10 @@ const BREAKS = [
   [':root[data-kt="teal"] {', ':root[data-kt="tealx"] {', LOOK_NAMES.vars],
   [':root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0;', ':root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #5A6470;', LOOK_NAMES.contrast],
   ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
-  ['$("lookReset").onclick = () => { look = { size: "s", pt: 13, theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
+  ['$("lookReset").onclick = () => { look = { ...LOOK_DEF }; $("lblChk").checked = false; $("lblChk").onchange(); applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
   ['$("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };', '$("lookPtUp").onclick = () => {};', LOOK_NAMES.pt],
   ['PT_MAX = 24, clampPt', 'PT_MAX = 999, clampPt', LOOK_NAMES.pt],
-  ['let look = { size: "s", pt: 13, theme: "blue" }; // no saved choice', 'let look = { size: "m", pt: 15, theme: "blue" }; // no saved choice', LOOK_NAMES.def],
+  ['let look = { ...LOOK_DEF };', 'let look = { ...LOOK_DEF, pt: 15 };', LOOK_NAMES.def],
   ['const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt))', 'const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (false', LOOK_NAMES.ptReload],
   [':root, main {\n  --app-bg', ':root {\n  --app-bg', LOOK_NAMES.app],
   // 0.11
@@ -288,6 +288,22 @@ const BREAKS = [
   ["sleep(__app.quickWait).then(() => null)", "new Promise(() => {})", QUICK_NAMES.slow],
   ['try { localStorage.setItem("kit.agent", a); } catch {} paintMark();', "paintMark();", QUICK_NAMES.marks],
   ["(a.model && !model)", "false", QUICK_NAMES.agent],
+  // 0.12 (BREAK_FROM = the index of the first of these fifteen)
+  [':root[data-kh="0"]{--ksh:none}', ':root[data-kh="0"]{--kshx:none}', LOOK_NAMES.shadow],
+  ['data-km="0"] :is(', 'data-km="9"] :is(', LOOK_NAMES.motion],
+  [':root[data-ko="1"]{--kbd:2px solid var(--ink)}', ':root[data-ko="1"]{--kbd:1px solid var(--ink)}', LOOK_NAMES.outline],
+  [':root[data-kb="square"]{--krs:0px}', ':root[data-kb="square"]{--krs:9px}', LOOK_NAMES.styles],
+  ["min-width: calc(38px * var(--ks) * var(--kb, 1)); min-height: calc(38px * var(--ks) * var(--kb, 1))", "min-width: calc(38px * var(--ks)); min-height: calc(38px * var(--ks))", LOOK_NAMES.bsize],
+  [".bar .btn { border-radius: var(--kr, var(--krs, 999px)); }", ".bar .btn { border-radius: 999px; }", LOOK_NAMES.round],
+  ["gap: calc(8px * var(--kd, 1)) calc(10px * var(--kd, 1));", "gap: 8px 10px;", LOOK_NAMES.space],
+  ["padding: calc(10px * var(--kp, 1)) 16px;", "padding: 10px 16px;", LOOK_NAMES.barh, [["min-height: calc(52px * var(--kp, 1));", "min-height: 52px;"]]],
+  ["for (const v of ACCENT_VARS) S.setProperty(v, look.accent);", "", LOOK_NAMES.accent],
+  ["look.shadow = l.shadow !== false;", "look.shadow = true;", LOOK_NAMES.persist],
+  ["look = { ...LOOK_DEF }; $(\"lblChk\").checked = false;", "look = { ...LOOK_DEF, accent: look.accent }; $(\"lblChk\").checked = false;", LOOK_NAMES.reset2],
+  ["look.motion = l.motion !== false;", "look.motion = !!l.motion;", LOOK_NAMES.old],
+  ['S.setProperty("--kon", on);', 'S.setProperty("--kon", on); document.getElementById("starter").style.color = look.accent;', LOOK_NAMES.ctlApp],
+  ['id="kbSize" min="80" max="140" step="5" aria-label="Button size"', 'id="kbSize" min="80" max="140" step="5"', LOOK_NAMES.names],
+  ["overflow-y:auto;overscroll-behavior:contain", "overflow-y:visible;overscroll-behavior:contain", LOOK_NAMES.scroll],
 ];
 const desk = (extra) => { try { return execFileSync("node", [join(here, "desk.mjs"), ...extra, "--hash", "qa", ...steps], { encoding: "utf8" }); } catch (e) { return String(e.stdout || "") + String(e.message || e); } };
 if (process.argv.includes("--break")) {

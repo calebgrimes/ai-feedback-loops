@@ -81,7 +81,7 @@ try {
   await cdp("Page.navigate", { url: (url || "file://" + file) + (hash ? "#" + hash : "") });
   await sleep(1200);
   const mouse = async (x, y, button = "left") => { for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1 }); };
-  const center = (js) => ev(`(() => { const e = ${js}; if (!e) return null; const r = ${RECT}(e); return r.width && r.height ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+  const center = (js) => ev(`(() => { const e = ${js}; if (!e) return null; if (e.closest(".pop")) e.scrollIntoView({ block: "nearest" }); const r = ${RECT}(e); return r.width && r.height ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
   for (const step of steps) {
     const eq = step.indexOf("="), name = eq < 0 ? step : step.slice(0, eq), val = eq < 0 ? "" : step.slice(eq + 1);
     if (name === "shot") { const r = await cdp("Page.captureScreenshot", { format: "png" }); writeFileSync(val, Buffer.from(r.data, "base64")); console.log("✔ shot " + val); }

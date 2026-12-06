@@ -62,7 +62,7 @@ When the worker needs a decision, it asks in the page and points at the part:
 
 ![A tool note on the notes chip, with the wrench on](docs/images/tool-note.png)
 
-**Look.** Open the gear, then Look, to make the tool comfortable: pick a text size (Small to Extra large) and a color theme (Blue, Teal, Graphite, High contrast, or Dark). It changes only the kit's own tools, never your site, and Reset look undoes it. The app template has the same Look group.
+**Look.** Open the gear to get the control panel, in five sections: Text (size as a number, a slider, or four presets), Buttons (style: Soft pill, Outline, Filled, Square, Ghost; size and roundness sliders; switches for word labels and shadows), Color (five themes, plus your own accent color), Layout (spacing and bar height sliders), and Behavior (switches for motion and high contrast outlines, and the AI agent). Every control shows at once and is saved on this computer. It changes only the kit's own tools, never your site or your app, and Reset look puts every control back. The app template has the same panel.
 
 | | App | Website |
 |---|---|---|
