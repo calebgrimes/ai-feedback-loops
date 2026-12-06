@@ -929,6 +929,7 @@ function humanName(e) {
 }
 // A short CSS selector that finds a part again later (an id, or a path of child positions). The pins and the DONE stamp use it.
 function selOf(e) {
+  if (e === document.documentElement) return "html"; if (e === document.body) return "body";
   const path = [];
   let n = e;
   for (; n && n !== document.body && n.parentElement; n = n.parentElement) {
