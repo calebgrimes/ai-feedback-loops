@@ -29,6 +29,7 @@ The loop does not depend on one AI. The worker can be Claude Code, OpenAI Codex 
 - The point button shows that agent's mark (`claude-spark`, `codex`, `gemini`, or `generic`), so the person sees who will do the work.
 - The brief text is the same for every agent. Only the start and wake commands change.
 - `agent.confirmed` is `false` until someone runs the templates end to end with that agent.
+- `agent.quick` (optional) names the quick step of the Wait stage: `cli`, an `args` template with `{prompt}` and `{model}`, a `model`, and its own `confirmed`. An empty `model` means the surface has no small model for that agent, so it skips the quick step.
 
 What is known today:
 | Agent | Start | Wake a running worker | Status |
@@ -36,6 +37,8 @@ What is known today:
 | Claude Code | `claude --bg -n {worker} {brief}` in the project folder | `claude attach {session}`, then a bracketed paste of the line and Enter | Used by all three surfaces |
 | Gemini CLI | TO CONFIRM. Its help shows `-p` (headless prompt), `--session-id`, `--resume`, `-w` (worktree). It shows no named background session. | TO CONFIRM (`--resume` with `-p` is a candidate) | Not tried |
 | Codex CLI | TO CONFIRM | TO CONFIRM | Not installed on the test computer |
+
+Quick step by agent (0.8): Claude Code `claude -p --model haiku --tools "" ...` (used by Site Review and the app). Gemini CLI `gemini -p {prompt} -m {model} -o json`, with no default model: the CLI's own source (0.66.0) has a `flash-lite` alias and a `gemini-2.5-flash-lite` name, but nobody ran them end to end, so the surface skips the quick step until the page maker sets a model. Codex CLI: TO CONFIRM, skipped.
 
 ## Stage 1: Sense
 **Purpose.** The person shows the part they mean, on the surface, with no code words.
@@ -63,7 +66,7 @@ What is known today:
 | Store | `localStorage` | `localStorage` | the app's settings file |
 | Id | a note number | none (list order) | an integer |
 | State | in `queue`, then in `sent` | in `queue`, then in `sent` | `wait`, `sent` |
-| Size hint | small or large (a quick model call) | small or large | none |
+| Size hint | small or large (one quick call for each batch) | small or large | none |
 
 **The protocol picks:** a string id unique in the surface, and one status word list for the whole life of a note: `waiting`, `sent`, `working`, `done`, `dropped`. The ledger's NEEDS YOU is a `working` note with an open question.
 
@@ -72,14 +75,16 @@ What is known today:
 
 **Required data.** `debounce_seconds` in the manifest (the protocol value is 20), and `pause_while` (the open views that stop the wait).
 
-**Rules.** The wait MUST start again at each new note. The wait MUST stop while the person is in a sensor view (point mode, the comment box, the notes list, a note in edit). When the wait ends, every waiting note goes as one batch, large notes first. The surface MUST show the wait (a chip with a count and the seconds). The notes list MUST offer edit, delete, delete all, and send now. A failed send keeps the notes and MUST NOT try again by itself.
+**Rules.** The wait MUST start again at each new note. The wait MUST stop while the person is in a sensor view (point mode, the comment box, the notes list, a note in edit), and the full wait starts again when the person leaves it. When the wait ends, every waiting note goes as one batch, large notes first.
+
+**The quick step (optional).** When the wait ends, the surface MAY make ONE small-model call for the whole batch (not one for each note). The input is each waiting note: its number, its text, and the plain names of its parts. The output is JSON only: `{"notes":[{"n":1,"size":"small"}],"groups":[[1,3],[2]]}`. The surface validates it strictly: every note exactly once in `notes`, a size of `small` or `large`, and every note exactly once in `groups`. On any error, a wrong answer, a missing model, or more than 8 s, the batch goes ungrouped with no sizes. The quick step MUST NOT block a send. The brief then lists the notes by group ("Group A: notes 1 and 3 belong together; make one change."), large groups first, and a (large) group gets one question first. The surface MUST show the wait (a chip with a count and the seconds). The notes list MUST offer edit, delete, delete all, and send now. A failed send keeps the notes and MUST NOT try again by itself.
 
 | | Website | App | TV |
 |---|---|---|---|
 | Wait | 15 s | 15 s | 20 s |
-| Pause | list, comment box, an edit | list, comment box, Change dialog | point mode only |
+| Pause | point mode, list, comment box, an edit | point mode, list, comment box, Change dialog | point mode only |
 
-**The protocol picks:** 15 s (a surface may set its own), and a pause for every sensor view. The TV pauses only for point mode today.
+**The protocol picks:** 15 s (a surface may set its own), and a pause for every sensor view (the website and the app pause for all of them since 0.8). The TV pauses only for point mode today.
 
 Do not mix this wait with the doorbell's 30 s window. The 15 s wait merges notes on the surface. The 30 s window merges rings at the doorbell.
 

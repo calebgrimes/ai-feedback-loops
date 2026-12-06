@@ -42,7 +42,7 @@ main{position:relative;flex:1;min-height:0}
 .ibtn .ic{width:18px;height:18px;flex:none}
 .ibtn .qm{font:800 calc(17px*var(--ks))/1 var(--sans)}
 .lb{display:none}body.labels .lb{display:inline}
-#pointBtn[aria-pressed="true"] .ic path{stroke:#fff}
+#pointBtn[aria-pressed="true"] .ic path{stroke:#fff}#pointBtn .ic path.f{stroke:none}#pointBtn[aria-pressed="true"] .ic path.f{fill:#fff}
 #pointBtn[aria-pressed="true"]{background:var(--pc-label);border-color:var(--pc-label)}
 #qSend,#qSend.primary{background:var(--surf);color:var(--ink);border-color:var(--line);font-weight:700;box-shadow:0 4px 12px #03081426;transform-origin:0 50%}
 #qSend b{color:var(--pc-wait);font-weight:800}
@@ -102,7 +102,7 @@ main{position:relative;flex:1;min-height:0}
 .pop.pcbox .btn.rnd{width:calc(34px*var(--ks));height:calc(34px*var(--ks))}body.labels .pop.pcbox .btn.rnd{width:auto}
 .look{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.look legend{padding:0;font-weight:700}
 .look .grp{display:flex;flex-wrap:wrap;gap:6px}.look .btn{padding:4px 10px}
-.look .sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;margin-right:6px;vertical-align:-2px}
+.look .agl{font-weight:700;align-self:center;margin-right:2px}.look .sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;margin-right:6px;vertical-align:-2px}
 :root[data-kt="teal"]{--accent:#00695C;--good:#00695C;--pc-blue:#00897B;--pc-label:#00695C;--pc-field:#F2FAF8}
 :root[data-kt="graphite"]{--accent:#3D4852;--good:#3D4852;--pc-blue:#5B6672;--pc-label:#3D4852;--pc-ink:#1B1F24;--pc-field:#F5F6F7}
 :root[data-kt="hc"]{--bg:#fff;--ink:#000;--muted:#000;--line:#000;--card:#fff;--accent:#000;--good:#000;--pc-blue:#000;--pc-label:#000;--pc-ink:#000;--pc-quiet:#000;--pc-ph:#444;--pc-field:#fff;--pc-gb:#000;--pc-gt:#000;--pc-hi:#fff;--pc-wait:#8A3B00;--pc-waitb:#8A3B00}
@@ -146,6 +146,7 @@ main{position:relative;flex:1;min-height:0}
   <fieldset class="look"><legend>Look</legend>
     <div class="grp" role="group" aria-label="Text size" id="lookSize"></div>
     <div class="grp" role="group" aria-label="Colors" id="lookTheme"></div>
+    <div class="grp" role="group" aria-label="AI" id="lookAgent"><span class="agl">AI</span></div>
     <button class="linkbtn" id="lookReset" type="button">Reset look</button>
   </fieldset>
 </div>
@@ -527,21 +528,28 @@ setInterval(sentTick, 1000);
 
 // ---- the waiting notes ------------------------------------------------------------
 // There is no queue button. Send puts a note here; 15 s after the last note the list goes as ONE batch.
-// The wait stops while the list or the comment box is open. A page may start Claude Code only after a click gave it
+// The wait stops while Point is on, the comment box or the list is open, or a note is in edit; the full wait starts again when the person stops. A page may start Claude Code only after a click gave it
 // full access, so until then the chip asks for that one click ("● Click to send"). After that, notes go by themselves.
-window.__review = { sendWait: 15000, stuckAfter: 600000 }; // tests make them shorter
+window.__review = { sendWait: 15000, stuckAfter: 600000, quickWait: 8000 }; // tests make them shorter
 let queue = load("queue", []); queue = Array.isArray(queue) ? queue.map(cleanNote).filter(Boolean) : [];
 numberAll();
 let due = 0, sending = false, held = false, needClick = false;
-function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note marked (large) is a large change. Before you build it, ask the person one question in the page (ask.py, with --point) that names your plan, and wait for the answer." : ""; }
-function queueText(q) {
-  const list = q.slice().sort((a, b) => (b.size === "large") - (a.size === "large"));
-  return `Batch of ${q.length} change request${q.length > 1 ? "s" : ""} for ${SITE.name}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n`
-    + list.map((x, i) => `${i + 1}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`).join("\n\n") + largeRule(list);
+function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note or group marked (large) is a large change. Before you build it, ask the person one question in the page (ask.py, with --point) that names your plan, and wait for the answer." : ""; }
+const noteLine = (x, n) => `${n}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`;
+function queueText(q, plan) { // plan (from the quick step) groups the notes; with no plan the list goes as it is, large first
+  const head = `Batch of ${q.length} change request${q.length > 1 ? "s" : ""} for ${SITE.name}`;
+  if (!plan) {
+    const list = q.slice().sort((a, b) => (b.size === "large") - (a.size === "large"));
+    return `${head}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n` + list.map((x, i) => noteLine(x, i + 1)).join("\n\n") + largeRule(list);
+  }
+  const big = (g) => g.some((n) => q[n - 1].size === "large");
+  const gs = plan.groups.map((g, i) => [g, i]).sort((a, b) => big(b[0]) - big(a[0]) || a[1] - b[1]).map((e) => e[0]);
+  return `${head}, in groups, large groups first:\n\n` + gs.map((g, i) => `Group ${i < 26 ? String.fromCharCode(65 + i) : i + 1}${big(g) ? " (large)" : ""}: `
+    + (g.length > 1 ? `notes ${g.slice(0, -1).join(", ")} and ${g.at(-1)} belong together; make one change.` : `note ${g[0]}.`) + "\n\n" + g.map((n) => noteLine(q[n - 1], n)).join("\n\n")).join("\n\n") + largeRule(q);
 }
 function saveQueue() { save("queue", queue); renderQueue(); drawPins(); }
 const arm = () => { due = queue.length ? Date.now() + window.__review.sendWait : 0; needClick = false; paintChip(); };
-const waitStops = () => !$("qPop").hidden || !$("pop").hidden || !!$("qList").querySelector("textarea"); // an open edit holds the timer, so the old text never goes
+const waitStops = () => pointing || !$("qPop").hidden || !$("pop").hidden || !!$("qList").querySelector("textarea"); // an open edit holds the timer, so the old text never goes
 const waiting = () => sent.filter((x) => !x.done); // sent notes that wait for DONE (the popover lists them, each with ✕ Clear)
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`, stuck = waiting().filter((x) => Date.now() - x.b > window.__review.stuckAfter).length;
@@ -557,11 +565,11 @@ function sendTick() {
   if (due && !sending && Date.now() >= due) { if (ready) sendAll(); else { due = 0; needClick = true; } }
   paintChip();
 }
-async function sendAll() { // 0.4.1: every note is sized before it goes, even one added before full access // one send at a time; a failed send holds the notes and does not try again by itself
+async function sendAll() { // 0.8: one quick call sizes and groups the batch just before it goes // one send at a time; a failed send holds the notes and does not try again by itself
   if (sending || !queue.length) return;
   const q = queue.slice(); sending = true; due = 0; needClick = false; $("qErr").textContent = ""; paintChip();
   try {
-    await connect(); await Promise.all(q.map(sizeOf)); const st = await ledgerStat().catch(() => ({ done: 0 })); const id = await startChange(queueText(q));
+    await connect(); const plan = await quickStep(q); if (plan) q.forEach((x, i) => { x.size = plan.size[i]; }); const st = await ledgerStat().catch(() => ({ done: 0 })); const id = await startChange(queueText(q, plan));
     const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done }))); save("sent", sent); // the pins keep ◐ until DONE
     queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); if (!queue.length) shut($("qPop")); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qSend")); }
@@ -584,7 +592,7 @@ function renderQueue() {
     rm.onclick = () => { queue.splice(i, 1); saveQueue(); };
     ed.onclick = () => {
       const ta = li.querySelector("textarea");
-      if (ta) { const v = ta.value.trim(); if (v && v !== x.text) { x.text = v; x.size = null; sizeOf(x); } saveQueue(); return; }
+      if (ta) { const v = ta.value.trim(); if (v && v !== x.text) { x.text = v; x.size = null; } saveQueue(); return; }
       const box = el("textarea"); box.value = x.text; box.setAttribute("aria-label", `Note ${i + 1}`);
       txt.firstChild.replaceWith(box); ed.textContent = "Save"; box.focus();
     };
@@ -592,14 +600,55 @@ function renderQueue() {
   }), ...sentLis);
   paintChip();
 }
-// A quick model (Haiku) marks each note small or large. No tools, settings or MCP servers. It runs only after full access;
-// if it fails, the note goes with no mark. shortcut: no time limit on the call; upgrade if a slow call holds a process open.
-async function sizeOf(x) {
-  if (!ready || !CLAUDE || x.size) return;
-  const prompt = `You sort change requests for a website. Answer with JSON only: {"size":"small"} or {"size":"large"}.\nsmall: one tweak to one part (text, size, color, place, or one link).\nlarge: a new page or section, a change to many parts or pages, or to how the site works.\n\nPointed at: ${String(x.where || "(nothing)").slice(0, 400)}\nRequest: ${x.text.slice(0, 1500)}`;
-  const r = await run(CLAUDE, ["-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "", prompt]).catch(() => null);
-  const m = (r?.out || "").match(/"size"\s*:\s*"(small|large)"/);
-  if (m && queue.includes(x)) { x.size = m[1]; if ($("qList").querySelector("textarea")) save("queue", queue); else saveQueue(); }
+// ---- the agent mark and the quick step (0.8) ---------------------------------------------------------------------
+// The AI setting picks the point button's mark and the quick step. The person's choice (saved) wins; the page maker may set
+// data-agent on <html> for the first choice; the default is claude. The worker start command is still Claude only.
+const AGENTS = [["claude", "Claude"], ["codex", "Codex"], ["gemini", "Gemini"], ["other", "Other"]];
+const f20 = (p, fill, k = .8333) => `<g transform="translate(${12 - 12 * k} ${12 - 12 * k}) scale(${k})"><path class="f" fill="${fill}" d="${p}"/></g>`; // the brand files fill all 24 units; Lucide strokes fill about 20, so k shrinks them; the thin Gemini star keeps k = 1
+const MARKS = { // Simple Icons (CC0) for openai and googlegemini; the Claude spark and the neutral sparkle are drawn here
+  claude: `<path d="M12 12L12.00 1.80 M12 12L16.04 4.41 M12 12L20.72 6.34 M12 12L20.99 11.69 M12 12L21.36 16.98 M12 12L16.57 19.04 M12 12L12.35 21.99 M12 12L7.54 20.05 M12 12L3.10 17.56 M12 12L3.21 12.31 M12 12L3.00 7.41 M12 12L7.02 4.03" fill="none" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/>`,
+  codex: f20("M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z", "currentColor"),
+  gemini: f20("M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81", "#4285F4", 1),
+  other: `<path d="M12 3C12 8.5 14 10 21 12C14 14 12 15.5 12 21C12 15.5 10 14 3 12C10 10 12 8.5 12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`,
+};
+// One row for each agent. {prompt} and {model} fill in. null = TO CONFIRM: that agent skips the quick step.
+// gemini needs a model name: the page maker sets data-quick-model on <html>. With no name, the quick step is skipped.
+const QUICK = {
+  claude: { cmd: "claude", args: ["-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "", "{prompt}"] },
+  gemini: { cmd: "gemini", args: ["-p", "{prompt}", "-m", "{model}", "-o", "json"], model: true },
+  codex: null,
+};
+const agentOf = () => { let a = null; try { a = localStorage.getItem("kit.agent"); } catch {} if (!AGENTS.some((x) => x[0] === a)) a = document.documentElement.dataset.agent; return AGENTS.some((x) => x[0] === a) ? a : "claude"; };
+function paintMark() {
+  const a = agentOf(); $("pointBtn").querySelector(".ic").innerHTML = MARKS[a]; $("pointBtn").dataset.agent = a;
+  for (const b of document.querySelectorAll("[data-ag]")) b.setAttribute("aria-pressed", String(b.dataset.ag === a));
+}
+window.__review.agent = agentOf;
+function setAgent(a) { try { localStorage.setItem("kit.agent", a); } catch {} paintMark(); }
+// Wrong or partial answers return null. A valid answer lists every note once in notes (size small or large) and once in groups.
+function parseQuick(out, n) {
+  try {
+    let s = String(out || ""); try { const w = JSON.parse(s); if (typeof w?.response === "string") s = w.response; } catch {} // gemini -o json wraps the answer
+    const j = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1));
+    const once = (l) => Array.isArray(l) && l.length === n && new Set(l).size === n && l.every((v) => Number.isInteger(v) && v >= 1 && v <= n);
+    if (!Array.isArray(j.notes) || !once(j.notes.map((x) => x?.n)) || !j.notes.every((x) => x.size === "small" || x.size === "large")) return null;
+    if (!Array.isArray(j.groups) || !j.groups.every((g) => Array.isArray(g) && g.length) || !once(j.groups.flat())) return null;
+    const size = []; j.notes.forEach((x) => { size[x.n - 1] = x.size; });
+    return { size, groups: j.groups.map((g) => g.slice().sort((a, b) => a - b)) };
+  } catch { return null; }
+}
+const plainParts = (x) => String(x.where || "").split(" + ").map((p) => (p.match(/"([^"]+)"/) || [])[1] || p.replace(/^.*?<(\w+)[^>]*>.*$/, "$1")).join(", ").slice(0, 200) || "(nothing)";
+// One small-model call for the whole batch, when the wait ends. It never blocks a send: on an error, a wrong answer, no quick
+// model, or more than quickWait ms, the batch goes ungrouped with no sizes. shortcut: a slow call keeps running after we stop
+// waiting for it; upgrade if that holds a process open.
+async function quickStep(q) {
+  const a = QUICK[agentOf()], model = document.documentElement.dataset.quickModel || "";
+  if (!a || !ready && CLAUDE || (a.model && !model)) return null;
+  const prompt = `You sort change requests for a website. Answer with JSON only, no other words: {"notes":[{"n":1,"size":"small"},{"n":2,"size":"large"}],"groups":[[1],[2]]}.\nsmall: one tweak to one part (text, size, color, place, or one link).\nlarge: a new page or section, a change to many parts or pages, or to how the site works.\nList every note once in notes. Put notes in one group only when ONE change can do them all (the same part or the same idea). Every note is in exactly one group.\n\n`
+    + q.map((x, i) => `Note ${i + 1}\nParts: ${plainParts(x)}\nRequest: ${x.text.slice(0, 1000)}`).join("\n\n");
+  const args = a.args.map((s) => s.replace("{prompt}", () => prompt).replace("{model}", () => model));
+  const r = await Promise.race([run(a.cmd === "claude" ? CLAUDE : a.cmd, args), sleep(__review.quickWait).then(() => null)]).catch(() => null);
+  return parseQuick(r?.out, q.length);
 }
 
 // ---- the change worker ----------------------------------------------------------
@@ -685,7 +734,7 @@ async function connect() {
   if (st !== "granted") st = (await D.permissions.request(["full-access"]).catch(() => ({})))["full-access"];
   if (st !== "granted") throw new Error("Full access is off, so the page cannot start Claude Code. Use Copy all instead.");
   HOME = await D.os.homedir().catch(() => "~"); CLAUDE = await findClaude().catch(() => null); ready = true;
-  queue.forEach(sizeOf); askPoll(); setInterval(askPoll, 1000);
+  askPoll(); setInterval(askPoll, 1000);
   if (!pointing) go(page); // show the page from this Mac from now on
   return true;
 }
@@ -896,6 +945,8 @@ for (const [k, name] of LOOK_SIZES) { const b = el("button", "btn", name); b.typ
 for (const [k, name, c] of LOOK_THEMES) { const b = el("button", "btn"); b.type = "button"; b.dataset.lt = k; const sw = el("span", "sw"); sw.style.background = c; sw.style.color = c === "#14181E" ? "#E8ECF0" : c; b.append(sw, name); $("lookTheme").append(b); b.onclick = () => { look.theme = k; applyLook(); }; }
 $("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };
 applyLook();
+for (const [k, name] of AGENTS) { const b = el("button", "btn", name); b.type = "button"; b.dataset.ag = k; $("lookAgent").append(b); b.onclick = () => setAgent(k); }
+paintMark();
 $("gearBtn").onclick = () => { const on = $("gearPop").hidden; show($("gearPop"), on, $("gearBtn")); if (on) focusIn($("gearPop")); };
 const reqCount = async () => { if (!D?.fs || !ready) return; const st = await ledgerStat().catch(() => null); if (!st) return; $("reqBadge").hidden = !st.open; $("reqBadge").textContent = String(st.open); $("reqBtn").title = $("reqBtn").ariaLabel = st.open ? `Requests: ${st.open} open` : "Requests"; };
 setInterval(reqCount, 3000);
@@ -913,7 +964,7 @@ $("popGo").onclick = () => {
     $("pop").hidden = true; target = null; toast(`✔ Tool note ${tools.length} saved. Tool notes lists it; it never goes to the site worker.`); return;
   }
   flashSent(text);
-  queue.push(x); held = false; $("qErr").textContent = ""; saveQueue(); arm(); sizeOf(x); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
+  queue.push(x); held = false; $("qErr").textContent = ""; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
   $("pop").hidden = true; clearGroup();
   toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__review.sendWait / 1000)} s after the last one.`);
 };

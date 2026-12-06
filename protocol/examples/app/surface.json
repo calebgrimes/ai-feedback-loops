@@ -11,10 +11,28 @@
   "start": "claude --bg -n {worker} {brief}",
   "wake": "claude attach {session}  (then a bracketed paste of {line} and Enter)",
   "mark": "claude-spark",
-  "confirmed": true
+  "confirmed": true,
+  "quick": {
+   "cli": "claude",
+   "args": [
+    "-p",
+    "--model",
+    "haiku",
+    "--tools",
+    "",
+    "--no-session-persistence",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "{prompt}"
+   ],
+   "model": "haiku",
+   "confirmed": true
+  }
  },
  "debounce_seconds": 15,
  "pause_while": [
+  "point mode",
   "notes list",
   "comment box",
   "Change this app dialog"

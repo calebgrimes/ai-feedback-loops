@@ -23,7 +23,7 @@ Warning: one worker edits the page at a time. If another worker edits the same a
 - Mac app only: to show the person where something is, glide Claude's arrow there: `python3 tools/app_drive.py cursor "#css"`. To see the running app: `python3 tools/app_drive.py shot /tmp/now.png`. Both need Python with Playwright.
 
 ## A note marked (large)
-The app marks each note small or large with a quick Haiku check, and puts large notes first in the batch. Before you build a note marked `(large)`, ask the person one question in the app that names your plan, with `--point` on the part (and `--demo` if a picture helps). Wait for the answer. A small note needs no question unless it is unclear.
+The app makes ONE quick small-model call for each batch, when the wait ends. It marks each note small or large and groups notes that belong together ("Group A: notes 1 and 3 belong together; make one change."). Make one change for a group. Large groups come first in the batch. Before you build a note marked `(large)`, ask the person one question in the app that names your plan, with `--point` on the part (and `--demo` if a picture helps). Wait for the answer. A small note needs no question unless it is unclear.
 
 ## Steps
 1. **Read first.** In the app folder, read `changes.md` (rules and rows), `intent.md` (scope), and `README.md` (the artifact link, for an artifact).
