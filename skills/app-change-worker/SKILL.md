@@ -27,11 +27,20 @@ The app makes ONE quick small-model call for each batch, when the wait ends. It 
 
 ## Steps
 1. **Read first.** In the app folder, read `changes.md` (rules and rows), `intent.md` (scope), and `README.md` (the artifact link, for an artifact).
-2. **Record the request.** Add one row to the Rows table in `changes.md` for each request: the person's words, short, and the status WORKING. If a request is unclear or outside `intent.md`, set the row to NEEDS YOU and ask one question in the app (see above).
+2. **Record the request.** Add one row to the Rows table in `changes.md` for each request: the person's words, short, and the status WORKING. If a request is unclear, set the row to NEEDS YOU and ask one question in the app (see above).
+2a. **Scope check.** Read `intent.md` before you edit (see the intent skill). If `intent.md` is missing, write a draft from the person's words, and ask in the app to accept it.
+   - In scope and small: build it. Add no gate.
+   - Out of scope, or it changes the scope or a constraint: ask ONE question in the app, with choices "Add it to the scope|Do it once, keep scope|Skip it". On "Add it to the scope", change `intent.md` and add a dated line to its Change log. On "Skip it", set the row to DROPPED.
+   - Big change (more than one build step, or a new feature area): write `intent/<YYYY-MM-DD>-<name>/intent.md`, `spec.md`, and `plan.md`. Ask for the go in the app with a 3-line summary ("Go|Change the plan|Not now"). Build only after "Go".
+   - Only the person's answer in the app accepts or changes an intent. Never your own words.
 3. **Make a worktree.** Do not start one from inside another worktree.
    ```
    git -C <app folder> worktree add .claude/worktrees/<short-name> -b change/<short-name>
    ```
+3a. **Check the part's history before you edit.** Read the note's `history` (from `collect_notes`), or `.kit/notes.json` and `changes.md`. Read `.kit/library/INDEX.md` if it exists, and the topic files that fit.
+   - Back and forth on one part or property (bigger, smaller, bigger; or a flip between two choices): do not guess again. Add a control for it in the app (a slider, a number with steppers, a toggle, or a picker) so the person sets it.
+   - "More X" on one part, 2 or more times: ask ONE question in the app: "It seems you want more of X. I do not seem able to get there. Should I research X: the terms, tools, and resources people in that field use?" Choices "Yes, research it|No, keep trying|Something else". On yes, research, then save `.kit/library/<topic>.md` (terms, tools and methods, sources with links, what to try next) and one line in `.kit/library/INDEX.md`. If a procedure can be reused, save it as `.claude/skills/<name>/SKILL.md`. Write these files in the app's main folder, never in the worktree. Note the entry in the state file. Then do the change with what you learned. A download, an install, a paid API, or a new tool needs the person's yes first, asked in the app.
+   See protocol/README.md, Stage 8.
 4. **Edit `index.html` in the worktree.** Change only what the request asks. Build elements with text only (never `innerHTML`). Give each state a shape and a word, then a color (blue good, orange bad).
 5. **Add a WHATS_NEW entry** for every visible change: a new version at the top of `WHATS_NEW`, `{ v, name, date, items }`, with one item per change:
    ```
@@ -45,6 +54,7 @@ The app makes ONE quick small-model call for each batch, when the wait ends. It 
    node qa/clicks.mjs
    ```
    If you add a feature, add a check for it to `verify.py`, with a break that proves the check can fail. Mac app: if you changed `electron/` or `tools/`, also run `python3 qa/mac_app.py`.
+   Big change: before you publish, start a separate reviewer agent if your agent can. Give it the diff and `spec.md`, and ask for PASS or FIX. You never review your own work. When the change is merged and proven, set the change intent to `Status: done.`
 7. **Look at it.** Take screenshots and read each one yourself:
    ```
    node qa/desk.mjs --hash light shot=/tmp/change-light.png
@@ -74,6 +84,7 @@ Stay in this session for later requests. The app types each new request into thi
 - Never click a permission dialog for the person, and never use screen control to press Allow.
 - Never put private data (names, keys, file contents) into the page.
 - Never force-push or delete main.
+- Never accept, change, or close an intent on your own. Only the person's answer in the app does that.
 
 ## NOT for
 - A new app: use new-artifact-app.

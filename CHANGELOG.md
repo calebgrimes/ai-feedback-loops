@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.14.0 (2026-12-06)
+- **Settings is a real control panel.** Both pages now have five sections: Text, Buttons, Color, Layout, and Behavior.
+  - Text: the px number with − and +, a slider, and 4 presets.
+  - Buttons: a style row (Soft pill, Outline, Filled, Square, Ghost), sliders for button size and roundness, and switches for word labels and shadows.
+  - Color: the 5 named themes and a custom accent color.
+  - Layout: sliders for spacing and bar height.
+  - Behavior: switches for motion and high contrast outlines, and the AI agent row.
+- Each change shows at once and is kept. A selected item shows "✔", and each switch says On or Off in words. Reset look returns all to the defaults. Old saved looks still load.
+- Only the kit's own bar and panels change. The app's or site's content keeps its colors.
+
+## 0.13.0 (2026-12-06)
+- **The intent.md system.** A new skill `intent` keeps each project in scope as the person builds. The root `intent.md` holds the scope of the whole app or site: purpose, audience, in scope, out of scope, constraints, how we will know it works, and a change log. A bigger change gets `intent/<date>-<name>/` with `intent.md`, `spec.md` (numbered requirements), and `plan.md` (files, order, risks, proof). Each file has a `Status: draft|accepted|done|closed.` line in its first 3 lines.
+- **A scope check in the worker loop.** The `app-change-worker` and `site-review` skills tell the worker to read `intent.md` before each change. In scope and small: build it, with no extra gate. Out of scope, or it changes a constraint: ask ONE question in the app ("Add it to the scope", "Do it once, keep scope", "Skip it"). Big change: write the intent, spec, and plan, and ask for the person's go in the app before building. A separate reviewer agent reads the diff against the spec before release, where the agent can start one.
+- **The person keeps the gates.** Only the person's answer in the app accepts, changes, or closes an intent. The worker is the product owner (draft) and the builder. Nobody approves their own work.
+- **The board.** `scripts/intents.py` lists the intent files of a project or a folder of projects (`--all`, `--check`). `--check` fails on a missing status and on an open intent unchanged for 14 days. It skips worktree copies and template files. `--selftest` proves each rule can fail.
+- **Setup writes a draft.** `site_review.py make` writes a draft `intent.md` into a new review folder (from `--purpose` and the page list), and never changes an existing one. A new app gets a draft from the scaffold, now in the same sections. Both ask the person to accept it in the app the first time.
+- **Protocol 0.2, Scope.** `protocol/README.md` has a Scope section: where `intent.md` sits in the stages (read at Act, a change only with a yes at Ask back, status done at Confirm, the decisions kept beside the library at Remember) and the role map. `protocol/surface-contract.md` says the worker MUST read `intent.md` before a change when it exists.
+- **Briefs and MCP.** Both pages, the doorbell, and the MCP server instructions carry the line "Read intent.md first; out-of-scope or big changes ask in the app before building." `read_state` also returns the Status and title of `intent.md`.
+- **Tests.** `scripts/intents.py --selftest` (with breaks), two `site_review.py --selftest` rows (a new folder gets the draft, an existing one is kept), an `mcp/selftest.py` row with a break for the `read_state` intent, and a `doorbell.py --selftest` row for the brief line.
+
+## 0.12.0 (2026-12-06)
+- **Two cues in the loop.** If the person goes back and forth on one part (bigger, smaller, bigger), the worker adds a control for it (a slider, steppers, a toggle, or a picker) and stops guessing. If the person asks for "more X" on one part 2 or more times, the worker asks ONE question in the app: should it research X?
+- **The worker grows a local library.** On yes, the worker researches, then saves what it learns in the project: `.kit/library/<topic>.md` (terms, tools, sources, what to try next), a line in `.kit/library/INDEX.md`, and a project skill when a procedure repeats. Later workers read the index first. A download, an install, or a paid tool needs the person's yes first.
+- **Protocol 0.2.** New Stage 8, Grow, in `protocol/README.md`. The surface contract and the `app-change-worker` and `site-review` skills follow it.
+- **`history` on each collected note.** `collect_notes` on a website or app adds the earlier notes on the same part (same part id or selector), newest first, at most 5, as `{id, text, status}`. A `changes.md` row sets the status. `note.schema.json` has the new optional field.
+- **Briefs.** Both pages, the doorbell, and the MCP server instructions name the two cues and point at `.kit/library/INDEX.md`.
+- **Tests.** `mcp/selftest.py` has a history check with a break (two earlier notes come back newest first with the ledger status) and a check that a new part has an empty history.
+
 ## 0.11.0 (2026-12-06)
 - **Text size is a number.** Both pages show the kit's text size in px, with − and + steppers and a field to type a value from 10 to 24. The four buttons stay as presets (13, 15, 18, 21 px). The default is now Small (13 px). A saved choice is kept.
 - **Themes no longer recolor the app.** In the app template, a Look theme changes only the kit's own bar, popovers, and lists. The app's content keeps its own colors. The old app-wide size row is now named "App zoom".

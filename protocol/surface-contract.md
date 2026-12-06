@@ -57,7 +57,7 @@ The back half gives the worker six operations. The MCP server (`mcp/server.py`) 
 
 | Operation | MUST do |
 |---|---|
-| `collect` | Return every note with status `waiting` whose wait has ended. Mark each one `sent`. Return the full notes, parts included. |
+| `collect` | Return every note with status `waiting` whose wait has ended. Mark each one `sent`. Return the full notes, parts included. SHOULD add `history` to each note: the earlier notes on the same part, newest first, at most 5 (`note.schema.json`). |
 | `ask` | Put one question on the surface (`ask.schema.json`). Refuse more than 25 words. With a wait, return the answer or a timeout. |
 | `answers` | Return each answer that came in and that the worker has not read yet, once. |
 | `done` | Mark notes `done` (with the commit or the assumed answer) or `dropped`, by note id. The surface then stamps the parts. |
@@ -66,6 +66,7 @@ The back half gives the worker six operations. The MCP server (`mcp/server.py`) 
 
 - Each operation MUST work by note id, never by a count.
 - The back half MUST keep note text away from the wake. A wake carries the surface name and a count only.
+- The back half SHOULD keep the worker's library, `<project>/.kit/library/`, out of git too. The worker writes it (protocol Stage 8); the adapter only reads state.
 - The back half SHOULD keep questions and answers out of git (for example `ask/` in `.gitignore`).
 
 ## The worker's brief
@@ -78,6 +79,8 @@ The back half gives the worker six operations. The MCP server (`mcp/server.py`) 
   5. Ask questions only on the surface, one at a time, 10 to 20 words. When a question times out, take the most likely reading and record it in `assumed`.
   6. Report `done` by note id, and add a What's new entry for each visible change.
   7. Write the state file again before it stops.
+- The brief SHOULD also say: read `intent.md` first; out-of-scope or big changes ask on the surface before building (protocol README, Scope).
+- The worker MUST read `intent.md` before a change when the project has one. It MUST NOT change the scope, or accept or close an intent, without the person's answer on the surface.
 - The worker MUST NOT click a permission dialog for the person.
 
 ## Meta notes

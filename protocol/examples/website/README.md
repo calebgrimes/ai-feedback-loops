@@ -8,6 +8,9 @@ A sample set in protocol form for the Site Review page (`templates/site-review/r
 - **Done:** rows in `changes.md` (`| # | Request | Status | Where |`). The status text is `WORKING`, then `DONE <commit>` or `DONE (assumed: ...)`.
 - **Meta:** tool notes in `localStorage` and in `<review folder>/kit-notes.md`, as `[Part: ...] [State: ...] text`.
 
+## What the worker adds
+`collect_notes` adds an optional `history` to each note it returns: the earlier notes on the same part (same part id or selector), newest first, at most 5, as `{id, text, status}`. The page does not write it. See the Grow stage in `protocol/README.md`.
+
 ## How it maps
 | Protocol field | Today |
 |---|---|

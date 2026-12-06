@@ -868,6 +868,7 @@ function changeBrief(text, where, mac) {
     `The app's folder is ${APP_DIR}. ${mac ? "" : "The artifact link is in README.md there. "}If the ai-feedback-loops plugin is installed, follow its app-change-worker skill.`,
     "Steps:",
     "1. Read changes.md and intent.md first. Add or update one row in changes.md for this request. Edit changes.md in the app's folder itself, never a copy inside a git worktree, so the Requests list can read it. If it is outside intent.md, ask one question in the app (see Questions below) and wait.",
+    "Scope: read intent.md first; out-of-scope or big changes ask in the app before building.",
     "2. One worker edits the page at a time. Make the change to index.html in a git worktree of the app's folder.",
     "3. Add a WHATS_NEW entry in index.html for every visible change, with a demo that moves the arrow to the new part.",
     "4. Run python3 verify.py --selftest. It must show 0 FAIL. Run node qa/clicks.mjs and look at light and dark screenshots (node qa/desk.mjs).",
@@ -882,6 +883,7 @@ function changeBrief(text, where, mac) {
     "8. End with one result line that says what changed.",
     'Questions: ask the person inside the app, not in this terminal. Run: python3 tools/ask.py ask "QUESTION" --point "#css-selector" --choices "A|B" --row N --wait 540',
     "It prints the answer. If the wait runs out, read the answer later with: python3 tools/ask.py answers. Ask one question at a time, 10 to 20 words. Add --point when the question is about a part of the screen, and --choices when there are clear options.",
+    "Before an edit, read the part's history (collect_notes gives it; else .kit/notes.json and changes.md) and .kit/library/INDEX.md. If the person goes back and forth on one part, add a control for it (slider, steppers, toggle, picker). If they ask for \"more X\" on one part 2 or more times, ask ONE question in the app: should you research X? On yes, save what you learn in .kit/library/<topic>.md and INDEX.md in the main folder, never in a worktree. Ask in the app before any download, install, paid API, or new tool.",
     "Stay in this one session for every later change request. If a job is large, hand parts to sub-agents.",
   ].join("\n");
 }

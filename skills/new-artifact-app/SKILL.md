@@ -43,6 +43,8 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.py --name "<name>" --dir <folder>
 
 It writes `index.html`, `verify.py`, `changes.md`, `intent.md`, `README.md`, `tools/ask.py`, and `qa/` (`fake.js`, `build_preview.py`, `desk.mjs`, `clicks.mjs`). The Mac app also gets `electron/`, `tools/app_drive.py`, and `qa/mac_app.py`; `--connect` adds `tools/mcp_server.py`. It refuses a folder that already has an `index.html`.
 
+`intent.md` is a draft (`Status: draft.`) built from the answers in the interview: purpose, audience, in scope, out of scope, constraints, how we will know it works, and a change log. Scaffold never changes an existing `intent.md`. The worker reads it before each change (see the intent skill).
+
 Then make the folder a git repo and commit:
 
 ```
@@ -117,11 +119,12 @@ Mac app:
 3. Connect Claude: ⚙ › Connect Claude… shows the setup line. Allow changes starts off.
 
 Both:
-1. Run `claude` once in the app folder and accept the trust question. Without it, the app cannot start its change worker ("Workspace not trusted").
-2. To ask for a change: click Point and comment, click a part (or drag a frame over parts), write a note, and click Send. The notes go 15 seconds after the last one. Or right-click and pick "Change this app…".
-3. When the worker has a question, a card opens at the bottom left. Answer with a button or a few words.
-4. To make the app's tools comfortable, open the gear: pick a text size, a button style, a color theme, and more. Reset look undoes it.
-5. Optional, for a screen with no Claude on it (a TV, a kiosk): set up the doorbell so that screen can start or wake the worker by itself. See README > Doorbell.
+1. Ask the person to accept the scope the first time: after the person has clicked Allow and the app runs, ask ONE question in the app with `python3 tools/ask.py ask "Accept this scope? (intent.md)" --choices "Accept|Change it|Later" --wait 540`. On "Accept", change the status line to `Status: accepted.`, add a dated Change log line, and commit. Only the person's answer accepts it.
+2. Run `claude` once in the app folder and accept the trust question. Without it, the app cannot start its change worker ("Workspace not trusted").
+3. To ask for a change: click Point and comment, click a part (or drag a frame over parts), write a note, and click Send. The notes go 15 seconds after the last one. Or right-click and pick "Change this app…".
+4. When the worker has a question, a card opens at the bottom left. Answer with a button or a few words.
+5. To make the app's tools comfortable, open the gear: pick a text size, a button style, a color theme, and more. Reset look undoes it.
+6. Optional, for a screen with no Claude on it (a TV, a kiosk): set up the doorbell so that screen can start or wake the worker by itself. See README > Doorbell.
 
 Warning: never click a permission dialog for the person, and never use screen control to press Allow. The permission is their decision.
 

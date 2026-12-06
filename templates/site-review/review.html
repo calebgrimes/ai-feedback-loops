@@ -824,7 +824,7 @@ async function gitNote() {
 function changeBrief(text, git = "") {
   return [text, "", NOTES_LINE, ...(git ? [git] : []), "",
     `These are comments from the Site Review page for ${SITE.name} (an artifact that shows copies of the site's pages). Each "Pointed at" gives the page path and the element.`,
-    `Your folder is ${SITE.dir}. The served pages are in ${SITE.site}. First read the folder's CLAUDE.md, README.md, and intent.md if they exist, and ${SITE.review}/README.md.`,
+    `Your folder is ${SITE.dir}. The served pages are in ${SITE.site}. First read the folder's CLAUDE.md, README.md, and intent.md if they exist, and ${SITE.review}/README.md and ${SITE.review}/intent.md. Read intent.md first; out-of-scope or big changes ask in the page before building.`,
     "Steps:",
     "1. Add one row per comment to changes.md in your folder itself (create it if missing: a '## Rows' heading, then a table | # | Request | Status | Where |). Set each row WORKING, then DONE <commit>. Always edit this changes.md in the main folder, never a copy inside a git worktree: the review page reads only the main folder's file, so rows in a worktree never show. Write each status change (WORKING, DONE) there too.",
     "2. Work in a git worktree on a new branch. If the served pages are built from other files, edit those sources and run the build that the folder's docs name. Keep the folder's own rules.",
@@ -834,6 +834,7 @@ function changeBrief(text, git = "") {
     `6. Questions: ask the person in the review page, never in this terminal. Run: python3 ${SITE.review}/ask.py ask "QUESTION" --point "<the Pointed at text>" --choices "A|B" --wait 540`,
     "   It prints the answer. Ask one question at a time, 10 to 20 words. --demo \"dx,dy,dw,dh\" adds a small animation of the idea.",
     "   If the wait runs out, take the most likely reading, mark the row 'DONE (assumed: ...)', and name the assumption in your result.",
+    "   Before an edit, read each note's history (.kit/notes.json, changes.md) and .kit/library/INDEX.md. If the person goes back and forth on one part, add a control for it (slider, steppers, toggle, picker). If they ask for \"more X\" on one part 2 or more times, ask ONE question in the page: should you research X? On yes, save what you learn in .kit/library/<topic>.md and INDEX.md in the main folder, never in a worktree. Ask in the page before any download, install, paid API, or new tool.",
     "7. End with one result line per comment. Stay in this one session for later batches.",
   ].join("\n");
 }
@@ -1000,7 +1001,7 @@ async function showRequests() {
 // ---- Kit feedback (0.6): notes about this tool itself ------------------------------
 // Tool mode points at the kit's own parts in this page (never the framed site). Tool notes have their own list,
 // never go to the site worker, and never change the kit. Copy for Claude gives them as text; with full access they also join kit-notes.md.
-const KIT_VERSION = "0.11.0";
+const KIT_VERSION = "0.14.0";
 const KIT = { pointBtn: "Point button", toolBtn: "Tool note button", tChip: "Tool notes button", qSend: "Notes chip", askBtn: "Questions button", reqBtn: "Requests button", gearBtn: "Settings button", page: "Page menu",
   pop: "Comment box", popText: "Comment field", popGo: "Send button", popCancel: "Cancel button", qPop: "Notes popover", qNow: "Send now button", qCopy: "Copy all button", qClear: "Delete all button",
   gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tCopy: "Copy for Claude button", tClear: "Clear button" };

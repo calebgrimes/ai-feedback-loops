@@ -4,7 +4,7 @@ Config fields: project (the work folder, where changes.md lives) and review (the
 ask/; default: project).
 With full access the review page saves its notes to <project>/.kit/notes.json (the page is the only writer).
 collect returns the notes there that are waiting or sent and not yet in .kit/collected.json (the server is the
-only writer), then adds their ids to it. If notes.json does not exist, collect returns the OPEN rows of
+only writer), then adds their ids to it. Each note gets "history": the earlier notes on the same part (see history_of). If notes.json does not exist, collect returns the OPEN rows of
 changes.md (every row that is not DONE or DROPPED), and changes nothing. The question files use the ask.py form, and answers shares ask.py's ask/.seen list, so both tools agree.
 """
 import json
@@ -17,6 +17,19 @@ from datetime import datetime
 from . import Adapter, ToolError, now_iso, unknown_box, write_atomic
 
 VIEWPORT = (1280, 720)  # nominal: the page does not store the size of its frame
+
+
+def history_of(note, saved, row_status):
+    """Earlier notes on the same part (same part id or selector), newest first, at most 5, as {id, text, status}.
+    A changes.md row for the same id sets the status. shortcut: "earlier" means created before, or at the same time with a lower id; upgrade if ids stop being numbers."""
+    keys = {k for p in note.get("parts", []) for k in (p.get("id"), p.get("selector")) if k}
+    def order(n):
+        i = str(n.get("id"))
+        return (str(n.get("created", "")), int(i) if i.isdigit() else 0)
+    same = [n for n in saved if isinstance(n, dict) and n.get("id") != note.get("id") and order(n) < order(note)
+            and keys & {k for p in n.get("parts", []) for k in (p.get("id"), p.get("selector")) if k}]
+    return [{"id": str(n["id"]), "text": str(n.get("text", ""))[:300], "status": row_status.get(str(n["id"]), n.get("status", "waiting"))}
+            for n in sorted(same, key=order, reverse=True)[:5]]
 
 
 def cell(text):
@@ -71,12 +84,23 @@ class Website(Adapter):
         except (OSError, ValueError, KeyError, TypeError):
             raise ToolError(f"{f} or collected.json is damaged. Ask the person to open the review page again.")
         new = [n for n in saved if isinstance(n, dict) and n.get("status") in ("waiting", "sent") and n.get("id") not in seen]
+        try:
+            row_status = {c[0]: s for _, c in self.rows()[0] for s in [self.row_state(c[2])] if s}
+        except ToolError:
+            row_status = {}
         for n in new:
+            n["history"] = history_of(n, saved, row_status)
             for p in n.get("parts", []):
                 p["surface"] = self.s["id"]  # the config id is the surface id; the page only knows a slug of the site name
         if new:
             write_atomic(self.kit / "collected.json", json.dumps({"ids": sorted(seen | {n["id"] for n in new}), "updated": now_iso()}))
         return {"notes": new, "delivery": "pull: .kit/notes.json, written by the review page; each note is returned once"}
+
+    @staticmethod
+    def row_state(text):
+        t = text.upper()
+        return "done" if t.startswith("DONE") else "dropped" if t.startswith("DROPPED") else \
+            "working" if t.startswith(("WORKING", "NEEDS", "BLOCKED")) else None
 
     def collect_rows(self):
         notes = []
@@ -87,6 +111,7 @@ class Website(Adapter):
             notes.append({
                 "id": c[0][:80], "text": c[1][:4000], "created": now_iso(),
                 "status": "working" if status.startswith(("WORKING", "NEEDS", "BLOCKED")) else "waiting",
+                "history": [],  # shortcut: ledger rows carry no part, so none can be matched; upgrade when rows name a part
                 "parts": [{"id": "page", "name": "The page", "kind": "page", "surface": self.s["id"], "location": "/",
                            "box": unknown_box(*VIEWPORT, "css-px"), "selector": "body",
                            "state": {"from": "changes.md row", "box_stored": False, "created_stored": False}}],

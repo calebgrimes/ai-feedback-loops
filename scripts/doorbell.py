@@ -233,6 +233,8 @@ def brief(s, count, first=None):
         f"3. Before you finish, rewrite {s['state']} in 30 lines or fewer: what you did, what is open, "
         "the decisions the person made, and the last note ids. Make the folder if it is missing.",
         "4. Later rings come into this session as a short message. Stay in this one session.",
+        "5. Read intent.md first; out-of-scope or big changes ask in the app before building.",
+        "6. Back and forth on one part: add a control for it. \"More X\" 2 or more times: ask in the app whether to research X, then save notes in the main folder's .kit/library/ (see INDEX.md), never in a worktree. Ask in the app before any download, install, paid API, or new tool.",
     ])
 
 
@@ -498,6 +500,8 @@ def selftest(broken=None):
     checks.append(("the start uses the worker name and the brief names the state file and its 30-line limit",
                    b[1:3] == ["-n", "Test TV change"] and str(tmp / ".kit" / "worker-state.md") in b[3]
                    and "30 lines" in b[3] and "Handle the test notes." in b[3]))
+    checks.append(("the brief tells the worker to read intent.md first and to ask in the app about out-of-scope or big changes",
+                   "Read intent.md first; out-of-scope or big changes ask in the app before building." in b[3]))
     second = post({"surface": "Test TV", "count": 2})
     time.sleep(0.5)
     checks.append(("a second ring inside the window does not start or send anything yet",
