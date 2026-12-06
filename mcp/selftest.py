@@ -98,6 +98,8 @@ BREAKS = {
                    "a second wake messages the running worker, with no second start"),
     "collected marks": ("import adapters.website as w; o = w.write_atomic; w.write_atomic = lambda p, t: None if str(p).endswith('collected.json') else o(p, t)",
                         "website collect from notes.json gives the waiting and sent notes as valid protocol notes, with their boxes, and a second call gives none"),
+    "history": ("import adapters.website as w; w.history_of = lambda note, saved, row_status: []",
+                "a note on a part with two earlier notes returns them in history, newest first, at most 5, with the ledger status"),
     "agent pid check": ("server.doorbell.agent_running = lambda pidfile: False",
                         "a second wake of a non-claude agent starts no second copy"),
     "whats_new cap": ("import adapters; adapters.WHATS_NEW_KEEP = 10 ** 9",
@@ -248,7 +250,7 @@ def run(patch=None):
         wn, bad = c.call("collect_notes", {"surface": "test-site"})
         check("website collect gives the open ledger rows as valid protocol notes",
               lambda: not bad and [n["id"] for n in wn["notes"]] == ["2", "3"] and valid(wn["notes"], "test-site")
-              and [n["status"] for n in wn["notes"]] == ["working", "waiting"])
+              and [n["status"] for n in wn["notes"]] == ["working", "waiting"] and all(n["history"] == [] for n in wn["notes"]))
         saved = json.loads((MCP.parent / "protocol" / "examples" / "website" / "notes.json").read_text())
         kit = web / ".kit"
         kit.mkdir()
@@ -264,6 +266,19 @@ def run(patch=None):
         n3, _ = c.call("collect_notes", {"surface": "test-site"})
         check("a note added later is collected once, and the old ones are not given again",
               lambda: [n["id"] for n in n3["notes"]] == ["7"])
+        extra = [{**saved["notes"][3], "id": "2", "status": "waiting", "created": "2026-12-05T18:00:00Z"},
+                 {**saved["notes"][3], "id": "8", "status": "waiting", "created": "2026-12-05T19:00:00Z"},
+                 {**saved["notes"][0], "id": "9", "status": "waiting", "created": "2026-12-05T19:01:00Z",
+                  "parts": [{**saved["notes"][0]["parts"][0], "id": "new part", "selector": "#brand-new"}]}]
+        (kit / "notes.json").write_text(json.dumps({**saved, "notes": saved["notes"] + extra}))
+        n5, bad = c.call("collect_notes", {"surface": "test-site"})
+        h = {n["id"]: n["history"] for n in n5["notes"]}
+        check(BREAKS["history"][1],
+              lambda: not bad and valid(n5["notes"], "test-site") and [x["id"] for x in h["8"]] == ["7", "6", "2"]
+              and h["8"][0]["text"] == saved["notes"][3]["text"] and [x["status"] for x in h["8"]] == ["waiting", "sent", "working"])
+        check("a note on a part with no earlier note has an empty history, and a changes.md row sets the status in history",
+              lambda: h["9"] == [] and h["8"][2]["status"] == "working")
+        (kit / "notes.json").write_text(json.dumps(saved))
         (kit / "notes.json").rename(kit / "gone.json")
         n4, bad = c.call("collect_notes", {"surface": "test-site"})
         check("website collect falls back to the changes.md rows when notes.json is missing",

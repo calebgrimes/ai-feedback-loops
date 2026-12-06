@@ -255,7 +255,8 @@ def handle(config, m):
                     "serverInfo": {"name": NAME, "version": doorbell.version()},
                     "instructions": "The worker's half of the feedback loop. Call read_state first, then collect_notes. "
                                     "Ask the person only with ask, one question at a time. Report mark_done by note id. "
-                                    "Call write_state last (30 lines or fewer)."})
+                                    "Call write_state last (30 lines or fewer). Read each note's history: back and forth on one part "
+                                    "means add a control; \"more X\" twice means ask whether to research it, then save notes in .kit/library/."})
     elif method == "ping":
         reply(mid, {})
     elif method == "tools/list":

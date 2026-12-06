@@ -233,6 +233,7 @@ def brief(s, count, first=None):
         f"3. Before you finish, rewrite {s['state']} in 30 lines or fewer: what you did, what is open, "
         "the decisions the person made, and the last note ids. Make the folder if it is missing.",
         "4. Later rings come into this session as a short message. Stay in this one session.",
+        "5. Back and forth on one part: add a control for it. \"More X\" 2 or more times: ask in the app whether to research X, then save notes in the main folder's .kit/library/ (see INDEX.md), never in a worktree. Ask in the app before any download, install, paid API, or new tool.",
     ])
 
 

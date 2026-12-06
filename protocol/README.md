@@ -1,4 +1,4 @@
-# The feedback loop protocol (version 0.1)
+# The feedback loop protocol (version 0.2)
 
 This protocol describes one loop. A person points at a part of a surface, writes a note, and an AI worker changes the surface. The worker asks questions on the surface, and the surface shows what changed. A surface is anything a person looks at: a website, a desktop app, a TV screen, a kiosk.
 
@@ -9,6 +9,7 @@ Files in this folder:
 - `surface-contract.md`: what an adapter MUST, SHOULD, and MAY do.
 - `part.schema.json`, `note.schema.json`, `ask.schema.json`, `surface.schema.json`: the data (JSON Schema 2020-12).
 - `conformance.py`: checks an adapter's sample files against the schemas and rules R1 to R7. See also [docs/help-wanted-agents.md](../docs/help-wanted-agents.md): a note for the first person who runs the loop with Codex or Gemini.
+- `.kit/` (in the project folder, not here): `notes.json`, `collected.json`, `whats-new.json`, `worker-state.md`, and `library/` (the Grow stage).
 - `examples/`: one sample set for each of the three surfaces, with a README that maps what the surface stores today.
 
 The key words MUST, SHOULD, and MAY have their usual meaning (RFC 2119).
@@ -20,6 +21,7 @@ The key words MUST, SHOULD, and MAY have their usual meaning (RFC 2119).
                                                        ▼  │
                                                      5 Ask back
                                    7 Remember: the worker reads state first, writes it last
+                                   8 Grow: repeats on one part give a control or a research question; the library grows in .kit/library/
 ```
 Two channels sit beside the loop: **Wake** (how the surface reaches a sleeping worker) and **Meta** (notes about the loop itself).
 
@@ -154,6 +156,23 @@ Do not mix this wait with the doorbell's 30 s window. The 15 s wait merges notes
 
 **The protocol picks:** a state file for every surface. A long session ends some day, and the file costs little.
 
+## Stage 8: Grow
+**Purpose.** The worker gets better at the person's field over time. It keeps what it learns in files next to the project, so each later worker starts further ahead.
+
+**Two cues.** Before the worker edits a part, it reads that part's `history` (the earlier notes on the same part, newest first). If there is no `history`, it reads `.kit/notes.json` and `changes.md`.
+1. **Back and forth.** The person changes one part or one property again and again: bigger, then smaller, then bigger; or a flip between two choices. The worker MUST NOT guess a third time. It adds a control for that property in the surface (a slider, a number with steppers, a toggle, or a picker), so the person sets it.
+2. **More of the same.** The person asks for "more X" on the same part two or more times ("still not enough", "make it more Y"). The worker assumes it lacks the skills, the words, or the resources for X. It asks ONE question on the surface (Stage 5), never only in a terminal. Example: "It seems you want more of X. I do not seem able to get there. Should I research X: the terms, tools, and resources people in that field use?" Choices: "Yes, research it", "No, keep trying", "Something else".
+
+**On yes.** The worker researches on the web and in local files. It saves what it learns in the project, in plain files:
+- `.kit/library/<topic>.md`: the terms with plain meanings, the tools, frameworks, and methods of that field, sources with links, and what to try next.
+- `.kit/library/INDEX.md`: one line for each topic file, with the file name and a short phrase.
+- When a procedure can be used again, a project skill: `.claude/skills/<name>/SKILL.md`.
+It records the library entry in the state file (Stage 7), then goes back to the change and uses what it learned. A later worker reads `.kit/library/INDEX.md` before it starts.
+
+**Rules.** A download, an install, a paid API, or a new tool needs the person's yes first, asked on the surface. If the person says "No, keep trying", the worker does not ask again about the same part and topic. The library holds notes and procedures, not private data. Write the library in the main project folder, never in a git worktree copy: Git ignores `.kit/`, so a worktree copy is lost when the worktree goes. The same holds for `.claude/skills/`: write the skill in the main folder, and commit it there. The library stays on this computer unless the person moves it.
+
+**The protocol picks:** plain files in `.kit/library/`, no new tool. The `history` field on a collected note (`note.schema.json`) shows the repeats without a search.
+
 ## Channel: Wake
 **Purpose.** A surface that cannot start an agent itself (a TV, a kiosk) wakes the worker on the computer.
 
@@ -178,6 +197,7 @@ The MCP server (`mcp/server.py`, see [mcp/README.md](../mcp/README.md)) gives th
 | 5 Ask back | `ask`, `answers` |
 | 6 Confirm | `mark_done`, `whats_new` |
 | 7 Remember | `read_state`, `write_state` |
+| 8 Grow | none: plain files in `.kit/library/` (the note's `history` shows repeats) |
 | Wake | `wake` (the doorbell's find, start, and wake code) |
 | | `list_surfaces` |
 

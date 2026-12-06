@@ -1,5 +1,5 @@
 {
- "protocol": "0.1",
+ "protocol": "0.2",
  "id": "example-org-site",
  "name": "example.org",
  "kind": "website",

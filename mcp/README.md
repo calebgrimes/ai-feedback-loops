@@ -8,7 +8,7 @@ It is a local stdio server: the AI client starts it as a child process and talks
 | Tool | Stage | What it does |
 |---|---|---|
 | `list_surfaces()` | | The surfaces in the config: id, name, adapter, agent, and worker name. Never a token. |
-| `collect_notes(surface)` | 4 Act | The ready notes, as protocol notes (`protocol/note.schema.json`) with their parts. |
+| `collect_notes(surface)` | 4 Act | The ready notes, as protocol notes (`protocol/note.schema.json`) with their parts. A website or app note also has `history`: the earlier notes on the same part, newest first, at most 5. |
 | `ask(surface, question, choices[], part?, wait_seconds?)` | 5 Ask back | Shows one question on the surface (25 words at most, 2 to 4 choices or none for a text field). Returns `{id, answer}`, or `{id, timed_out: true}` when the wait ends first. The default wait is 0, the most is 600 s. |
 | `answers(surface)` | 5 Ask back | Answers that came in and were not read yet, each one once. Use it for a question that timed out. |
 | `mark_done(surface, note_ids[], commit?, assumed?, summary?)` | 6 Confirm | Marks notes DONE by note id. The surface shows DONE on their parts. `commit` must be a git hash. |

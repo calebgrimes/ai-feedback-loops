@@ -32,6 +32,10 @@ The app makes ONE quick small-model call for each batch, when the wait ends. It 
    ```
    git -C <app folder> worktree add .claude/worktrees/<short-name> -b change/<short-name>
    ```
+3a. **Check the part's history before you edit.** Read the note's `history` (from `collect_notes`), or `.kit/notes.json` and `changes.md`. Read `.kit/library/INDEX.md` if it exists, and the topic files that fit.
+   - Back and forth on one part or property (bigger, smaller, bigger; or a flip between two choices): do not guess again. Add a control for it in the app (a slider, a number with steppers, a toggle, or a picker) so the person sets it.
+   - "More X" on one part, 2 or more times: ask ONE question in the app: "It seems you want more of X. I do not seem able to get there. Should I research X: the terms, tools, and resources people in that field use?" Choices "Yes, research it|No, keep trying|Something else". On yes, research, then save `.kit/library/<topic>.md` (terms, tools and methods, sources with links, what to try next) and one line in `.kit/library/INDEX.md`. If a procedure can be reused, save it as `.claude/skills/<name>/SKILL.md`. Write these files in the app's main folder, never in the worktree. Note the entry in the state file. Then do the change with what you learned. A download, an install, a paid API, or a new tool needs the person's yes first, asked in the app.
+   See protocol/README.md, Stage 8.
 4. **Edit `index.html` in the worktree.** Change only what the request asks. Build elements with text only (never `innerHTML`). Give each state a shape and a word, then a color (blue good, orange bad).
 5. **Add a WHATS_NEW entry** for every visible change: a new version at the top of `WHATS_NEW`, `{ v, name, date, items }`, with one item per change:
    ```
