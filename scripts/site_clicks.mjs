@@ -1,7 +1,7 @@
 // site_clicks.mjs: click tests for the Site Review page, in real headless Chrome with the fake desktop layer. No real worker starts.
 // It builds a fake site, runs site_review.py make, serves the review folder on 127.0.0.1, and drives it with templates/qa/desk.mjs.
 //   node scripts/site_clicks.mjs           Done means 0 FAIL. SHOTS=<folder> also saves two screenshots there.
-//   node scripts/site_clicks.mjs --break   One run per break (auto-send, Delete, drag select, Edit, size before send, read from this Mac, eight handles, plain name, ◐ SENT, orange arrow, DONE stamp, Command+Enter, hover box, stuck note, field width, worker brief); each run must fail its check.
+//   node scripts/site_clicks.mjs --break   One run per break (auto-send, Delete, drag select, Edit, size before send, read from this Mac, eight handles, plain name, ◐ SENT, orange arrow, DONE stamp, Command+Enter, hover box, stuck note, field width, worker brief, and 0.6 kit feedback); each run must fail its check.
 // Limit: headless Chrome starts no native drag from test events, so the guard against a link drag is not proven here.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } from "node:fs";
@@ -75,6 +75,19 @@ const BREAKS = [
   ['c.setAttribute("aria-hidden", "true"); c.removeAttribute("role");', "", "the ◐ SENT picture is hidden from screen readers"],
   ['$("qList").querySelector("li textarea")?.closest("li").querySelector(".qacts .linkbtn").click();', "", "Escape while a note is being edited saves the edit"],
   [' || !!$("qList").querySelector("textarea");', ";", "an open edit holds the send timer"],
+  // 0.6
+  ['id="toolBtn" type="button" aria-pressed="false" aria-label="Comment on this tool"', 'id="toolBtn" type="button" aria-pressed="false"', "the tool note button exists, with an aria-label"],
+  ["border:2px dashed var(--bad);border-radius:6px;background:#B84F000f", "border:2px solid var(--bad);border-radius:6px;background:#B84F000f", "tool mode shows a dashed orange outline"],
+  ['if (toolMode) { ev.preventDefault(); ev.stopPropagation(); return; }', "", "tool mode never picks or opens the framed site"],
+  ["if (n.id && KIT[n.id]) return [n, KIT[n.id]];", "", "tool mode picks a kit part and names it"],
+  ['tools.push({ text, part: target.part, state: target.state, at: new Date().toISOString() }); save("tools", tools); renderTools();', "queue.push(x); saveQueue();", "a tool note is saved in its own list"],
+  ["; ${innerWidth}x${innerHeight}; kit ${KIT_VERSION}`;", "`;", "a tool note records its state"],
+  ["setTool(false); setPointing(false); for (const [p] of POPS)", "setPointing(false); for (const [p] of POPS)", "Escape leaves tool mode"],
+  ["`Kit notes (${tools.length}) — kit ${KIT_VERSION}\\n`", "`Notes (${tools.length})\\n`", "Copy for Claude gives the tool notes as plain text"],
+  ['$("tClear").onclick = () => { tools = []; renderTools(); };', '$("tClear").onclick = () => {};', "✕ Clear empties the tool notes"],
+  ["  if (on) setTool(false);\n  pointing = on;", "  pointing = on;", "turning on page Point turns tool mode off"],
+  ["if (on) setPointing(false); else if (target?.tool)", "if (false) setPointing(false); else if (target?.tool)", "turning on tool mode turns page Point off"],
+  ['await D.fs.rename(f + ".page.tmp", f);', "", "with full access, Copy for Claude also saves the notes to kit-notes.md"],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -258,7 +271,32 @@ const steps = [
   "click=#qSend", `click=[aria-label="Edit note 1"]`, `eval=(document.querySelector("#qList textarea").value = "Pending edit", "ok")`, "click=#qSend", "wait=2500",
   check("an open edit holds the send timer, so the old text never goes", `document.getElementById("qSend").title.startsWith("⏸") && !!document.querySelector("#qList textarea")`),
   `eval=(document.getElementById("qErr").textContent = "✖ Not sent: old", "ok")`, "click=#qSend", "click=#qClear",
-  check("Delete all clears the old Not sent error", `document.getElementById("qErr").textContent === ""`),
+  check("Delete all clears the old Not sent error", `document.getElementById("qErr").textContent === ""`),  // 0.6: kit feedback. Tool mode points at the kit's own parts and keeps its notes apart from the site.
+  "size=1000x700", "click=#gearBtn", "wait=200",
+  check("the tool note button exists, with an aria-label, a title, and a wrench drawing", `(() => { const b = document.getElementById("toolBtn"); return b.classList.contains("ibtn") && b.getAttribute("aria-label") === "Comment on this tool" && b.title === "Comment on this tool" && !!b.querySelector("svg.ic path") && !/[A-Za-z]{3,}/.test(b.innerText); })()`),
+  "click=#toolBtn", "wait=200",
+  `eval=(window.__q0 = __review.queue().length, window.__r0 = __runs.length, window.__b0 = __bg.length, window.__pg0 = document.getElementById("page").value, document.getElementById("pointBtn").dispatchEvent(new PointerEvent("pointermove", { bubbles: true })), "ok")`,
+  check("tool mode shows a dashed orange outline with the word Tool note on a kit part", `(() => { const h = document.getElementById("thl"), c = getComputedStyle(h); return c.display === "block" && c.borderTopStyle === "dashed" && c.borderTopColor === "rgb(184, 79, 0)" && getComputedStyle(h, "::after").content === '"Tool note"'; })()`),
+  "click=frame:a", "wait=300",
+  check("tool mode never picks or opens the framed site: a link click does nothing", `document.getElementById("pop").hidden && document.getElementById("page").value === __pg0 && ${F}.querySelectorAll(".__rv-pick").length === 0`),
+  "click=#pointBtn", "wait=200",
+  check("tool mode picks a kit part and names it: the Tool note box says Point button", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent === "Point button" && document.getElementById("popLead").textContent === "Tool note on" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false" && document.getElementById("toolBtn").getAttribute("aria-pressed") === "true"`),
+  "type=#popText::The point button is too small", "click=#popGo", "wait=200",
+  check("a tool note is saved in its own list and does not enter the site queue or start a send", `(() => { const t = __review.tools(); return t.length === 1 && t[0].part === "Point button" && t[0].text === "The point button is too small" && JSON.parse(localStorage.getItem("site-review-Test Site-tools")).length === 1 && __review.queue().length === __q0 && JSON.parse(localStorage.getItem("site-review-Test Site-queue")).length === __q0 && __runs.length === __r0 && __bg.length === __b0 && document.getElementById("pop").hidden && !document.querySelector(".pcsent"); })()`),
+  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.6.0"`),
+  "key=Escape",
+  check("Escape leaves tool mode", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "false" && getComputedStyle(document.getElementById("thl")).display === "none"`),
+  `eval=(window.__clip = "", navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`,
+  "click=#tChip", "click=#tCopy", "wait=300",
+  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.6.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.6.0] The point button is too small"`),
+  check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").textContent === "Tool notes (1)"`),
+  "click=#tClear",
+  check("✕ Clear empties the tool notes", `__review.tools().length === 0 && document.getElementById("tChip").hidden && localStorage.getItem("site-review-Test Site-tools") === "[]"`),
+  `eval=(document.getElementById("toolBtn").click(), document.getElementById("pointBtn").onclick(), "ok")`,
+  check("turning on page Point turns tool mode off", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "false" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "true"`),
+  `eval=(document.getElementById("toolBtn").click(), "ok")`,
+  check("turning on tool mode turns page Point off", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "true" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false"`),
+  "key=Escape",
 ];
 
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });
@@ -270,6 +308,9 @@ const visit2 = [
   check("with full access from an earlier visit, the size check runs at once", `__sizeAsks.length === 1 && __review.queue()[0].size === "large"`),
   "key=Escape", "wait=2300",
   check("and the notes go by themselves, large first, with no click", `__bg.length === 1 && __bg[0].includes("(large)") && document.getElementById("qSend").hidden`),
+  "click=#toolBtn", "click=#pointBtn", "type=#popText::File note", "click=#popGo", "key=Escape",
+  `eval=(navigator.clipboard.writeText = async () => {}, "ok")`, "click=#tChip", "click=#tCopy", "wait=500",
+  check("with full access, Copy for Claude also saves the notes to kit-notes.md, with an atomic write", `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"; return (__mem[f] || "").includes("[Part: Point button]") && (__mem[f] || "").includes("File note") && !(f + ".page.tmp" in __mem); })()`),
   check("the worker is told not to republish, so full access stays on", `__bg[0].includes("Do not republish the review page")`),
   check("the worker is told to keep changes.md in the main folder, not in a worktree", `__bg[0].includes("in your folder itself") && __bg[0].includes("never a copy inside a git worktree") && __bg[0].includes("WORKING, DONE) there too")`),
   // The worker changes the page on disk: the review shows it from this Mac, with its new style, and no new version.
@@ -287,7 +328,7 @@ function runOnce(brk, granted = false, list = steps) { // the result lines of on
 let code = 0;
 try {
   if (BREAK) {
-    for (const brk of BREAKS) {
+    for (const brk of BREAKS.slice(+process.env.BREAK_FROM || 0, +process.env.BREAK_TO || undefined)) { // BREAK_FROM and BREAK_TO pick a slice of the breaks, to run slices in parallel
       const fails = [...runOnce(brk), ...runOnce(brk, true, visit2)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
       const ok = fails.some((f) => f.startsWith(brk[2]));
       console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${brk[0].slice(0, 50)}" makes "${brk[2]}" fail`);
