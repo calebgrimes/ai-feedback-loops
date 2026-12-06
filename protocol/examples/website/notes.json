@@ -1,0 +1,132 @@
+[
+ {
+  "id": "3",
+  "text": "Make this heading say who we are, not just 'Team'.",
+  "created": "2026-12-05T18:02:11Z",
+  "channel": "work",
+  "size": "small",
+  "status": "done",
+  "commit": "4be91c0",
+  "parts": [
+   {
+    "id": "about/ #team",
+    "name": "Our team heading",
+    "kind": "heading",
+    "surface": "example-org-site",
+    "location": "/about/",
+    "box": {
+     "x": 96,
+     "y": 180,
+     "w": 420,
+     "h": 44,
+     "unit": "css-px",
+     "viewport": {
+      "w": 1280,
+      "h": 720
+     }
+    },
+    "selector": "#team",
+    "text": "Team",
+    "state": {
+     "pointing": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "4",
+  "text": "These three cards feel crowded. Give them room.",
+  "created": "2026-12-05T18:02:40Z",
+  "channel": "work",
+  "size": "large",
+  "status": "done",
+  "assumed": "More space between the cards, same card size",
+  "parts": [
+   {
+    "id": "about/ main>section:nth-child(3)>div:nth-child(1)",
+    "name": "First team card",
+    "kind": "card",
+    "surface": "example-org-site",
+    "location": "/about/",
+    "box": {
+     "x": 96,
+     "y": 260,
+     "w": 360,
+     "h": 300,
+     "unit": "css-px",
+     "viewport": {
+      "w": 1280,
+      "h": 720
+     }
+    },
+    "selector": "main>section:nth-child(3)>div:nth-child(1)"
+   },
+   {
+    "id": "about/ main>section:nth-child(3)>div:nth-child(2)",
+    "name": "Second team card",
+    "kind": "card",
+    "surface": "example-org-site",
+    "location": "/about/",
+    "box": {
+     "x": 472,
+     "y": 260,
+     "w": 360,
+     "h": 300,
+     "unit": "css-px",
+     "viewport": {
+      "w": 1280,
+      "h": 720
+     }
+    },
+    "selector": "main>section:nth-child(3)>div:nth-child(2)"
+   },
+   {
+    "id": "about/ main>section:nth-child(3)>div:nth-child(3)",
+    "name": "Third team card",
+    "kind": "card",
+    "surface": "example-org-site",
+    "location": "/about/",
+    "box": {
+     "x": 848,
+     "y": 260,
+     "w": 360,
+     "h": 300,
+     "unit": "css-px",
+     "viewport": {
+      "w": 1280,
+      "h": 720
+     }
+    },
+    "selector": "main>section:nth-child(3)>div:nth-child(3)"
+   }
+  ]
+ },
+ {
+  "id": "5",
+  "text": "Add a link to the contact page here.",
+  "created": "2026-12-05T18:05:02Z",
+  "channel": "work",
+  "status": "working",
+  "parts": [
+   {
+    "id": "home footer",
+    "name": "Footer",
+    "kind": "region",
+    "surface": "example-org-site",
+    "location": "/",
+    "box": {
+     "x": 0,
+     "y": 620,
+     "w": 1280,
+     "h": 100,
+     "unit": "css-px",
+     "viewport": {
+      "w": 1280,
+      "h": 720
+     }
+    },
+    "selector": "footer"
+   }
+  ]
+ }
+]

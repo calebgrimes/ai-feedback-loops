@@ -1,0 +1,24 @@
+[
+ {
+  "id": "730015",
+  "text": "Should the dock icons grow a little, or a lot?",
+  "note": "21",
+  "choices": ["A little", "A lot"],
+  "created": "2026-11-02T09:16:02Z",
+  "timeout": 300,
+  "answer": "A little",
+  "answered_at": "2026-11-02T09:16:40Z",
+  "part": {"id": "dock", "name": "Dock", "kind": "region", "surface": "living-room-tv", "location": "home",
+   "box": {"x": 160, "y": 820, "w": 1600, "h": 200, "unit": "surface-px", "viewport": {"w": 1920, "h": 1080}}, "selector": "dock"}
+ },
+ {
+  "id": "730016",
+  "text": "Should the 24-hour time show in every screen, or the home screen only?",
+  "note": "23",
+  "choices": ["Every screen", "Home screen only"],
+  "created": "2026-11-02T09:32:00Z",
+  "timeout": 300,
+  "part": {"id": "clock", "name": "Clock", "kind": "text", "surface": "living-room-tv", "location": "home",
+   "box": {"x": 120, "y": 140, "w": 520, "h": 160, "unit": "surface-px", "viewport": {"w": 1920, "h": 1080}}, "selector": "clock"}
+ }
+]

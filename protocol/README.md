@@ -1,0 +1,174 @@
+# The feedback loop protocol (version 0.1)
+
+This protocol describes one loop. A person points at a part of a surface, writes a note, and an AI worker changes the surface. The worker asks questions on the surface, and the surface shows what changed. A surface is anything a person looks at: a website, a desktop app, a TV screen, a kiosk.
+
+Three surfaces already run this loop: Site Review (a website), the artifact desktop app, and a TV home screen. They grew one at a time, so each one does a stage a little differently. This file names the stages, the data each stage needs, and the one form the protocol picks.
+
+Files in this folder:
+- `README.md`: this file. The stages, the channels, and where the surfaces differ.
+- `surface-contract.md`: what an adapter MUST, SHOULD, and MAY do.
+- `part.schema.json`, `note.schema.json`, `ask.schema.json`, `surface.schema.json`: the data (JSON Schema 2020-12).
+- `conformance.py`: checks an adapter's sample files against the schemas and rules R1 to R6.
+- `examples/`: one sample set for each of the three surfaces, with a README that maps what the surface stores today.
+
+The key words MUST, SHOULD, and MAY have their usual meaning (RFC 2119).
+
+## The loop at a glance
+```
+ person ──▶ 1 Sense ──▶ 2 Note ──▶ 3 Wait ──(wake)──▶ 4 Act ──▶ 6 Confirm ──▶ person
+                                                       │  ▲
+                                                       ▼  │
+                                                     5 Ask back
+                                   7 Remember: the worker reads state first, writes it last
+```
+Two channels sit beside the loop: **Wake** (how the surface reaches a sleeping worker) and **Meta** (notes about the loop itself).
+
+## Agents
+The loop does not depend on one AI. The worker can be Claude Code, OpenAI Codex CLI, Gemini CLI, or another agent that runs from a command line and edits files.
+- The adapter's manifest (`surface.json`) names the agent in `agent`: its id, its command, the start and wake command templates, and its mark.
+- The point button shows that agent's mark (`claude-spark`, `codex`, `gemini`, or `generic`), so the person sees who will do the work.
+- The brief text is the same for every agent. Only the start and wake commands change.
+- `agent.confirmed` is `false` until someone runs the templates end to end with that agent.
+
+What is known today:
+| Agent | Start | Wake a running worker | Status |
+|---|---|---|---|
+| Claude Code | `claude --bg -n {worker} {brief}` in the project folder | `claude attach {session}`, then a bracketed paste of the line and Enter | Used by all three surfaces |
+| Gemini CLI | TO CONFIRM. Its help shows `-p` (headless prompt), `--session-id`, `--resume`, `-w` (worktree). It shows no named background session. | TO CONFIRM (`--resume` with `-p` is a candidate) | Not tried |
+| Codex CLI | TO CONFIRM | TO CONFIRM | Not installed on the test computer |
+
+## Stage 1: Sense
+**Purpose.** The person shows the part they mean, on the surface, with no code words.
+
+**Required data.** A part descriptor for each part (`part.schema.json`): `id`, `name` (plain words), `kind`, `surface`, `location`, `box` with its viewport, and `selector` (opaque; only the adapter reads it).
+
+**Rules.** The adapter MUST let the person point at one part and at a group. It SHOULD offer drag select (a frame over parts). It MUST draw an outline from the part's box. Its own controls are never parts.
+
+| | Website | App | TV |
+|---|---|---|---|
+| Point | Point button, then a click in the page copy | Point button, then a click | Spark button, then the arrows step a select box among the parts |
+| Group | Shift-click, or drag a frame | Shift-click, or drag a frame | The Menu key adds a part |
+| Part identity | short CSS selector + plain name | short CSS selector + plain name | a part key (`tile:<app>`, `dock`) + name |
+| Box | measured, not stored | measured, not stored | kept in memory, not stored |
+
+**The protocol picks:** a `parts[]` array (not a " + " joined string), and the box stored with each part. The box lets the worker see where the part was, and lets the surface draw the outline again when the selector no longer resolves.
+
+## Stage 2: Note
+**Purpose.** Keep the person's words with the parts and the moment.
+
+**Required data.** `note.schema.json`: `id`, `text`, `parts[]`, `created` (ISO 8601), `status`. Optional: `size` (small or large), `channel` (work or meta), `commit`, `assumed`.
+
+| | Website | App | TV |
+|---|---|---|---|
+| Store | `localStorage` | `localStorage` | the app's settings file |
+| Id | a note number | none (list order) | an integer |
+| State | in `queue`, then in `sent` | in `queue`, then in `sent` | `wait`, `sent` |
+| Size hint | small or large (a quick model call) | small or large | none |
+
+**The protocol picks:** a string id unique in the surface, and one status word list for the whole life of a note: `waiting`, `sent`, `working`, `done`, `dropped`. The ledger's NEEDS YOU is a `working` note with an open question.
+
+## Stage 3: Wait
+**Purpose.** Merge a burst of notes into one batch, so one worker gets one job.
+
+**Required data.** `debounce_seconds` in the manifest (the protocol value is 20), and `pause_while` (the open views that stop the wait).
+
+**Rules.** The wait MUST start again at each new note. The wait MUST stop while the person is in a sensor view (point mode, the comment box, the notes list, a note in edit). When the wait ends, every waiting note goes as one batch, large notes first. The surface MUST show the wait (a chip with a count and the seconds). The notes list MUST offer edit, delete, delete all, and send now. A failed send keeps the notes and MUST NOT try again by itself.
+
+| | Website | App | TV |
+|---|---|---|---|
+| Wait | 15 s | 15 s | 20 s |
+| Pause | list, comment box, an edit | list, comment box, Change dialog | point mode only |
+
+**The protocol picks:** 15 s (a surface may set its own), and a pause for every sensor view. The TV pauses only for point mode today.
+
+Do not mix this wait with the doorbell's 30 s window. The 15 s wait merges notes on the surface. The 30 s window merges rings at the doorbell.
+
+## Stage 4: Act
+**Purpose.** One worker makes the change, proves it, and records it.
+
+**Required data.** `worker` (one name for each surface), `project` (the folder), `checks` (the command that proves a change), and the ledger (`done.ledger`).
+
+**Rules.**
+1. There is ONE named worker for each surface. The adapter MUST NOT start a second one while one runs.
+2. The worker gets the batch. The protocol default is **pull**: the wake carries only a count, and the worker calls `collect` to read the notes from the surface. A surface MAY **push** the batch text in the brief, when it runs on the same computer as the worker.
+3. The worker adds one ledger row for each note, WORKING first, then DONE with the commit (or DROPPED).
+4. The worker edits in a git worktree on a branch, never in the main folder.
+5. The worker runs the surface's own checks and looks at the result (screenshots on a screen surface). Then it merges.
+6. The brief is the same text for every agent.
+
+| | Website | App | TV |
+|---|---|---|---|
+| Delivery | push (the brief holds the notes) | push | pull (`tv_notes.py collect`) |
+| Ledger | `changes.md`, `## Rows` | `changes.md`, `## Rows` | `changes.md`, its own columns |
+| Checks | the site's checks + screenshots | `verify.py --selftest`, `qa/clicks.mjs`, screenshots | `test.sh`, `--selftest`, a TV picture |
+| Make live | merge, then the site's deploy | merge, then one publish | merge, then `tv_notes.py install` |
+
+**The protocol picks:** pull. It works for a surface on another device, and it is the form the worker's tool set (collect, ask, answers, done) will use.
+
+## Stage 5: Ask back
+**Purpose.** The worker asks the person on the surface, not in a terminal, so later notes still reach it.
+
+**Required data.** `ask.schema.json`: `id`, `text` (25 words or fewer), `created`, `timeout` (seconds). Optional: `choices` (2 to 4), `part` (the surface outlines it), `note` (the note id), `answer`, `answered_at`.
+
+**Rules.** The surface MUST show the question on the surface, with the choices as buttons and the part outlined. It SHOULD move the agent's arrow to the part. When the timeout ends with no answer, the worker MUST take the most likely reading, write it in `note.assumed`, and go on. One question at a time.
+
+| | Website | App | TV |
+|---|---|---|---|
+| Channel | one JSON file for each question in `ask/` | the same | the app's settings file, over adb |
+| Timeout | 540 s | 540 s | 300 s |
+| On timeout | the row says "DONE (assumed: ...)" | the row goes to NEEDS YOU, the answer is read later | the answer is read later |
+| Answer time | `answeredAt` | `answeredAt` | none |
+
+**The protocol picks:** a timeout in each ask, and an assumed answer recorded on the note. A late answer still counts: the worker reads it with `answers` and corrects the change if needed.
+
+## Stage 6: Confirm
+**Purpose.** The person sees what changed, on the part they pointed at.
+
+**Required data.** The note id and its status `done`. The `parts[]` of that note.
+
+**Rules.** The surface MUST land a "✔ DONE" stamp on each changed part (or in the middle, when the part is gone). It SHOULD show a What's new entry for each visible change: a tour with a ring on the part and a short text. The stamp MUST use a shape and a word, not only a color.
+
+| | Website | App | TV |
+|---|---|---|---|
+| Stamp | yes | yes | yes |
+| Matched by | a count of DONE rows | a count of DONE rows | the note id |
+| What's new | none | `WHATS_NEW` tour | `News.java` tour |
+
+**The protocol picks:** match by note id. A count is a known shortcut in the two web surfaces.
+
+## Stage 7: Remember
+**Purpose.** The next worker knows what the last one did.
+
+**Required data.** `state_file` in the manifest (default `<project>/.kit/worker-state.md`).
+
+**Rules.** The worker MUST read the state file first and rewrite it last, in 30 lines or fewer: what it did, what is open, the person's decisions, and the last note ids. Git ignores the file.
+
+| | Website | App | TV |
+|---|---|---|---|
+| State | none: one long session | none: one long session | `.kit/worker-state.md` |
+
+**The protocol picks:** a state file for every surface. A long session ends some day, and the file costs little.
+
+## Channel: Wake
+**Purpose.** A surface that cannot start an agent itself (a TV, a kiosk) wakes the worker on the computer.
+
+**Required data.** `wake.method`: `doorbell`, `push`, or `manual`.
+
+**Rules.** A wake carries the surface name and a count only, never note text. The doorbell (`scripts/doorbell.py`) checks a token and an IP allow list, merges rings in 30 s, and then gives one line to the running worker or starts it with the agent's start template. A failed wake changes nothing: the notes wait on the surface.
+
+Today the website and the app start the worker themselves (push). The TV uses the doorbell.
+
+## Channel: Meta
+**Purpose.** The person can comment on the loop itself (the point button, the chip, a card) without a change to the surface.
+
+**Rules.** A meta note has `channel: "meta"`. It MUST stay in its own list. It MUST NOT go to the surface's worker. Someone applies meta notes to the adapter only between sessions, never while the loop runs.
+
+Today only Site Review has meta notes (tool notes, in `kit-notes.md`).
+
+## Check an adapter
+```
+python3 protocol/conformance.py <folder>        # surface.json, notes.json, asks.json
+python3 protocol/conformance.py --examples
+python3 protocol/conformance.py --selftest
+python3 protocol/conformance.py --selftest --break
+```

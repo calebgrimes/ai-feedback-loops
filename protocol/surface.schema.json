@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "surface.schema.json",
+  "title": "Surface manifest",
+  "description": "What an adapter ships: one file that says how this surface runs each stage of the loop. Conformance rules R1 and R2 (in conformance.py) also require debounce_seconds and a worker name.",
+  "type": "object",
+  "required": ["id", "name", "kind", "project", "agent", "notes", "asks", "done", "wake", "checks", "state_file"],
+  "additionalProperties": false,
+  "properties": {
+    "protocol": {"type": "string", "pattern": "^\\d+\\.\\d+$", "description": "The protocol version this manifest follows, for example 0.1."},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 60},
+    "kind": {"type": "string", "enum": ["website", "app", "tv", "kiosk", "document", "other"]},
+    "worker": {"type": "string", "maxLength": 80, "description": "The name of the ONE worker for this surface, for example '<name> change'."},
+    "project": {"type": "string", "minLength": 1, "description": "The folder the worker works in. Use ~ for the home folder, never a full personal path."},
+    "agent": {
+      "type": "object",
+      "required": ["id", "cli", "start", "wake", "mark", "confirmed"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "enum": ["claude", "codex", "gemini", "other"]},
+        "cli": {"type": "string", "minLength": 1, "description": "The command name, for example claude."},
+        "start": {"type": "string", "minLength": 1, "description": "Command template that starts the worker. Fields: {worker}, {brief}, {project}."},
+        "wake": {"type": "string", "minLength": 1, "description": "Command template that gives a running worker one more line. Fields: {worker}, {session}, {line}."},
+        "mark": {"type": "string", "enum": ["claude-spark", "codex", "gemini", "generic"], "description": "The icon the surface shows on its point button."},
+        "confirmed": {"type": "boolean", "description": "false while the templates are TO CONFIRM (not yet run end to end on this agent)."}
+      }
+    },
+    "debounce_seconds": {"type": "integer", "minimum": 1, "maximum": 600, "description": "The wait after the last note. The protocol value is 20."},
+    "pause_while": {"type": "array", "items": {"type": "string", "minLength": 1}, "description": "The open views that stop the wait, for example point mode, the comment box, the notes list."},
+    "notes": {
+      "type": "object", "required": ["store", "collect"], "additionalProperties": false,
+      "properties": {"store": {"type": "string", "minLength": 1}, "collect": {"type": "string", "minLength": 1}}
+    },
+    "asks": {
+      "type": "object", "required": ["store", "show", "answers"], "additionalProperties": false,
+      "properties": {"store": {"type": "string", "minLength": 1}, "show": {"type": "string", "minLength": 1}, "answers": {"type": "string", "minLength": 1}}
+    },
+    "done": {
+      "type": "object", "required": ["ledger", "show", "whats_new"], "additionalProperties": false,
+      "properties": {"ledger": {"type": "string", "minLength": 1}, "show": {"type": "string", "minLength": 1}, "whats_new": {"type": "string", "minLength": 1}}
+    },
+    "wake": {
+      "type": "object", "required": ["method"], "additionalProperties": false,
+      "properties": {
+        "method": {"type": "string", "enum": ["doorbell", "push", "manual"]},
+        "detail": {"type": "string"}
+      }
+    },
+    "meta": {
+      "type": "object", "required": ["store"], "additionalProperties": false,
+      "properties": {"store": {"type": "string", "minLength": 1}}
+    },
+    "checks": {"type": "string", "minLength": 1, "description": "The command that proves a change on this surface."},
+    "state_file": {"type": "string", "minLength": 1, "description": "The file the worker reads first and rewrites last."}
+  }
+}

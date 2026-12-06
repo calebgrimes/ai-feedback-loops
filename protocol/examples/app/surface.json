@@ -1,0 +1,42 @@
+{
+ "protocol": "0.1",
+ "id": "habit-board",
+ "name": "Habit Board",
+ "kind": "app",
+ "worker": "Habit Board change",
+ "project": "~/apps/habit-board",
+ "agent": {
+  "id": "claude",
+  "cli": "claude",
+  "start": "claude --bg -n {worker} {brief}",
+  "wake": "claude attach {session}  (then a bracketed paste of {line} and Enter)",
+  "mark": "claude-spark",
+  "confirmed": true
+ },
+ "debounce_seconds": 15,
+ "pause_while": [
+  "notes list",
+  "comment box",
+  "Change this app dialog"
+ ],
+ "notes": {
+  "store": "browser localStorage of the app (KEY + queue, then KEY + sent)",
+  "collect": "push: the app puts the batch text in the worker's brief (claude --bg, or claude attach)"
+ },
+ "asks": {
+  "store": "<app folder>/ask/<id>.json (tools/ask.py)",
+  "show": "Claude asks card with choice pills, outline, arrow, demo ghost",
+  "answers": "the app writes answer into the same file; tools/ask.py answers reads late ones"
+ },
+ "done": {
+  "ledger": "changes.md in the app folder (QUEUED, WORKING, NEEDS YOU, DONE, DROPPED)",
+  "show": "a tilted DONE stamp on the changed part",
+  "whats_new": "WHATS_NEW entry with a demo; the tour runs after the stamp"
+ },
+ "wake": {
+  "method": "push",
+  "detail": "the app starts or wakes the worker after full access"
+ },
+ "checks": "python3 verify.py --selftest && node qa/clicks.mjs",
+ "state_file": "none today (the worker stays in one session); protocol form: <app folder>/.kit/worker-state.md"
+}

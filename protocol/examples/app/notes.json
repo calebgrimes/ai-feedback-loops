@@ -1,0 +1,89 @@
+[
+ {
+  "id": "2026-12-05T17:40:12.311Z",
+  "text": "Put the open count on this button.",
+  "created": "2026-12-05T17:40:12.311Z",
+  "size": "small",
+  "status": "done",
+  "commit": "9d2e7a1",
+  "parts": [
+   {
+    "id": "#reqBtn",
+    "name": "Requests button",
+    "kind": "button",
+    "surface": "habit-board",
+    "location": "index.html",
+    "box": {
+     "x": 980,
+     "y": 12,
+     "w": 32,
+     "h": 32,
+     "unit": "css-px",
+     "viewport": {
+      "w": 1100,
+      "h": 760
+     }
+    },
+    "selector": "#reqBtn",
+    "text": "Requests"
+   }
+  ]
+ },
+ {
+  "id": "2026-12-05T17:41:03.020Z",
+  "text": "Add a search box for the list.",
+  "created": "2026-12-05T17:41:03.020Z",
+  "size": "large",
+  "status": "done",
+  "assumed": "Search box above the list",
+  "parts": [
+   {
+    "id": "#list",
+    "name": "Habit list",
+    "kind": "list",
+    "surface": "habit-board",
+    "location": "index.html",
+    "box": {
+     "x": 24,
+     "y": 120,
+     "w": 620,
+     "h": 560,
+     "unit": "css-px",
+     "viewport": {
+      "w": 1100,
+      "h": 760
+     }
+    },
+    "selector": "#list"
+   }
+  ]
+ },
+ {
+  "id": "2026-12-05T17:44:55.700Z",
+  "text": "This label is hard to read in dark mode.",
+  "created": "2026-12-05T17:44:55.700Z",
+  "status": "sent",
+  "parts": [
+   {
+    "id": "main>h2:nth-child(1)",
+    "name": "Today heading",
+    "kind": "heading",
+    "surface": "habit-board",
+    "location": "index.html",
+    "box": {
+     "x": 24,
+     "y": 72,
+     "w": 300,
+     "h": 32,
+     "unit": "css-px",
+     "viewport": {
+      "w": 1100,
+      "h": 760
+     }
+    },
+    "selector": "main>h2:nth-child(1)",
+    "text": "Today"
+   }
+  ]
+ }
+]
