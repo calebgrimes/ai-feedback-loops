@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- **Doorbell, for screens without Claude.** A TV or a kiosk can now start or wake its change worker on your Mac by itself. `scripts/doorbell.py` listens for a short ring (a token and an IP allow list for each screen). It types one line into the running worker, or it starts one with `claude --bg`. Each worker reads and rewrites a state file, so the next one knows what happened. At most one action per screen in 30 s. One log line for each ring, with no note text.
+- **Install with launchd.** `scripts/doorbell-install.sh` writes the agent file and prints the `launchctl` command for you to run. `--uninstall` removes it.
+- **Tests.** `doorbell.py --selftest` uses a fake `claude`. `--selftest --break` shows that the token, IP, and 30 s checks fail when their guard is taken out.
+- **Guides.** The hand-over steps of both skills name the doorbell as an option.
+
 ## 0.6.0 (2026-12-05)
 - **Comment on the tool itself.** Site Review has a new wrench button. Click it, then click any part of the review tool: the bar, a button, the Notes chip, a popover, or the comment box. The part gets a dashed orange outline and the words "Tool note". The comment box opens and names the part.
 - **Each tool note records the moment.** It saves which popovers were open, the text on the Notes chip, the window size, and the kit version.

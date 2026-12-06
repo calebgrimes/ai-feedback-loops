@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""Doorbell: lets a screen with no Claude on it (a TV, a kiosk) start or wake a Claude Code worker on this Mac.
+
+  doorbell.py [--config PATH]        listen (the launchd agent runs this; see doorbell-install.sh)
+  doorbell.py --selftest             prove the guards with a fake `claude` (no real worker, config, or log)
+  doorbell.py --selftest --break     show that the checks fail when their guard is taken out
+
+The screen sends POST /ring with "Authorization: Bearer <token>" and {"surface": "...", "count": N}.
+If the surface's worker runs, the doorbell types a short line into it (claude attach, as the review page does).
+If not, it starts one (claude --bg -n <worker>) in the project folder, with a brief that keeps a state file.
+The doorbell never runs text from the request: the message is built from the config and the count only.
+Read README.md > Doorbell. Python 3 standard library only.
+"""
+import argparse
+import hmac
+import json
+import os
+import pathlib
+import pty
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+import warnings
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# pty.fork() warns in a program with threads; the child calls exec at once, so the warning does not apply.
+warnings.filterwarnings("ignore", "This process", DeprecationWarning)
+
+HERE = pathlib.Path(__file__).resolve().parent
+DEFAULT_CONFIG = pathlib.Path("~/.config/artifact-app-kit/doorbell.json").expanduser()
+DEFAULT_LOG = pathlib.Path("~/Library/Logs/artifact-app-kit/doorbell.log").expanduser()
+WINDOW = 30.0  # seconds: at most one action per surface in this window; rings inside it are merged
+MAX_BODY = 4096
+
+
+def version():
+    try:
+        return json.loads((HERE.parent / ".claude-plugin" / "plugin.json").read_text())["version"]
+    except Exception:
+        return "unknown"
+
+
+def find_claude():
+    for p in [shutil.which("claude"), "~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]:
+        if p and os.access(os.path.expanduser(p), os.X_OK):
+            return os.path.expanduser(p)
+    return None
+
+
+def load_config(path):
+    cfg = json.loads(pathlib.Path(path).read_text())
+    surfaces = {}
+    for s in cfg.get("surfaces", []):
+        for key in ("name", "worker", "project", "token"):
+            if not isinstance(s.get(key), str) or not s[key]:
+                sys.exit(f"✖ doorbell config: a surface has no {key}")
+        if len(s["token"]) < 16:
+            sys.exit(f"✖ doorbell config: the token of {s['name']} is shorter than 16 characters")
+        if not isinstance(s.get("allow"), list) or not s["allow"]:
+            sys.exit(f"✖ doorbell config: {s['name']} has no allow list of IP addresses")
+        s["project"] = os.path.expanduser(s["project"])
+        s["state"] = os.path.expanduser(s.get("state") or os.path.join(s["project"], ".kit", "worker-state.md"))
+        surfaces[s["name"]] = s
+    if not surfaces:
+        sys.exit("✖ doorbell config: no surfaces")
+    return cfg.get("bind", "0.0.0.0"), int(cfg.get("port", 8787)), surfaces, cfg.get("log")
+
+
+# ---- the guards (kept as small functions so --break can take each one out) ----
+
+def ip_ok(s, ip):
+    return ip in s["allow"]
+
+
+def token_ok(s, auth):
+    return hmac.compare_digest((auth or "").encode(), ("Bearer " + s["token"]).encode())
+
+
+# ---- the claude commands (the same forms as templates/site-review/review.html) ----
+
+def run_claude(claude, args, cwd):
+    """Through a login shell, like the page, so the worker gets the person's PATH even under launchd."""
+    return subprocess.run(["/bin/zsh", "-lc", 'exec "$0" "$@"', claude, *args], cwd=cwd,
+                          capture_output=True, text=True, timeout=120)
+
+
+def find_worker(claude, name):
+    r = run_claude(claude, ["agents", "--json"], os.path.expanduser("~"))
+    i = r.stdout.find("[")
+    if r.returncode != 0 or i < 0:
+        return None
+    try:
+        rows = json.loads(r.stdout[i:])
+    except ValueError:
+        return None
+    for x in rows:
+        if isinstance(x, dict) and x.get("name") == name and re.fullmatch(r"[0-9a-f]{8}", str(x.get("id", ""))) \
+                and x.get("state") not in ("stopped", "failed"):
+            return x
+    return None
+
+
+def worker_waits(w):
+    """A worker on a question gets nothing typed in: Enter would answer the question."""
+    # shortcut: reads Claude Code's own session registry, whose format may change; upgrade when agents --json reports "waiting".
+    if w.get("state") == "blocked":
+        return True
+    if not isinstance(w.get("pid"), int):
+        return False
+    try:
+        return json.loads((pathlib.Path.home() / ".claude" / "sessions" / f"{w['pid']}.json").read_text()).get("status") == "waiting"
+    except Exception:
+        return False
+
+
+def attach_send(claude, wid, text):
+    """Types text into a running worker through `claude attach` in a pty: wait for its screen, paste, Enter, leave."""
+    env = dict(os.environ, TERM=os.environ.get("TERM") or "xterm-256color", COLUMNS="120", LINES="40")
+    pid, fd = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(os.path.expanduser("~"))
+            os.execve("/bin/zsh", ["/bin/zsh", "-lc", 'exec "$0" attach "$1"', claude, wid], env)
+        finally:
+            os._exit(127)
+    alive = True
+
+    def drain(seconds):
+        nonlocal alive
+        got = False
+        end = time.monotonic() + seconds
+        while alive and time.monotonic() < end:
+            if select.select([fd], [], [], 0.05)[0]:
+                try:
+                    alive = bool(os.read(fd, 65536)) and alive
+                    got = True
+                except OSError:
+                    alive = False
+        return got
+
+    first = None
+    end = time.monotonic() + 10
+    while alive and time.monotonic() < end and not (first and time.monotonic() - first > 1.2):
+        if drain(0.25) and first is None:
+            first = time.monotonic()
+    ok = False
+    if alive and first:
+        try:
+            os.write(fd, b"\x1b[200~" + text.replace("\x1b", "").encode() + b"\x1b[201~")
+            drain(0.3)
+            os.write(fd, b"\r")
+            ok = True
+        except OSError:
+            ok = False
+    drain(0.8)
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(pid, sig)
+        except OSError:
+            pass
+        for _ in range(30):
+            if os.waitpid(pid, os.WNOHANG)[0]:
+                break
+            time.sleep(0.1)
+        else:
+            continue
+        break
+    os.close(fd)
+    return ok
+
+
+def brief(s, count):
+    """The start brief. The state-file rules are always added, so a config brief cannot drop them."""
+    own = s.get("brief") or ""
+    if s.get("brief_file"):
+        own = pathlib.Path(s["project"], os.path.expanduser(s["brief_file"])).read_text()
+    return "\n".join([
+        f"{count} new note{'s are' if count != 1 else ' is'} waiting on {s['name']}. A doorbell on this Mac started you.",
+        "",
+        own.strip(),
+        "",
+        "Memory between sessions:",
+        f"1. First read {s['state']}. It is what the last worker left for you. If it does not exist, start fresh.",
+        "2. Collect the notes and handle them as this folder's docs say. Read CLAUDE.md, README.md, and intent.md if they exist.",
+        f"3. Before you finish, rewrite {s['state']} in 30 lines or fewer: what you did, what is open, "
+        "the decisions the person made, and the last note ids. Make the folder if it is missing.",
+        "4. Later rings come into this session as a short message. Stay in this one session.",
+    ])
+
+
+class Bell:
+    def __init__(self, surfaces, claude, log_path, window=None):
+        self.surfaces, self.claude, self.log_path = surfaces, claude, pathlib.Path(log_path)
+        self.window = WINDOW if window is None else window
+        self.mu = threading.Lock()
+        self.last, self.pending, self.timer = {}, {}, {}
+        self.acting = {name: threading.Lock() for name in surfaces}
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def log(self, *parts):
+        line = time.strftime("%Y-%m-%dT%H:%M:%S%z") + " " + " | ".join(str(p) for p in parts) + "\n"
+        with self.mu, open(self.log_path, "a") as f:
+            f.write(line)
+
+    def check(self, ip, auth, surface):
+        """Returns the surface, or None. One answer for every refusal, so a caller learns nothing."""
+        s = self.surfaces.get(surface) if isinstance(surface, str) else None
+        why = "unknown surface" if s is None else "ip not allowed" if not ip_ok(s, ip) else \
+            "bad token" if not token_ok(s, auth) else None
+        if why:
+            self.log(ip, "403", why if s is None else f"{s['name']}: {why}")
+            return None
+        return s
+
+    def ring(self, s, count, ip):
+        name = s["name"]
+        with self.mu:
+            self.pending[name] = self.pending.get(name, 0) + count
+            if self.timer.get(name):
+                merged = True
+            else:
+                wait = self.last.get(name, -1e9) + self.window - time.monotonic()
+                merged = wait > 0
+                t = threading.Timer(max(wait, 0), self.fire, (name,))
+                t.daemon = True
+                self.timer[name] = t
+                t.start()
+        self.log(ip, "ring", f"{name}: count {count}" + (" (merged, waits for the 30 s window)" if merged else ""))
+        return merged
+
+    def fire(self, name):
+        with self.acting[name]:
+            with self.mu:
+                n = self.pending.pop(name, 0)
+                self.last[name] = time.monotonic()
+                self.timer[name] = None
+            if n:
+                try:
+                    self.act(self.surfaces[name], n)
+                except Exception as e:  # one failed action must not stop the listener
+                    self.log("-", "error", f"{name}: {type(e).__name__}: {e}"[:300])
+
+    def act(self, s, n):
+        if not self.claude:
+            self.log("-", "error", f"{s['name']}: the claude command was not found")
+            return
+        w = find_worker(self.claude, s["worker"])
+        if w:
+            if worker_waits(w):
+                self.log("-", "held", f"{s['name']}: worker {w['id']} waits on a question; nothing typed")
+                return
+            text = f"{n} new note{'s are' if n != 1 else ' is'} waiting on {s['name']}. Collect them as your brief says."
+            ok = attach_send(self.claude, w["id"], text)
+            self.log("-", "sent" if ok else "error", f"{s['name']}: {'message to' if ok else 'could not reach'} worker {w['id']} ({n} notes)")
+            return
+        r = run_claude(self.claude, ["--bg", "-n", s["worker"], brief(s, n)], s["project"])
+        m = re.search(r"claude attach ([0-9a-f]{8})", r.stdout)
+        if r.returncode == 0 and m:
+            self.log("-", "started", f"{s['name']}: worker {m.group(1)} ({n} notes)")
+        else:
+            self.log("-", "error", f"{s['name']}: start failed, exit {r.returncode}: {(r.stderr or r.stdout).strip()[:200]}")
+
+
+def make_handler(bell):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "doorbell"
+        sys_version = ""
+
+        def log_message(self, *a):  # the doorbell keeps its own log, with no request text
+            pass
+
+        def reply(self, code, data):
+            body = json.dumps(data).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/health":
+                self.reply(200, {"ok": True, "version": version()})
+            else:
+                self.reply(404, {"ok": False})
+
+        def do_POST(self):
+            ip = self.client_address[0].removeprefix("::ffff:")
+            if self.path != "/ring":
+                return self.reply(404, {"ok": False})
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                size = -1
+            if not 0 < size <= MAX_BODY:
+                return self.reply(413 if size > MAX_BODY else 400, {"ok": False})
+            try:
+                data = json.loads(self.rfile.read(size))
+                surface = data["surface"]
+                count = min(max(int(data.get("count", 1)), 1), 999)
+            except Exception:
+                bell.log(ip, "400", "bad body")
+                return self.reply(400, {"ok": False})
+            s = bell.check(ip, self.headers.get("Authorization"), surface)
+            if s is None:
+                return self.reply(403, {"ok": False})
+            bell.ring(s, count, ip)
+            self.reply(202, {"ok": True})
+    return Handler
+
+
+def serve(bell, bind, port):
+    srv = ThreadingHTTPServer((bind, port), make_handler(bell))
+    srv.daemon_threads = True
+    return srv
+
+
+# ---- selftest -------------------------------------------------------------------
+
+STUB = r'''#!{py}
+import json, os, pathlib, sys
+d = pathlib.Path(os.environ["DOORBELL_STUB"])
+a = sys.argv[1:]
+with open(d / "calls.jsonl", "a") as f:
+    f.write(json.dumps(a) + "\n")
+st = d / "agents.json"
+if a[:2] == ["agents", "--json"]:
+    print("some banner text\n" + (st.read_text() if st.exists() else "[]"))
+elif a[:1] == ["--bg"]:
+    st.write_text(json.dumps([{"id": "abcd1234", "name": a[2], "state": "working"}]))
+    print("Started in the background. claude attach abcd1234")
+elif a[:1] == ["attach"]:
+    print("attached to " + a[1], flush=True)
+    while True:
+        b = os.read(0, 4096)
+        if not b:
+            break
+        with open(d / "received.txt", "ab") as f:
+            f.write(b)
+'''
+
+
+def selftest(broken=None):
+    global ip_ok, token_ok
+    real_ip, real_token = ip_ok, token_ok
+    if broken == "token":
+        token_ok = lambda s, auth: True  # noqa: E731
+    if broken == "ip":
+        ip_ok = lambda s, ip: True  # noqa: E731
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="doorbell-selftest-"))
+    (tmp / "bin").mkdir()
+    stub = tmp / "bin" / "claude"
+    stub.write_text(STUB.replace("{py}", sys.executable))
+    stub.chmod(0o755)
+    os.environ["DOORBELL_STUB"] = str(tmp)
+    os.environ["PATH"] = f"{tmp / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"
+    claude = find_claude()
+    tok = "t" * 32
+    surfaces = {
+        "Test TV": {"name": "Test TV", "worker": "Test TV change", "project": str(tmp), "allow": ["127.0.0.1"],
+                    "token": tok, "brief": "Handle the test notes.", "state": str(tmp / ".kit" / "worker-state.md")},
+        "Far screen": {"name": "Far screen", "worker": "Far change", "project": str(tmp), "allow": ["10.9.9.9"],
+                       "token": tok, "brief": "x", "state": str(tmp / "s.md")},
+    }
+    window = 0.0 if broken == "window" else 2.0
+    bell = Bell(surfaces, claude, tmp / "doorbell.log", window=window)
+    srv = serve(bell, "127.0.0.1", 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def post(body, token=tok):
+        req = urllib.request.Request(url + "/ring", json.dumps(body).encode(), method="POST",
+                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        try:
+            return urllib.request.urlopen(req, timeout=5).status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    def calls(kind):
+        f = tmp / "calls.jsonl"
+        rows = [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
+        return [r for r in rows if r[:1] == [kind]]
+
+    def received():
+        f = tmp / "received.txt"
+        return f.read_bytes().decode(errors="replace") if f.exists() else ""
+
+    def until(test, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not test():
+            time.sleep(0.1)
+        return test()
+
+    checks = []
+    health = json.loads(urllib.request.urlopen(url + "/health", timeout=5).read())
+    checks.append(("GET /health answers with no token, and only ok and version",
+                   health.get("ok") is True and set(health) == {"ok", "version"}))
+    first = post({"surface": "Test TV", "count": 1})
+    checks.append(("a good ring starts a worker once",
+                   first == 202 and until(lambda: len(calls("--bg")) == 1, 15) and len(calls("--bg")) == 1))
+    b = calls("--bg")[0] if calls("--bg") else []
+    checks.append(("the start uses the worker name and the brief names the state file and its 30-line limit",
+                   b[1:3] == ["-n", "Test TV change"] and str(tmp / ".kit" / "worker-state.md") in b[3]
+                   and "30 lines" in b[3] and "Handle the test notes." in b[3]))
+    second = post({"surface": "Test TV", "count": 2})
+    time.sleep(0.5)
+    checks.append(("a second ring inside the window does not start or send anything yet",
+                   second == 202 and len(calls("--bg")) == 1 and not calls("attach")))
+    checks.append(("after the window, the merged ring goes to the running worker as a message, not a second start",
+                   until(lambda: "2 new notes are waiting on Test TV" in received(), 20) and len(calls("--bg")) == 1))
+    before = len(calls("agents"))
+    checks.append(("a wrong token gets 403", post({"surface": "Test TV", "count": 1}, token="wrong" * 8) == 403))
+    checks.append(("an IP not in the allow list gets 403", post({"surface": "Far screen", "count": 1}) == 403))
+    checks.append(("an unknown surface gets 403", post({"surface": "Nobody", "count": 1}) == 403))
+    time.sleep(window + 1)
+    checks.append(("a refused ring starts no action", len(calls("agents")) == before))
+    (tmp / "agents.json").write_text(json.dumps([{"id": "abcd1234", "name": "Test TV change", "state": "blocked"}]))
+    sent_before = received()
+    post({"surface": "Test TV", "count": 1})
+    checks.append(("a worker that waits on a question gets nothing typed",
+                   until(lambda: "held" in (tmp / "doorbell.log").read_text(), 15) and received() == sent_before))
+    log = (tmp / "doorbell.log").read_text()
+    checks.append(("the log has one line per ring and action, with no request text",
+                   "started" in log and "sent" in log and "403" in log and "Handle the test notes" not in log))
+    srv.shutdown()
+    ip_ok, token_ok = real_ip, real_token
+    for what, ok in checks:
+        print(("✔ PASS  " if ok else "✖ FAIL  ") + what)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return dict(checks)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", default=str(DEFAULT_CONFIG))
+    ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--break", dest="brk", action="store_true")
+    a = ap.parse_args()
+    if a.selftest and a.brk:
+        targets = {"token": "a wrong token gets 403", "ip": "an IP not in the allow list gets 403",
+                   "window": "a second ring inside the window does not start or send anything yet"}
+        good = True
+        for guard, check in targets.items():
+            print(f"-- guard taken out: {guard}")
+            failed = not selftest(guard)[check]
+            print(("✔ PASS  " if failed else "✖ FAIL  ") + f"without the {guard} guard, '{check}' fails")
+            good &= failed
+        sys.exit(0 if good else 1)
+    if a.selftest:
+        sys.exit(0 if all(selftest().values()) else 1)
+    bind, port, surfaces, log = load_config(a.config)
+    bell = Bell(surfaces, find_claude(), os.path.expanduser(log) if log else DEFAULT_LOG)
+    srv = serve(bell, bind, port)
+    bell.log("-", "listen", f"{bind}:{port}, version {version()}, surfaces: {', '.join(surfaces)}")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
