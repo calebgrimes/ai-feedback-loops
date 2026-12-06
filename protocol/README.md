@@ -170,6 +170,17 @@ Today the website and the app start the worker themselves (push). The TV uses th
 
 Today only Site Review has meta notes (tool notes, in `kit-notes.md`).
 
+## Tools for the worker
+The MCP server (`mcp/server.py`, see [mcp/README.md](../mcp/README.md)) gives the worker one tool for each back-half operation, on every surface:
+| Stage or channel | Tools |
+|---|---|
+| 4 Act | `collect_notes` |
+| 5 Ask back | `ask`, `answers` |
+| 6 Confirm | `mark_done`, `whats_new` |
+| 7 Remember | `read_state`, `write_state` |
+| Wake | `wake` (the doorbell's find, start, and wake code) |
+| | `list_surfaces` |
+
 ## Check an adapter
 ```
 python3 protocol/conformance.py <folder>        # surface.json, notes.json, asks.json

@@ -94,7 +94,7 @@ def token_ok(s, auth):
 
 def run_claude(claude, args, cwd):
     """Through a login shell, like the page, so the worker gets the person's PATH even under launchd."""
-    return subprocess.run(["/bin/zsh", "-lc", 'exec "$0" "$@"', claude, *args], cwd=cwd,
+    return subprocess.run(["/bin/zsh", "-lc", 'exec "$0" "$@"', claude, *args], cwd=cwd, stdin=subprocess.DEVNULL,
                           capture_output=True, text=True, timeout=120)
 
 
@@ -183,13 +183,13 @@ def attach_send(claude, wid, text):
     return ok
 
 
-def brief(s, count):
+def brief(s, count, first=None):
     """The start brief. The state-file rules are always added, so a config brief cannot drop them."""
     own = s.get("brief") or ""
     if s.get("brief_file"):
         own = pathlib.Path(s["project"], os.path.expanduser(s["brief_file"])).read_text()
     return "\n".join([
-        f"{count} new note{'s are' if count != 1 else ' is'} waiting on {s['name']}. A doorbell on this Mac started you.",
+        first or f"{count} new note{'s are' if count != 1 else ' is'} waiting on {s['name']}. A doorbell on this Mac started you.",
         "",
         own.strip(),
         "",
@@ -258,21 +258,27 @@ class Bell:
         if not self.claude:
             self.log("-", "error", f"{s['name']}: the claude command was not found")
             return
-        w = find_worker(self.claude, s["worker"])
-        if w:
-            if worker_waits(w):
-                self.log("-", "held", f"{s['name']}: worker {w['id']} waits on a question; nothing typed")
-                return
-            text = f"{n} new note{'s are' if n != 1 else ' is'} waiting on {s['name']}. Collect them as your brief says."
-            ok = attach_send(self.claude, w["id"], text)
-            self.log("-", "sent" if ok else "error", f"{s['name']}: {'message to' if ok else 'could not reach'} worker {w['id']} ({n} notes)")
-            return
-        r = run_claude(self.claude, ["--bg", "-n", s["worker"], brief(s, n)], s["project"])
-        m = re.search(r"claude attach ([0-9a-f]{8})", r.stdout)
-        if r.returncode == 0 and m:
-            self.log("-", "started", f"{s['name']}: worker {m.group(1)} ({n} notes)")
-        else:
-            self.log("-", "error", f"{s['name']}: start failed, exit {r.returncode}: {(r.stderr or r.stdout).strip()[:200]}")
+        text = f"{n} new note{'s are' if n != 1 else ' is'} waiting on {s['name']}. Collect them as your brief says."
+        action, detail = wake_worker(self.claude, s, text, brief(s, n))
+        msg = {"held": f"worker {detail} waits on a question; nothing typed", "sent": f"message to worker {detail} ({n} notes)",
+               "unreached": f"could not reach worker {detail} ({n} notes)", "started": f"worker {detail} ({n} notes)"}
+        self.log("-", "error" if action in ("unreached", "error") else action, f"{s['name']}: " + msg.get(action, detail))
+
+
+def wake_worker(claude, s, line, start_brief):
+    """ONE step for the surface's one worker: type a line into it if it runs, else start it with the brief.
+    Returns (action, detail): held, sent, unreached (detail = worker id), started (worker id), or error (text).
+    The MCP server (mcp/server.py) calls this too, so both wake a worker the same way."""
+    w = find_worker(claude, s["worker"])
+    if w:
+        if worker_waits(w):
+            return "held", w["id"]
+        return ("sent" if attach_send(claude, w["id"], line) else "unreached"), w["id"]
+    r = run_claude(claude, ["--bg", "-n", s["worker"], start_brief], s["project"])
+    m = re.search(r"claude attach ([0-9a-f]{8})", r.stdout)
+    if r.returncode == 0 and m:
+        return "started", m.group(1)
+    return "error", f"start failed, exit {r.returncode}: {(r.stderr or r.stdout).strip()[:200]}"
 
 
 def make_handler(bell):

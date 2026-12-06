@@ -1,0 +1,143 @@
+"""The website surface (Site Review): the ledger changes.md in the work folder, and questions in <review folder>/ask/.
+
+Config fields: project (the work folder, where changes.md lives) and review (the review folder with ask.py and
+ask/; default: project).
+The review page keeps its notes in the browser and pushes them in the worker's brief, so the server cannot read
+them. collect returns the OPEN rows of changes.md (every row that is not DONE or DROPPED) as notes, and changes
+nothing. The question files use the ask.py form, and answers shares ask.py's ask/.seen list, so both tools agree.
+"""
+import json
+import pathlib
+import re
+import secrets
+import time
+from datetime import datetime
+
+from . import Adapter, ToolError, now_iso, unknown_box, write_atomic
+
+VIEWPORT = (1280, 720)  # nominal: the page does not store the size of its frame
+
+
+def cell(text):
+    """One table cell: no pipe and no line break can break the row."""
+    return " ".join(str(text).replace("|", "/").split())
+
+
+class Website(Adapter):
+    name = "website"
+
+    @property
+    def ledger(self):
+        return pathlib.Path(self.s["project"]) / "changes.md"
+
+    @property
+    def askdir(self):
+        return pathlib.Path(self.s.get("review") or self.s["project"]) / "ask"
+
+    def rows(self):
+        """[(line index, [cells])] of the table under '## Rows', and all lines."""
+        try:
+            lines = self.ledger.read_text().split("\n")
+        except OSError:
+            raise ToolError(f"There is no changes.md in {self.s['project']}.")
+        rows, on = [], False
+        for i, line in enumerate(lines):
+            if re.match(r"^##\s+Rows", line, re.I):
+                on = True
+                continue
+            if on and re.match(r"^##\s", line):
+                break
+            if not on or not line.strip().startswith("|"):
+                continue
+            c = [x.strip() for x in re.sub(r"^\||\|$", "", line.strip()).split("|")]
+            if len(c) < 3 or c[0] == "#" or re.fullmatch(r"-+", re.sub(r"[:\s]", "", c[0])):
+                continue
+            rows.append((i, c))
+        return rows, lines
+
+    def collect(self):
+        notes = []
+        for _, c in self.rows()[0]:
+            status = c[2].upper()
+            if status.startswith(("DONE", "DROPPED")) or not c[0] or not c[1]:
+                continue
+            notes.append({
+                "id": c[0][:80], "text": c[1][:4000], "created": now_iso(),
+                "status": "working" if status.startswith(("WORKING", "NEEDS", "BLOCKED")) else "waiting",
+                "parts": [{"id": "page", "name": "The page", "kind": "page", "surface": self.s["id"], "location": "/",
+                           "box": unknown_box(*VIEWPORT, "css-px"), "selector": "body",
+                           "state": {"from": "changes.md row", "box_stored": False, "created_stored": False}}],
+            })
+        return {"notes": notes, "delivery": "push: the review page sent these notes in the brief; this is the ledger's open rows"}
+
+    def ask(self, question, choices, part, wait):
+        q = {"id": datetime.now().strftime("q-%Y%m%d-%H%M%S-") + secrets.token_hex(2), "text": question}
+        if part:
+            q["point"] = part
+        if choices:
+            q["choices"] = choices
+        q["created"] = now_iso()
+        self.askdir.mkdir(parents=True, exist_ok=True)
+        path = self.askdir / (q["id"] + ".json")
+        write_atomic(path, json.dumps(q, ensure_ascii=False, indent=1))
+        end = time.time() + wait
+        while True:
+            try:
+                got = json.loads(path.read_text())
+            except (OSError, ValueError):
+                got = {}
+            if got.get("answer") is not None:
+                self.mark_seen([q["id"]])
+                return {"id": q["id"], "answer": got["answer"], "answered_at": got.get("answeredAt")}
+            if time.time() >= end:
+                return {"id": q["id"], "timed_out": True}
+            time.sleep(0.5)
+
+    def seen(self):
+        try:
+            return set((self.askdir / ".seen").read_text().split())
+        except OSError:
+            return set()
+
+    def mark_seen(self, ids):
+        with open(self.askdir / ".seen", "a") as f:
+            f.write("".join(i + "\n" for i in ids))
+
+    def answers(self):
+        old, new = self.seen(), []
+        for p in sorted(self.askdir.glob("*.json")) if self.askdir.is_dir() else []:
+            try:
+                q = json.loads(p.read_text())
+            except (OSError, ValueError):
+                continue
+            if isinstance(q, dict) and q.get("answer") is not None and p.stem not in old:
+                new.append({"id": p.stem, "question": q.get("text", ""), "answer": q["answer"],
+                            "answered_at": q.get("answeredAt")})
+        if new:
+            self.mark_seen([a["id"] for a in new])
+        return {"answers": new}
+
+    def mark_done(self, ids, commit, assumed, summary):
+        rows, lines = self.rows()
+        by_id = {c[0]: (i, c) for i, c in rows}
+        missing = [x for x in ids if x not in by_id]
+        if missing:
+            raise ToolError(f"changes.md has no row {', '.join(missing)}. Nothing was changed.")
+        status = "DONE" + (f" {commit}" if commit else "") + (f" (assumed: {cell(assumed)})" if assumed else "")
+        for x in ids:
+            i, c = by_id[x]
+            c = c + [""] * (4 - len(c))
+            c[2] = status
+            if summary:
+                c[3] = cell(summary)
+            lines[i] = "| " + " | ".join(c) + " |"
+        write_atomic(self.ledger, "\n".join(lines))
+        return {"done": ids, "status": status, "shown": "the review page stamps DONE when it reads changes.md"}
+
+    def whats_new(self, title, text):
+        r = self.unsupported("What's new tour")
+        r["message"] += " The DONE stamp shows the change."
+        return r
+
+
+ADAPTER = Website

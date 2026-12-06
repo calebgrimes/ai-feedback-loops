@@ -1,0 +1,30 @@
+{
+  "surfaces": [
+    {
+      "id": "example-site",
+      "name": "example.org",
+      "adapter": "website",
+      "agent": "claude",
+      "worker": "example.org change",
+      "project": "~/code/example-site",
+      "review": "~/code/example-site/site-review"
+    },
+    {
+      "id": "living-room-tv",
+      "name": "Living room TV",
+      "adapter": "fire-tv",
+      "agent": "claude",
+      "worker": "Living room TV change",
+      "project": "~/code/tv-home",
+      "state": "~/code/tv-home/.kit/worker-state.md",
+      "brief": "Handle the TV notes as this folder's docs say."
+    },
+    {
+      "id": "my-app",
+      "name": "My app",
+      "adapter": "app",
+      "worker": "My app change",
+      "project": "~/code/my-app"
+    }
+  ]
+}

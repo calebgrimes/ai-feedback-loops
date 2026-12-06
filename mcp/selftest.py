@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Selftest for mcp/server.py: talks MCP to it over stdio, against FAKE surfaces only.
+
+  selftest.py           run every check (a temp website folder, a fake TV project, a fake `claude` on PATH)
+  selftest.py --break   take out one guard at a time and show that its check then fails
+
+No real config, no real TV, no real `claude`: HOME, PATH, and the config point into a temp folder.
+Python 3 standard library only.
+"""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+MCP = pathlib.Path(__file__).resolve().parent
+ROOT = MCP.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "protocol"))
+import conformance  # noqa: E402  (the protocol's own validator)
+import doorbell  # noqa: E402  (its fake `claude` stub)
+
+TOKEN = "secret-token-" + "x" * 24  # in the fake config; must never come back in any output
+
+LEDGER = """# Site: change ledger
+
+## Rows
+| # | Request (the person's words, short) | Status | Where |
+|---|---|---|---|
+| 1 | Build the first version | DONE | v1 |
+| 2 | Make the team heading say who we are | WORKING | |
+| 3 | Give the cards more room | QUEUED | |
+"""
+
+TV_STUB = r'''#!/usr/bin/env python3
+"""A fake tv_notes.py for the selftest: the same output lines as the real collector, no TV."""
+import json, pathlib, re, sys, time
+root = pathlib.Path(__file__).resolve().parent.parent
+a = sys.argv[1:]
+with open(root / "calls.jsonl", "a") as f:
+    f.write(json.dumps(a) + "\n")
+cmd = a[0] if a else ""
+wait = "--wait" in a
+args = [x for i, x in enumerate(a[1:], 1) if x != "--wait" and a[i - 1] != "--wait"]
+if cmd == "collect":
+    ready = json.loads((root / "ready.json").read_text())
+    print(f"ready {len(ready)} · waiting 0 · sent 0")
+    if ready:
+        (root / "tv-notes").mkdir(exist_ok=True)
+        name = time.strftime("batch-%Y%m%d-%H%M%S.json")
+        (root / "tv-notes" / name).write_text(json.dumps(ready, indent=2) + "\n")
+        for n in ready:
+            print(f"  {n['id']} | {n['name']} | {n['key']} | {n['text']}")
+        print(f"saved {name}; {len(ready)} marked sent on the TV")
+        (root / "ready.json").write_text("[]")
+elif cmd == "ask":
+    if len(args) > 2 and args[2] and not re.fullmatch(r"[\w:.\-]+", args[2]):
+        sys.exit(f"✖ Not a part key: {args[2]}")
+    print(f"◆ ASKED 4242 | {args[0]}")
+    if wait:
+        print("✔ ANSWER 99 | an older answer")
+        print("✔ ANSWER 4242 | " + (root / "tv_answer.txt").read_text().strip())
+        print("open questions on the TV: 0")
+elif cmd == "answers":
+    print("✔ ANSWER 7 | Yes")
+    print("open questions on the TV: 0")
+elif cmd == "done":
+    print(f"✔ DONE reported for {len(a[1].split(','))} notes")
+else:
+    sys.exit("✖ unknown command")
+'''
+
+TV_READY = [
+    {"id": 5, "text": "Make these | two tiles bigger", "key": "tile:com.example.video + tile:com.example.music",
+     "name": "Video tile + Music tile", "state": "wait", "at": 1764900000000},
+    {"id": 6, "text": "Make the clock smaller", "key": "clock", "name": "Clock", "state": "wait"},
+]
+
+# The guards that --break takes out, one at a time. Each patch runs in the server process before main().
+BREAKS = {
+    "state cap": ("server.state_ok = lambda text: None",
+                  "write_state refuses 31 lines and keeps the old file"),
+    "surface lookup": ("server.find_surface = lambda surfaces, key: next("
+                       "(s for s in surfaces if key in (s['id'], s['name'])), surfaces[0])",
+                       "an unknown surface gives a tool error, not a crash, and the server still answers"),
+    "one worker": ("server.doorbell.find_worker = lambda claude, name: None",
+                   "a second wake messages the running worker, with no second start"),
+    "question length": ("server.question_ok = lambda text, choices: None",
+                        "a question of 26 words is refused and writes no file"),
+}
+
+
+class Client:
+    def __init__(self, cmd, env):
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True, env=env, bufsize=1)
+        self.n = 0
+        self.raw = []  # every stdout line, to prove the server prints only JSON-RPC
+        threading.Thread(target=lambda: [None for _ in self.p.stderr], daemon=True).start()
+
+    def send(self, obj):
+        self.p.stdin.write((obj if isinstance(obj, str) else json.dumps(obj)) + "\n")
+        self.p.stdin.flush()
+
+    def read(self, timeout=60):
+        line = [None]
+
+        def get():
+            line[0] = self.p.stdout.readline()
+        t = threading.Thread(target=get, daemon=True)
+        t.start()
+        t.join(timeout)
+        if not line[0]:
+            raise RuntimeError("the server gave no answer")
+        self.raw.append(line[0])
+        return json.loads(line[0])
+
+    def rpc(self, method, params=None, timeout=60):
+        self.n += 1
+        msg = {"jsonrpc": "2.0", "id": self.n, "method": method}
+        if params is not None:
+            msg["params"] = params
+        self.send(msg)
+        while True:
+            r = self.read(timeout)
+            if r.get("id") == self.n:
+                return r
+
+    def call(self, name, args=None, timeout=60):
+        """(result object, is_error). A JSON-RPC error counts as an error too."""
+        r = self.rpc("tools/call", {"name": name, "arguments": args or {}}, timeout)
+        if "error" in r:
+            return r["error"], True
+        res = r["result"]
+        return json.loads(res["content"][0]["text"]), bool(res.get("isError"))
+
+    def close(self):
+        try:
+            self.p.stdin.close()
+            self.p.wait(10)
+        except Exception:
+            self.p.kill()
+
+
+def setup(tmp):
+    (tmp / "bin").mkdir()
+    stub = tmp / "bin" / "claude"
+    stub.write_text(doorbell.STUB.replace("{py}", sys.executable))
+    stub.chmod(0o755)
+    web = tmp / "site"
+    (web / "review").mkdir(parents=True)
+    (web / "changes.md").write_text(LEDGER)
+    tv = tmp / "tv"
+    (tv / "tools").mkdir(parents=True)
+    (tv / "tools" / "tv_notes.py").write_text(TV_STUB)
+    (tv / "ready.json").write_text(json.dumps(TV_READY))
+    (tv / "tv_answer.txt").write_text("Bigger\n")
+    cfg = {"surfaces": [
+        {"id": "test-site", "name": "Test site", "adapter": "website", "worker": "Test site change",
+         "project": str(web), "review": str(web / "review"), "token": TOKEN, "allow": ["127.0.0.1"]},
+        {"name": "Test TV", "worker": "Test TV change", "project": str(tv), "token": TOKEN,
+         "brief": "Handle the test notes."},
+        {"name": "Test app", "adapter": "app", "worker": "Test app change", "project": str(tmp / "app")},
+    ]}
+    (tmp / "surfaces.json").write_text(json.dumps(cfg))
+    env = dict(os.environ, HOME=str(tmp), DOORBELL_STUB=str(tmp),
+               PATH=f"{tmp / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}")
+    return web, tv, env
+
+
+def run(patch=None):
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="afl-mcp-selftest-"))
+    web, tv, env = setup(tmp)
+    server = MCP / "server.py"
+    if patch:
+        code = f"import sys; sys.path.insert(0, {str(MCP)!r}); import server; {patch}; server.main(sys.argv[1:])"
+        cmd = [sys.executable, "-c", code, "--config", str(tmp / "surfaces.json")]
+    else:
+        cmd = [sys.executable, str(server), "--config", str(tmp / "surfaces.json")]
+    checks = []
+
+    def check(what, test):
+        try:
+            ok = bool(test())
+        except Exception as e:  # a crash in a check is a FAIL, with the reason
+            ok = False
+            what += f"  ({type(e).__name__}: {e})"
+        checks.append((what, ok))
+
+    if not server.is_file():
+        checks.append(("mcp/server.py exists", False))
+        return finish(checks, tmp)
+    c = Client(cmd, env)
+    try:
+        init = c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                    "clientInfo": {"name": "selftest", "version": "0"}})
+        c.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        check("initialize gives the server name, the client's protocol version, and the tools capability",
+              lambda: init["result"]["serverInfo"]["name"] == "ai-feedback-loops"
+              and init["result"]["protocolVersion"] == "2025-06-18" and "tools" in init["result"]["capabilities"])
+        tools = c.rpc("tools/list")["result"]["tools"]
+        want = {"list_surfaces", "collect_notes", "ask", "answers", "mark_done", "whats_new", "read_state",
+                "write_state", "wake"}
+        check("tools/list has all 9 tools, each with a description and an object inputSchema",
+              lambda: {t["name"] for t in tools} == want and all(
+                  t["description"] and t["inputSchema"]["type"] == "object" for t in tools))
+        check("ping answers", lambda: c.rpc("ping")["result"] == {})
+
+        surf, bad = c.call("list_surfaces")
+        check("list_surfaces gives 3 surfaces with id, name, adapter, agent, worker; the TV adapter comes from its folder",
+              lambda: not bad and [s["id"] for s in surf["surfaces"]] == ["test-site", "test-tv", "test-app"]
+              and surf["surfaces"][1]["adapter"] == "fire-tv"
+              and all(set(s) == {"id", "name", "adapter", "agent", "worker"} for s in surf["surfaces"]))
+
+        def valid(notes, sid):
+            rules = [conformance.RULES[r]({"id": sid}, notes, []) for r in ("R3", "R4", "R5")]
+            return notes and not any(rules) and \
+                all(not conformance.validate(n, conformance.schema("note.schema.json")) for n in notes)
+
+        wn, bad = c.call("collect_notes", {"surface": "test-site"})
+        check("website collect gives the open ledger rows as valid protocol notes",
+              lambda: not bad and [n["id"] for n in wn["notes"]] == ["2", "3"] and valid(wn["notes"], "test-site")
+              and [n["status"] for n in wn["notes"]] == ["working", "waiting"])
+        tn, bad = c.call("collect_notes", {"surface": "Test TV"})
+        check("TV collect reads the saved batch: valid notes, a group key gives 2 parts, a pipe in the text survives",
+              lambda: not bad and valid(tn["notes"], "test-tv") and [n["id"] for n in tn["notes"]] == ["5", "6"]
+              and [p["id"] for p in tn["notes"][0]["parts"]] == ["tile:com.example.video", "tile:com.example.music"]
+              and tn["notes"][0]["text"] == "Make these | two tiles bigger"
+              and tn["notes"][0]["created"].startswith("2025-12-05"))
+
+        askdir = web / "review" / "ask"
+
+        def answer_soon():
+            end = time.time() + 20
+            while time.time() < end:
+                for p in askdir.glob("*.json") if askdir.is_dir() else []:
+                    q = json.loads(p.read_text())
+                    if "answer" not in q:
+                        q.update(answer="More space", answeredAt="2026-12-06T10:00:00Z")
+                        tmpf = p.with_suffix(".page.tmp")
+                        tmpf.write_text(json.dumps(q))
+                        os.replace(tmpf, p)
+                        return
+                time.sleep(0.2)
+        threading.Thread(target=answer_soon, daemon=True).start()
+        a, bad = c.call("ask", {"surface": "test-site", "question": "Should the cards get more space or get smaller?",
+                                "choices": ["More space", "Smaller cards"], "part": "#cards", "wait_seconds": 15})
+        files = list(askdir.glob("*.json")) if askdir.is_dir() else []
+        q = json.loads(files[0].read_text()) if files else {}
+        check("website ask writes one question file in the ask.py form and returns the answer the person gave",
+              lambda: not bad and a.get("answer") == "More space" and len(files) == 1
+              and q["point"] == "#cards" and q["choices"] == ["More space", "Smaller cards"] and q["id"] == a["id"])
+        a2, bad2 = c.call("ask", {"surface": "test-site", "question": "Is this the right footer?", "wait_seconds": 1})
+        check("a question with no answer in its wait gives timed_out and its id",
+              lambda: not bad2 and a2.get("timed_out") is True and a2.get("id"))
+        long_q = " ".join(["word"] * 26) + "?"
+        _, bad3 = c.call("ask", {"surface": "test-site", "question": long_q})
+        check(BREAKS["question length"][1],
+              lambda: bad3 and len(list(askdir.glob("*.json"))) == 2)
+        late = askdir / (a2["id"] + ".json")
+        lq = json.loads(late.read_text())
+        lq.update(answer="Yes", answeredAt="2026-12-06T10:01:00Z")
+        late.write_text(json.dumps(lq))
+        ans1, _ = c.call("answers", {"surface": "test-site"})
+        ans2, _ = c.call("answers", {"surface": "test-site"})
+        check("answers gives a late answer once, and not the one ask already returned",
+              lambda: [x["id"] for x in ans1["answers"]] == [a2["id"]] and ans1["answers"][0]["answer"] == "Yes"
+              and ans2["answers"] == [])
+        ta, bad = c.call("ask", {"surface": "test-tv", "question": "Bigger or smaller tiles?",
+                                 "choices": ["Bigger", "Smaller"], "part": "tile:com.example.video", "wait_seconds": 30})
+        check("TV ask returns the answer to its own question id, not an older one",
+              lambda: not bad and ta.get("id") == "4242" and ta.get("answer") == "Bigger")
+        tans, bad = c.call("answers", {"surface": "test-tv"})
+        check("TV answers are parsed", lambda: not bad and tans["answers"] == [{"id": "7", "answer": "Yes"}])
+
+        d, bad = c.call("mark_done", {"surface": "test-site", "note_ids": ["2"], "commit": "4be91c0",
+                                      "summary": "Heading | now says who we are"})
+        md = (web / "changes.md").read_text()
+        check("website mark_done sets the row DONE with the commit, by note id, and a pipe in the summary cannot break the table",
+              lambda: not bad and "| 2 | Make the team heading say who we are | DONE 4be91c0 | Heading / now says who we are |" in md)
+        before = (web / "changes.md").read_text()
+        _, bad = c.call("mark_done", {"surface": "test-site", "note_ids": ["3", "99"]})
+        check("mark_done with an unknown id is a tool error and changes nothing",
+              lambda: bad and (web / "changes.md").read_text() == before)
+        _, bad = c.call("mark_done", {"surface": "test-site", "note_ids": ["3"], "commit": "not a commit"})
+        check("a commit that is not a hash is refused", lambda: bad)
+        d, bad = c.call("mark_done", {"surface": "test-tv", "note_ids": ["5", "6"], "assumed": "Bigger tiles"})
+        calls = [json.loads(x) for x in (tv / "calls.jsonl").read_text().splitlines()]
+        check("TV mark_done sends the ids to tv_notes.py done", lambda: not bad and ["done", "5,6"] in calls)
+        _, bad = c.call("mark_done", {"surface": "test-tv", "note_ids": ["5x"]})
+        check("a TV note id that is not a number is refused before any command",
+              lambda: bad and not any(x[:1] == ["done"] and "5x" in x[1] for x in
+                                      [json.loads(y) for y in (tv / "calls.jsonl").read_text().splitlines()]))
+
+        wn2, bad = c.call("whats_new", {"surface": "test-site", "title": "New heading", "text": "It says who we are."})
+        check("whats_new on a surface with no What's new store says supported: false",
+              lambda: not bad and wn2.get("supported") is False)
+        ap, bad = c.call("collect_notes", {"surface": "test-app"})
+        check("the app adapter stub says supported: false", lambda: not bad and ap.get("supported") is False)
+
+        state = web / ".kit" / "worker-state.md"
+        ok30, bad = c.call("write_state", {"surface": "test-site", "text": "\n".join(f"line {i}" for i in range(30))})
+        rs, _ = c.call("read_state", {"surface": "test-site"})
+        check("write_state keeps 30 lines in <project>/.kit/worker-state.md, and read_state gives them back",
+              lambda: not bad and state.is_file() and rs["text"].splitlines()[-1] == "line 29")
+        _, bad = c.call("write_state", {"surface": "test-site", "text": "\n".join(f"line {i}" for i in range(31))})
+        check(BREAKS["state cap"][1], lambda: bad and state.read_text().splitlines()[-1] == "line 29")
+
+        w1, bad = c.call("wake", {"surface": "test-tv", "message": "2 new notes are waiting on Test TV."})
+
+        def stub_calls(kind):
+            f = tmp / "calls.jsonl"
+            rows = [json.loads(x) for x in f.read_text().splitlines()] if f.exists() else []
+            return [r for r in rows if r[:1] == [kind]]
+        b = stub_calls("--bg")
+        check("the first wake starts the worker once, by its name, with a brief that keeps the state file rules",
+              lambda: not bad and w1.get("action") == "started" and len(b) == 1 and b[0][1:3] == ["-n", "Test TV change"]
+              and "worker-state.md" in b[0][3] and "30 lines" in b[0][3] and "Handle the test notes." in b[0][3])
+        w2, bad = c.call("wake", {"surface": "test-tv", "message": "1 new note is waiting on Test TV."})
+        rec = tmp / "received.txt"
+        check(BREAKS["one worker"][1],
+              lambda: not bad and w2.get("action") == "sent" and len(stub_calls("--bg")) == 1
+              and "1 new note is waiting on Test TV." in rec.read_bytes().decode(errors="replace"))
+
+        _, bad = c.call("wake", {"surface": "test-tv", "message": "--dangerously-skip-permissions"})
+        check("a wake message that starts with '-' is refused, with no start",
+              lambda: bad and len(stub_calls("--bg")) == 1)
+        e, bad = c.call("collect_notes", {"surface": "No such surface"})
+        check(BREAKS["surface lookup"][1],
+              lambda: bad and "No such surface" in json.dumps(e) and c.rpc("ping")["result"] == {})
+        r = c.rpc("no/such/method")
+        check("an unknown method gives JSON-RPC error -32601", lambda: r["error"]["code"] == -32601)
+        c.send("{not json")
+        check("a line that is not JSON gives -32700, and the server goes on",
+              lambda: c.read()["error"]["code"] == -32700 and c.rpc("ping")["result"] == {})
+        _, bad = c.call("no_such_tool")
+        check("an unknown tool is an error", lambda: bad)
+    except Exception as e:
+        checks.append((f"the session ran to the end ({type(e).__name__}: {e})", False))
+    finally:
+        c.close()
+
+    def stdout_clean():
+        rest = c.p.stdout.read() if c.p.stdout else ""
+        lines = c.raw + [x for x in rest.splitlines(True) if x.strip()]
+        return lines and all(json.loads(x).get("jsonrpc") == "2.0" for x in lines) and \
+            not any(TOKEN in x for x in lines)
+    check("stdout carries only JSON-RPC lines, and the token is in none of them", stdout_clean)
+    if not patch:
+        check("with no --config, the doorbell config gives the surfaces, and surfaces.json wins when both exist",
+              lambda: default_configs(tmp, env))
+    return finish(checks, tmp)
+
+
+def default_configs(tmp, env):
+    door = tmp / ".config" / "artifact-app-kit" / "doorbell.json"
+    door.parent.mkdir(parents=True)
+    door.write_text(json.dumps({"surfaces": [{"name": "Door TV", "worker": "Door TV change", "project": str(tmp / "tv"),
+                                              "token": TOKEN, "allow": ["127.0.0.1"]}]}))
+
+    def ids():
+        c = Client([sys.executable, str(MCP / "server.py")], env)
+        try:
+            r, bad = c.call("list_surfaces")
+            return [] if bad else [x["id"] for x in r["surfaces"]]
+        finally:
+            c.close()
+    first = ids()
+    own = tmp / ".config" / "ai-feedback-loops" / "surfaces.json"
+    own.parent.mkdir(parents=True)
+    own.write_text(json.dumps({"surfaces": [{"name": "Own site", "worker": "Own site change", "project": str(tmp / "site")}]}))
+    return first == ["door-tv"] and ids() == ["own-site"]
+
+
+def finish(checks, tmp):
+    for what, ok in checks:
+        print(("✔ PASS  " if ok else "✖ FAIL  ") + what)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return dict(checks)
+
+
+def main():
+    if "--break" in sys.argv[1:]:
+        good = True
+        for guard, (patch, check) in BREAKS.items():
+            print(f"-- guard taken out: {guard}")
+            r = run(patch)
+            failed = r.get(check) is False
+            print(("✔ PASS  " if failed else "✖ FAIL  ") + f"without the {guard} guard, '{check}' fails")
+            good &= failed
+        sys.exit(0 if good else 1)
+    r = run()
+    print(f"{sum(r.values())}/{len(r)} checks pass")
+    sys.exit(0 if all(r.values()) else 1)
+
+
+if __name__ == "__main__":
+    main()

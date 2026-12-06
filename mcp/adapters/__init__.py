@@ -1,0 +1,73 @@
+"""Surface adapters for the MCP server. One file in this folder = one kind of surface.
+
+A new surface: copy app.py, set ADAPTER to your class, give the class a `name` (the config's `adapter` value),
+and fill in the methods your surface supports. The server finds the file by itself.
+Each method returns a plain dict (JSON). Raise ToolError with a plain sentence when the surface fails.
+The server checks every input before it calls a method (word limits, ids, commit form), and it owns
+the state file and the wake, so an adapter does only the surface's own I/O.
+"""
+import datetime
+import importlib
+import os
+import pathlib
+import pkgutil
+
+
+class ToolError(Exception):
+    """A failure the worker should read: the server returns it as a tool error, not a crash."""
+
+
+def now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def write_atomic(path, text):
+    """A temp file, then a rename: a reader never sees half a file."""
+    path = pathlib.Path(path)
+    tmp = path.with_name(path.name + ".mcp.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def unknown_box(w, h, unit):
+    """The protocol needs a box, but this surface does not store one: a zero box at the top left, marked in state."""
+    return {"x": 0, "y": 0, "w": 0, "h": 0, "unit": unit, "viewport": {"w": w, "h": h}}
+
+
+class Adapter:
+    name = "base"
+
+    def __init__(self, surface):
+        self.s = surface  # the config entry: id, name, worker, project, state, and the adapter's own fields
+
+    def unsupported(self, what):
+        return {"supported": False, "adapter": self.name, "message": f"The {self.name} surface has no {what} today."}
+
+    def collect(self):
+        """The ready notes as protocol note objects: {"notes": [...]}."""
+        return self.unsupported("note store the worker can read")
+
+    def ask(self, question, choices, part, wait):
+        """Show one question on the surface. Return {"id", "answer"} or {"id", "timed_out": True}."""
+        return self.unsupported("question channel")
+
+    def answers(self):
+        """Answers that came in and were not read yet, once each: {"answers": [...]}."""
+        return self.unsupported("question channel")
+
+    def mark_done(self, ids, commit, assumed, summary):
+        """Show DONE for these note ids on the surface."""
+        return self.unsupported("DONE channel")
+
+    def whats_new(self, title, text):
+        return self.unsupported("What's new store")
+
+
+def registry():
+    """{adapter name: class}, from every module in this folder that sets ADAPTER."""
+    found = {}
+    for m in pkgutil.iter_modules(__path__):
+        cls = getattr(importlib.import_module(f"{__name__}.{m.name}"), "ADAPTER", None)
+        if cls is not None:
+            found[cls.name] = cls
+    return found

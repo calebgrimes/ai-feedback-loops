@@ -1,0 +1,97 @@
+# The MCP server
+
+`mcp/server.py` gives any AI worker the same tools for the worker's half of the feedback loop. The worker can be Claude Code, Gemini CLI, Codex CLI, or another client that speaks MCP. Each surface (a website, a TV, an app) has one adapter file, so the worker uses one tool set for every surface.
+
+It is a local stdio server: the AI client starts it as a child process and talks to it over standard input and output. Python 3.9 or newer, standard library only. Nothing to install.
+
+## The tools
+| Tool | Stage | What it does |
+|---|---|---|
+| `list_surfaces()` | | The surfaces in the config: id, name, adapter, agent, and worker name. Never a token. |
+| `collect_notes(surface)` | 4 Act | The ready notes, as protocol notes (`protocol/note.schema.json`) with their parts. |
+| `ask(surface, question, choices[], part?, wait_seconds?)` | 5 Ask back | Shows one question on the surface (25 words at most, 2 to 4 choices or none for a text field). Returns `{id, answer}`, or `{id, timed_out: true}` when the wait ends first. The default wait is 0, the most is 600 s. |
+| `answers(surface)` | 5 Ask back | Answers that came in and were not read yet, each one once. Use it for a question that timed out. |
+| `mark_done(surface, note_ids[], commit?, assumed?, summary?)` | 6 Confirm | Marks notes DONE by note id. The surface shows DONE on their parts. `commit` must be a git hash. |
+| `whats_new(surface, title, text)` | 6 Confirm | Adds a What's new entry where the surface has a store for it. Else it returns `{supported: false}` and says where the entry goes. |
+| `read_state(surface)` | 7 Remember | Reads the state file (default `<project>/.kit/worker-state.md`). Call it first. |
+| `write_state(surface, text)` | 7 Remember | Rewrites the state file. More than 30 lines is refused, and the old file stays. Call it last. |
+| `wake(surface, message)` | Wake | ONE step: if the surface's worker runs, it types the message into it; else it starts the worker with the message and the state-file rules. The same code as the doorbell (`scripts/doorbell.py`). A worker that waits on a question gets nothing typed (`action: held`). A message that starts with `-` is refused. |
+
+A failure comes back as a tool error with a plain sentence (`isError: true`), never as a crash. An unknown tool name is a JSON-RPC error (-32602).
+
+## What each surface does today
+| | website | fire-tv | app |
+|---|---|---|---|
+| `collect_notes` | the OPEN rows of `changes.md` (not DONE or DROPPED). The page pushes its notes in the brief and keeps them in the browser, so the ledger is the only copy on disk. It changes nothing. | runs `tools/tv_notes.py collect` and reads the batch file it saves. The notes are then `sent`. | `supported: false` (stub) |
+| `ask`, `answers` | one JSON file for each question in `<review>/ask/`, the `ask.py` form; shares `ask/.seen` with `ask.py` | `tv_notes.py ask` and `answers`; `part` is a part key from a note | `supported: false` |
+| `mark_done` | sets the rows to `DONE <commit> (assumed: ...)`, and `summary` goes in Where. An unknown id changes nothing. | `tv_notes.py done <ids>`; ids must be numbers | `supported: false` |
+| `whats_new` | `supported: false` (no tour) | `supported: false` (the tour is in the app's code) | `supported: false` |
+| state, wake | yes | yes | yes |
+
+Boxes: the protocol needs a box for each part, but the website ledger and the TV do not store one. Those parts get a zero box in a nominal viewport, and `part.state.box_stored` is `false`. A website note also gets the time of the collect as `created` (`created_stored: false`).
+
+## The config
+The server reads the first file that exists:
+1. the `--config PATH` argument,
+2. `~/.config/ai-feedback-loops/surfaces.json`,
+3. the doorbell config `~/.config/artifact-app-kit/doorbell.json` (the same surface entries).
+
+See `surfaces.example.json`. Each surface needs `name`, `worker`, and `project`. Optional fields:
+- `id`: default, the name in lower case with dashes.
+- `adapter`: `website`, `fire-tv`, or `app`. If it is missing, a project with `tools/tv_notes.py` or a name with the word "TV" gets `fire-tv`, a name with the word "app" gets `app`, and all others get `website`.
+- `agent`: the AI name that `list_surfaces` shows (default `claude`).
+- `review`: the website's review folder, where `ask/` is (default: `project`).
+- `state`: the state file (default `<project>/.kit/worker-state.md`).
+- `brief` or `brief_file`: the start brief for `wake`, as in the doorbell.
+
+The doorbell's `token` and `allow` fields are not used here, and no tool returns them. The server reads the config again for each call, so a change needs no restart.
+
+## Add it to an AI client
+- **Claude Code, as a plugin user:** nothing to do. The plugin's `.mcp.json` starts `python3 ${CLAUDE_PLUGIN_ROOT}/mcp/server.py`.
+- **Claude Code, by hand:** `claude mcp add ai-feedback-loops -- python3 /path/to/kit/mcp/server.py`
+- **Gemini CLI:** `gemini mcp add -s user ai-feedback-loops python3 /path/to/kit/mcp/server.py`. The command form comes from `gemini mcp add --help` (it writes `mcpServers` in Gemini's `settings.json`). TO CONFIRM: nobody ran the tools end to end in Gemini yet.
+- **Codex CLI:** TO CONFIRM (Codex is not installed on the test computer). The expected form, in `~/.codex/config.toml`:
+  ```
+  [mcp_servers.ai-feedback-loops]
+  command = "python3"
+  args = ["/path/to/kit/mcp/server.py"]
+  ```
+
+`wake` starts and wakes a Claude Code worker today (`claude --bg`, `claude attach`), whatever client calls the tool. The other tools do not depend on the agent.
+
+## The adapter interface
+An adapter is one file in `mcp/adapters/`. The server finds each file that sets `ADAPTER` by itself.
+```python
+from . import Adapter, ToolError
+
+class Kiosk(Adapter):
+    name = "kiosk"                      # the config's "adapter" value
+    def collect(self): ...              # {"notes": [protocol notes]}
+    def ask(self, question, choices, part, wait): ...   # {"id", "answer"} or {"id", "timed_out": True}
+    def answers(self): ...              # {"answers": [...]}, each once
+    def mark_done(self, ids, commit, assumed, summary): ...
+    def whats_new(self, title, text): ...
+
+ADAPTER = Kiosk
+```
+- `self.s` is the surface's config entry (`id`, `name`, `project`, and your own fields).
+- A method you leave out returns `{supported: false}`.
+- Raise `ToolError("plain sentence")` when the surface fails.
+- The server checks the inputs before it calls a method: the 25-word limit, the choices, the note id form, the commit form, and the 30-line state cap. It also owns `read_state`, `write_state`, and `wake`. An adapter does only the surface's own reads and writes.
+- Run every child process with `stdin=subprocess.DEVNULL` and captured output: the server's stdin and stdout carry the MCP messages.
+
+## Safety
+- Local stdio only. The server opens no port and no network listener.
+- It never runs note text, a question, or a message as a command. A child process gets each one as a single argument that no shell parses.
+- It never returns a token from the config. `list_surfaces` gives a fixed list of fields.
+- It writes only the files the config names: `changes.md`, the `ask/` folder, and the state file. `write_state` cannot write a path that the worker gives.
+- The TV adapter accepts only number ids and part keys of letters, digits, `:`, `.`, and `-`, because `tv_notes.py` puts them in a TV shell line.
+- stdout carries only JSON-RPC lines. Logs and stray prints go to stderr.
+- Keep `ask` waits shorter than the client's tool timeout. If the client closes the server during a wait, the answer stays unread and `answers` gives it later. If the client only cancels the call, the server does not see it (it does not act on `notifications/cancelled` yet): the wait goes on and takes the answer, so `answers` does not give it again. The answer stays in the question file in `ask/`.
+
+## Check it
+```
+python3 mcp/selftest.py           # MCP over stdio against a fake website folder, a fake TV project, and a fake claude
+python3 mcp/selftest.py --break   # takes out 4 guards one at a time; each one's check must fail
+```
+The selftest uses a temp HOME and a temp config. It never reads your real config, never touches a TV, and never starts a real worker.
