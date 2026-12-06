@@ -2,19 +2,20 @@
 """Site Review: a private artifact page that shows copies of a static site's pages, with Point and comment on top.
 
 Usage:
-  python3 site_review.py make --site <served folder> --name "<site name>" --out <review folder> [--repo <folder>] [--exclude <glob>]...
+  python3 site_review.py make --site <served folder> --name "<site name>" --out <review folder> [--repo <folder>] [--exclude <glob>]... [--purpose "<one line>"]
   python3 <review folder>/site_review.py check      # PASS if every page in review.html has its file in the site folder
   python3 <review folder>/site_review.py files      # the publish list: [{"as", "path"}], review.html as index.html, site files under site/
   python3 site_review.py --selftest                 # builds a fake site in a temp folder and proves check can fail
 
-make writes review.html (from templates/site-review/), a copy of this script, and README.md (only if missing) into --out.
+make writes review.html (from templates/site-review/), a copy of this script, README.md (only if missing), and a draft intent.md
+(only if missing, from --purpose and the page list) into --out. An existing intent.md is never changed.
 --site is the folder whose files the site serves (for example public/ or dist/, or the repo for a plain static site).
 --repo is the folder the change worker works in; changes.md lives there. Default: the git root of --site, else --site.
 Put --out outside the folder that you deploy, so the review page never goes live. It never publishes anything.
 Pages: every index.html (key "dir/") and every other .html file (key "name.html"). Dotfiles, .git, node_modules,
 __pycache__, the review folder, and each --exclude glob (matched on the path inside --site) stay out.
 """
-import argparse, contextlib, fnmatch, io, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, contextlib, datetime, fnmatch, io, json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -34,6 +35,7 @@ Requests reads changes.md in that folder.
 
 - Link: {{{{ARTIFACT_URL}}}}
 - The page: review.html. The site files are published beside it under site/.
+- The scope: intent.md in this folder (never published). The worker reads it before each change. The person accepts it in the page the first time.
 - Sending works only in the installed app (Install as app, then full access from one click on the notes chip). Elsewhere, Copy all puts the notes on the clipboard.
 - Claude Code asks once to trust a new folder. Run `claude` once in {repo} and accept, or the first send fails with "Workspace not trusted".
 
@@ -124,6 +126,14 @@ def make(o):
         (out / "README.md").write_text(README.format(name=name, repo=tilde(repo), review=tilde(out)))
     if ASK_TOOL.is_file():  # the worker asks in the page through this copy; its folder is this review folder
         (out / "ask.py").write_text(ASK_TOOL.read_text().replace("{{APP_DIR}}", tilde(out)).replace("{{APP_NAME}}", name + " Site Review"))
+    if not (out / "intent.md").exists():  # the scope of the site; the person accepts it in the page the first time
+        sys.path.insert(0, str(HERE))
+        import intents
+        scope = [f"The site's pages: {', '.join(k or 'home' for k, _ in data['pages'])}."]
+        (out / "intent.md").write_text(intents.draft_root(
+            name, o.purpose or "(Say in one line why this site exists.)", scope,
+            ["Who is the audience?", "What must not change on the site?"], datetime.date.today().isoformat()))
+        print("◆ NOTE Wrote a draft intent.md. Ask the person in the page to accept it (see the intent skill).")
     gi = out / ".gitignore"  # questions and answers stay on this computer, even if the review folder is in a public repo
     lines = gi.read_text().splitlines() if gi.exists() else []
     if "ask/" not in lines:
@@ -187,6 +197,20 @@ def selftest():
         expect("page titles come from <title>", data["pages"][1][1] == "About us")
         rels = site_files(site, data["exclude"], out)
         expect("dotfiles, node_modules, and excludes stay out", rels == ["about/index.html", "index.html", "notes.html", "style.css"])
+        intent = out / "intent.md"
+        text = intent.read_text() if intent.is_file() else ""
+        expect("a new review folder gets a draft intent.md with the site's name and its pages",
+               text.splitlines()[1:2] == ["Status: draft."] and "# Intent: Test Site" in text and "about/" in text)
+        intent.write_text("# Intent: Mine\nStatus: accepted.\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(args)
+        expect("make again keeps an existing intent.md", intent.read_text() == "# Intent: Mine\nStatus: accepted.\n")
+        intent.unlink()
+        out2 = Path(t) / "review2"
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(["make", "--site", str(site), "--name", "Two", "--out", str(out2), "--repo", str(site), "--purpose", "A test site."])
+        expect("--purpose lands in the draft", "A test site." in (out2 / "intent.md").read_text())
+        shutil.rmtree(out2)
         expect("review.html has no template sample left", "Example Site" not in (out / "review.html").read_text())
         expect("README.md and the script copy exist", (out / "README.md").is_file() and (out / "site_review.py").is_file())
         expect("check passes on the fake site", check(out) == 0)
@@ -237,6 +261,7 @@ def main(argv=None):
     m.add_argument("--out", required=True, help="the review folder (outside the deployed folder)")
     m.add_argument("--repo", help="the folder the change worker works in (default: the git root of --site)")
     m.add_argument("--exclude", action="append", default=[], help="a glob of site paths to leave out; repeat it")
+    m.add_argument("--purpose", default="", help="one line on why the site exists, for the draft intent.md")
     for c in ("check", "files"):
         s = sub.add_parser(c)
         s.add_argument("--out", default=str(HERE), help="the review folder (default: this script's folder)")

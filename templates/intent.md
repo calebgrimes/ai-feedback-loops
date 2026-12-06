@@ -2,17 +2,19 @@
 Status: draft.
 Written {{DATE}}.
 
-## Why
+## Purpose
 {{APP_PURPOSE}}
 
-## What it is
+## Audience
+{{APP_USERS}}
+
+## In scope
 <!-- artifact -->
 - One Claude artifact with the `desktop` capability. The person installs it from the Claude desktop app ("Install as app"). It gets its own window and Dock icon.
 <!-- /artifact -->
 <!-- mac -->
 - A Mac app of its own (Electron, in `electron/`). It opens `index.html` from this folder and reloads when that file changes. No claude.ai page and no publish.
 <!-- /mac -->
-- Who uses it: {{APP_USERS}}
 - What it shows: {{APP_DATA}}
 <!-- artifact -->
 - Source: `index.html` in this folder. The published artifact is the app. The link is in README.md.
@@ -28,13 +30,13 @@ Written {{DATE}}.
 ## Out of scope (until the person says yes)
 - Any cloud service, paid API, or account other than Claude.
 - Private data inside the published page. The app reads data at run time on this computer.
-- (Add more lines here.)
+- (Add more lines here. A worker asks before it builds anything on this list.)
 
-## Decisions made
+## Constraints
 - State marks have a shape and a word first; color is the third signal. Blue means good, orange means bad. Never red with green.
 - One change worker at a time, named "{{APP_NAME}} change".
 
-## How we verify
+## How we will know it works
 - `python3 verify.py --selftest`: 0 FAIL. Each page check is proven to fail on a broken page.
 - `node qa/clicks.mjs`: the feedback controls, with the fake desktop layer. 0 FAIL.
 - `python3 qa/build_preview.py`, then screenshots at desktop and phone width, light and dark (`node qa/desk.mjs --hash dark shot=/tmp/dark.png`).

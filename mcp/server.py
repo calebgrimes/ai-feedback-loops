@@ -21,6 +21,7 @@ import traceback
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "scripts"))
+import intents  # noqa: E402  (the intent.md status line)
 import doorbell  # noqa: E402  (find, start, and wake a worker the same way the doorbell does)
 from adapters import ToolError, registry, write_atomic  # noqa: E402
 
@@ -106,6 +107,16 @@ def done_ok(ids, commit, assumed):
         raise ToolError("assumed is longer than 300 characters.")
 
 
+def intent_info(s):
+    """{'intent': {title, status}} when the project (else its review folder) has an intent.md, else {}."""
+    for d in (s["project"], s.get("review")):
+        f = pathlib.Path(d, "intent.md") if d else None
+        if f and f.is_file():
+            title, status = intents.read(f)
+            return {"intent": {"title": title, "status": status}}
+    return {}
+
+
 # ---- the tools ---------------------------------------------------------------------
 
 def S(props=None, required=None):
@@ -134,7 +145,7 @@ TOOLS = [
        ["surface", "note_ids"])),
     ("whats_new", "Add a What's new entry for a visible change, where the surface has one; else supported: false.",
      S({"surface": SURFACE, "title": {"type": "string"}, "text": {"type": "string"}}, ["surface", "title", "text"])),
-    ("read_state", "Read the surface's state file (what the last worker left). Read it first.", S({"surface": SURFACE}, ["surface"])),
+    ("read_state", "Read the surface's state file (what the last worker left), and the Status and title of intent.md if the project has one. Read it first.", S({"surface": SURFACE}, ["surface"])),
     ("write_state", f"Rewrite the surface's state file, {STATE_MAX_LINES} lines or fewer. Write it last.",
      S({"surface": SURFACE, "text": {"type": "string"}}, ["surface", "text"])),
     ("wake", "Give a line to the surface's one worker if it runs, else start it with that line and the state rules.",
@@ -186,7 +197,9 @@ def call_tool(config, name, a):
         return ad.whats_new(text_arg(a, "title", limit=80), text_arg(a, "text", limit=500))
     if name == "read_state":
         p = pathlib.Path(s["state"])
-        return {"path": str(p), "exists": p.is_file(), "text": p.read_text() if p.is_file() else ""}
+        out = {"path": str(p), "exists": p.is_file(), "text": p.read_text() if p.is_file() else ""}
+        out.update(intent_info(s))
+        return out
     if name == "write_state":
         text = text_arg(a, "text", limit=8000)
         state_ok(text)
@@ -256,7 +269,8 @@ def handle(config, m):
                     "instructions": "The worker's half of the feedback loop. Call read_state first, then collect_notes. "
                                     "Ask the person only with ask, one question at a time. Report mark_done by note id. "
                                     "Call write_state last (30 lines or fewer). Read each note's history: back and forth on one part "
-                                    "means add a control; \"more X\" twice means ask whether to research it, then save notes in .kit/library/."})
+                                    "means add a control; \"more X\" twice means ask whether to research it, then save notes in .kit/library/. "
+                                    "Read intent.md first; out-of-scope or big changes ask in the app before building."})
     elif method == "ping":
         reply(mid, {})
     elif method == "tools/list":

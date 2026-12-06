@@ -783,6 +783,7 @@ function changeBrief(text, where, mac) {
     `The app's folder is ${APP_DIR}. ${mac ? "" : "The artifact link is in README.md there. "}If the ai-feedback-loops plugin is installed, follow its app-change-worker skill.`,
     "Steps:",
     "1. Read changes.md and intent.md first. Add or update one row in changes.md for this request. Edit changes.md in the app's folder itself, never a copy inside a git worktree, so the Requests list can read it. If it is outside intent.md, ask one question in the app (see Questions below) and wait.",
+    "Scope: read intent.md first; out-of-scope or big changes ask in the app before building.",
     "2. One worker edits the page at a time. Make the change to index.html in a git worktree of the app's folder.",
     "3. Add a WHATS_NEW entry in index.html for every visible change, with a demo that moves the arrow to the new part.",
     "4. Run python3 verify.py --selftest. It must show 0 FAIL. Run node qa/clicks.mjs and look at light and dark screenshots (node qa/desk.mjs).",
