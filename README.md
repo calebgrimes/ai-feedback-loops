@@ -7,8 +7,8 @@ The loop is a small protocol, not a product tied to one tool. Each kind of surfa
 - **Surfaces:** a Claude artifact app, a Mac app of its own, a static website (Site Review), and a TV home screen through the doorbell. A new kind of surface needs one adapter ([protocol/surface-contract.md](protocol/surface-contract.md)).
 - **Agents:** Claude Code is the first supported agent. Codex and Gemini are picked in the gear's AI row (Gemini already runs the quick step), and an MCP server for any agent is planned.
 
-The kit has two uses:
-- **Build an app** that changes itself (the sections below).
+Two surfaces are ready to use today:
+- **An app** that changes itself (the sections below).
 - **Review a website.** A private Site Review page shows copies of every page of a static site. You point at any part of any page, and one worker changes the site. See [Review a website](#review-a-website).
 
 ![Point at a part, type the change, send it](docs/images/loop.gif)
