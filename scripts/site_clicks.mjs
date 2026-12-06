@@ -28,6 +28,9 @@ const NF = {
   shown: "a collected note shows ◐ with the worker in the notes list",
   push: "a collected note is not sent again by the page",
   git: "a work folder that is a git repo with no .kit/ ignore gets a .gitignore line in the worker brief",
+  bad: "a whats-new.json that is not JSON shows no card and no error",
+  news: "worker entries show once in the What's new card as plain text, and an entry without an id is skipped",
+  once: "a worker entry already shown is not shown again, a new one is",
 };
 // Each break damages one feature in a copy of the page; its check (the name on the right) must then fail.
 const BREAKS = [
@@ -100,12 +103,16 @@ const BREAKS = [
   ["if (on) setPointing(false); else if (target?.tool)", "if (false) setPointing(false); else if (target?.tool)", "turning on tool mode turns page Point off"],
   ['await D.fs.rename(f + ".page.tmp", f);', "", "with full access, Copy for Claude also saves the notes to kit-notes.md"],
   // 0.7
-  [':root[data-ks="l"]{--ks:1.2}', ':root[data-ks="l"]{--ks:1}', LOOK_NAMES.size],
+  ['document.documentElement.style.setProperty("--ks", String(look.pt / 15));', '', LOOK_NAMES.size],
   ["width:min(calc(340px*var(--ks)),calc(100vw - 32px));border:0", "width:calc(340px*var(--ks));border:0", LOOK_NAMES.fit],
   [':root[data-kt="teal"]{', ':root[data-kt="tealx"]{', LOOK_NAMES.vars],
   [':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;', ':root[data-kt="dark"]{--bg:#14181E;--ink:#5A6470;', LOOK_NAMES.contrast],
   ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
-  ['$("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
+  ['$("lookReset").onclick = () => { look = { size: "s", pt: 13, theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
+  ['$("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };', '$("lookPtUp").onclick = () => {};', LOOK_NAMES.pt],
+  ['PT_MAX = 24, clampPt', 'PT_MAX = 999, clampPt', LOOK_NAMES.pt],
+  ['let look = { size: "s", pt: 13, theme: "blue" }; // no saved choice', 'let look = { size: "m", pt: 15, theme: "blue" }; // no saved choice', LOOK_NAMES.def],
+  ['const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt))', 'const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (false', LOOK_NAMES.ptReload],
   // 0.8 (BREAK_FROM = the index of the first of these seven)
   ['const waitStops = () => pointing || !$("qPop").hidden', 'const waitStops = () => !$("qPop").hidden', QUICK_NAMES.pause],
   ["const plan = await quickStep(q); if (plan) q.forEach", "const plan = (await Promise.all(q.map((x) => quickStep([x]))))[0]; if (plan) q.forEach", QUICK_NAMES.one],
@@ -121,6 +128,9 @@ const BREAKS = [
   ['(isCollected(x) ? "◐ with the worker · " : "◐ Sent, waiting for DONE · ")', '"◐ Sent, waiting for DONE · "', NF.shown],
   ["await connect(); await collectTick(); const q = queue.slice();", "await connect(); const q = queue.slice();", NF.push, [["const mv = queue.filter(isCollected);", "const mv = [];"]]],
   ['if (!(await D.fs.exists(abs(SITE.dir) + "/.git"))) return "";', 'return "";', NF.git],
+  // 0.11
+  ['typeof e.id === "string" && e.id && typeof e.title', 'typeof e.id === "string" && typeof e.title', NF.news],
+  ['&& !wnSeen.has(e.id) && !wnShown.some', '&& !wnShown.some', NF.once],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -144,7 +154,7 @@ const steps = [
   "click=frame:#title", "type=#popText::Make the title bigger",
   check("the comment box names the part in plain words, no code", `(() => { const t = document.getElementById("popWhat").textContent; return t.length > 0 && !t.includes("<") && !t.includes("#") && document.getElementById("pop").dataset.what.includes("<h1#title") && !!${F}.querySelector(".__rv-out.__rv-pick") && document.querySelector(".gpill").textContent === "1 part"; })()`),
   check("the hover box is hidden once the comment box opens", `getComputedStyle(document.getElementById("hl")).display === "none"`),
-  check("Cancel and Send are round 34px icon buttons with an aria-label, a title, and an icon", `["popCancel", "popGo"].every((id) => { const b = document.getElementById(id); return b.offsetWidth >= 34 && b.offsetWidth <= 36 && b.offsetHeight === b.offsetWidth && !!b.querySelector("svg") && !b.querySelector(".lb").offsetWidth && b.getAttribute("aria-label") === (id === "popCancel" ? "Cancel" : "Send") && b.title.length > 5; }) && document.getElementById("popGo").getAttribute("aria-keyshortcuts") === "Meta+Enter Control+Enter"`),
+  check("Cancel and Send are round 34px icon buttons with an aria-label, a title, and an icon", `["popCancel", "popGo"].every((id) => { const b = document.getElementById(id); return Math.abs(b.offsetWidth - 34 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ks"))) <= 1.5 && b.offsetHeight === b.offsetWidth && !!b.querySelector("svg") && !b.querySelector(".lb").offsetWidth && b.getAttribute("aria-label") === (id === "popCancel" ? "Cancel" : "Send") && b.title.length > 5; }) && document.getElementById("popGo").getAttribute("aria-keyshortcuts") === "Meta+Enter Control+Enter"`),
   check("the comment field stays inside the card, with short text", `(() => { const a = document.getElementById("popText").getBoundingClientRect(), b = document.getElementById("pop").getBoundingClientRect(); return a.width > 0 && a.right <= b.right + .5 && a.left >= b.left - .5; })()`),
   check("the comment field grows with its text and shrinks back", `(() => { const t = document.getElementById("popText"), v = t.value, h0 = t.offsetHeight; t.value = v + "\\nline two\\nline three"; t.dispatchEvent(new Event("input")); const h1 = t.offsetHeight; t.value = v; t.dispatchEvent(new Event("input")); return h1 > h0 + 30 && h1 <= 131 && t.offsetHeight === h0; })()`),
   "click=#popGo",
@@ -322,12 +332,12 @@ const steps = [
   check("tool mode picks a kit part and names it: the Tool note box says Point button", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent === "Point button" && document.getElementById("popLead").textContent === "Tool note on" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false" && document.getElementById("toolBtn").getAttribute("aria-pressed") === "true"`),
   "type=#popText::The point button is too small", "click=#popGo", "wait=200",
   check("a tool note is saved in its own list and does not enter the site queue or start a send", `(() => { const t = __review.tools(); return t.length === 1 && t[0].part === "Point button" && t[0].text === "The point button is too small" && JSON.parse(localStorage.getItem("site-review-Test Site-tools")).length === 1 && __review.queue().length === __q0 && JSON.parse(localStorage.getItem("site-review-Test Site-queue")).length === __q0 && __runs.length === __r0 && __bg.length === __b0 && document.getElementById("pop").hidden && !document.querySelector(".pcsent"); })()`),
-  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.10.0"`),
+  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.11.0"`),
   "key=Escape",
   check("Escape leaves tool mode", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "false" && getComputedStyle(document.getElementById("thl")).display === "none"`),
   `eval=(window.__clip = "", navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`,
   "click=#tChip", "click=#tCopy", "wait=300",
-  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.10.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.10.0] The point button is too small"`),
+  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.11.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.11.0] The point button is too small"`),
   check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").getAttribute("aria-label") === "Tool notes (1)" && document.getElementById("tChip").textContent.trim() === "1" && !!document.getElementById("tChip").querySelector("svg")`),
   "click=#tClear",
   check("✕ Clear empties the tool notes", `__review.tools().length === 0 && document.getElementById("tChip").hidden && localStorage.getItem("site-review-Test Site-tools") === "[]"`),
@@ -391,6 +401,14 @@ const visit4 = [
   `eval=(__review.gitNote().then((a) => { window.__g1 = a; }), "ok")`, "wait=200",
   `eval=(__put(__review.SITE.dir.replace(/^~/, "/Users/example") + "/.gitignore", "node_modules\\n.kit/\\n"), __review.gitNote().then((a) => { window.__g2 = a; }), "ok")`, "wait=200",
   check(NF.git, `__g1.includes(".gitignore") && __g1.includes(".kit/") && __g2 === ""`),
+  // 0.11: What's new from the worker
+  `eval=(__put(${kf("whats-new.json")}, "not json {"), "ok")`, "wait=1300",
+  check(NF.bad, `document.getElementById("wnCard").hidden`),
+  `eval=(__put(${kf("whats-new.json")}, JSON.stringify({ entries: [{ id: "w1", title: "Worker title one", text: "Worker text one", at: "2026-12-06T10:00:00Z" }, { id: "w2", title: "<b>Markup</b>", text: "<img src=x onerror=window.__xss=1>" }, { id: "", title: "no id" }, 7] })), "ok")`, "wait=1300",
+  check(NF.news, `(() => { const c = document.getElementById("wnCard"), t = c.textContent; return !c.hidden && t.includes("Worker title one") && t.includes("Worker text one") && t.includes("<b>Markup</b>") && !t.includes("no id") && !c.querySelector("img") && !window.__xss && c.getBoundingClientRect().right <= innerWidth && c.getBoundingClientRect().bottom <= innerHeight; })()`),
+  "click=#wnOk",
+  `eval=(__put(${kf("whats-new.json")}, JSON.stringify({ entries: [{ id: "w1", title: "Worker title one", text: "Worker text one" }, { id: "w3", title: "Worker title three", text: "Third" }] })), "ok")`, "wait=1300",
+  check(NF.once, `(() => { const c = document.getElementById("wnCard"), t = c.textContent; return !c.hidden && t.includes("Worker title three") && !t.includes("Worker title one") && JSON.parse(localStorage.getItem("site-review-Test Site-wn-seen")).join() === "w1,w2,w3"; })()`),
 ];
 function runOnce(brk, granted = false, list = steps) { // the result lines of one run: only the step and check lines, never the echoed command
   preview(brk, granted);

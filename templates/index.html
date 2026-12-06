@@ -2,12 +2,15 @@
 <meta charset="utf-8">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
-<script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement;h.dataset.ks=l.size||"m";h.dataset.kt=l.theme||"blue"}catch{}</script>
+<script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement,P={s:13,m:15,l:18,xl:21},p=Math.min(24,Math.max(10,Math.round(Number(l.pt))||P[l.size]||13));h.style.setProperty("--ks",p/15);h.dataset.ks=Object.keys(P).find((k)=>P[k]===p)||"c";h.dataset.kt=l.theme||"blue"}catch{}</script>
 <style>
 /* {{APP_NAME}}: a desktop app made with ai-feedback-loops (a Claude artifact or a Mac app).
    Colors: Okabe-Ito based. Blue means good or working, orange means bad or needs you. Never red with green.
    Every state has a shape and a word first; color is the third signal. */
-:root {
+/* The app's own palette. <main> re-declares it, so a Look theme (set on :root) changes only the kit's own parts. */
+:root { --ks: 1; }
+:root, main {
+  --app-bg: #F7F7F5;
   --bg: #F7F7F5; --panel: #FFFFFF; --ink: #1C2430; --muted: #556070; --line: #D5D9DE;
   --good: #0072B2; --good-bg: #DCEBF5;   /* blue: done, working */
   --bad: #B35900;  --bad-bg: #F8E6D2;    /* orange: failed, needs you */
@@ -17,15 +20,17 @@
   --mono: ui-monospace, Menlo, Consolas, monospace;
   --pc-blue: #0A84FF; --pc-label: #0A6CFF; --pc-or: #FF9F0A; --pc-wait: #B25000; --pc-waitb: #E08A2E; --pc-ink: #10141C; --pc-on-ink: #FFFFFF; --pc-on-blue: #FFFFFF;
   --pc-quiet: #5B6577; --pc-ph: #A9B2C2; --pc-field: #F6F9FF; --pc-gb: #CFD6E2; --pc-gt: #39424F; --pc-hi: #FFF1D9; --pc-surf: #FFFFFF; --pc-blue-rgb: 10 132 255; --pc-or-rgb: 255 159 10;
-  color-scheme: light; --ks: 1;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]), :root:not([data-theme="light"]) main {
+  --app-bg: #14181E;
   --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #323B46;
   --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
   --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
   --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620;
   --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; } }
-:root[data-theme="dark"] {
+:root[data-theme="dark"], :root[data-theme="dark"] main {
+  --app-bg: #14181E;
   --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #323B46;
   --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
   --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
@@ -34,8 +39,10 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+html { background: var(--app-bg); }
 html { font-size: calc(calc(15px * var(--ks)) * var(--scale, 1)); }
-body { background: var(--bg); color: var(--ink); font: 1rem/1.45 var(--font); display: flex; flex-direction: column; }
+body { background: var(--app-bg); color: var(--ink); font: 1rem/1.45 var(--font); display: flex; flex-direction: column; }
+main { color: var(--ink); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -264,7 +271,9 @@ body.touring .toast { bottom: 84px; }
 #cnPanel { right: 12px; top: 64px; width: min(440px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 80px); overflow: auto; }
 
 /* Look (0.7): text size and colors for the kit's own UI. Set on the root; the app's own Theme still works. */
-:root[data-ks="s"] { --ks: .88; } :root[data-ks="l"] { --ks: 1.2; } :root[data-ks="xl"] { --ks: 1.4; }
+/* The text size is a number (px, 10 to 24). --ks = the number / 15; the script sets it on the root (and the script in the head, before first paint). */
+.look .ptrow { align-items: center; } .look .ptb { width: calc(30px * var(--ks)); padding: 4px 0; text-align: center; }
+.look .pti { width: 3.6em; text-align: center; border: 1px solid var(--line); border-radius: 999px; padding: 3px 6px; background: var(--panel); color: var(--ink); -moz-appearance: textfield; appearance: textfield; } .look .pti::-webkit-inner-spin-button, .look .pti::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .look { border: 0; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; } .look legend { padding: 0; font-weight: 700; }
 .look .grp { display: flex; flex-wrap: wrap; gap: 6px; } .look .btn { padding: 4px 10px; }
 .look .agl { font-weight: 700; align-self: center; margin-right: 2px; } .look .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; margin-right: 6px; vertical-align: -2px; }
@@ -320,15 +329,16 @@ body.touring .toast { bottom: 84px; }
 <!-- Settings (gear) -->
 <div class="pop" id="gearPop" role="dialog" aria-label="Settings" hidden>
   <h3>Settings</h3>
-  <div class="row"><span>Text size</span>
-    <button class="btn ghost icon" id="tsDown" type="button" aria-label="Smaller text">−</button>
+  <div class="row"><span>App zoom</span>
+    <button class="btn ghost icon" id="tsDown" type="button" aria-label="Zoom out">−</button>
     <span id="tsVal">100%</span>
-    <button class="btn ghost icon" id="tsUp" type="button" aria-label="Larger text">+</button>
+    <button class="btn ghost icon" id="tsUp" type="button" aria-label="Zoom in">+</button>
     <button class="linkbtn" id="tsReset" type="button">Reset</button>
   </div>
   <div class="row"><label><input type="checkbox" id="lblChk" autocomplete="off"> Show word labels</label></div>
   <fieldset class="look"><legend>Look</legend>
-    <div class="grp" role="group" aria-label="Text size" id="lookSize"></div>
+    <div class="grp ptrow" role="group" aria-label="Text size in pixels"><span class="agl">Text size</span><button class="btn ghost ptb" id="lookPtDn" type="button" aria-label="Smaller text">−</button><input class="pti" id="lookPt" type="number" min="10" max="24" step="1" inputmode="numeric" aria-label="Text size in pixels" autocomplete="off"><span>px</span><button class="btn ghost ptb" id="lookPtUp" type="button" aria-label="Larger text">+</button></div>
+    <div class="grp" role="group" aria-label="Text size presets" id="lookSize"></div>
     <div class="grp" role="group" aria-label="Colors" id="lookTheme"></div>
     <div class="grp" role="group" aria-label="AI" id="lookAgent"><span class="agl">AI</span></div>
     <button class="linkbtn" id="lookReset" type="button">Reset look</button>
@@ -438,9 +448,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Build elements with text only. The page never writes text as markup.
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch { return d; } }
-function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} }
+function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} if (k === "queue" || k === "sent") notesDirty(); }
 function toast(text) { const t = el("div", "toast", text); document.body.append(t); setTimeout(() => t.remove(), 4000); }
 let D = null; // the desktop API, or null outside the installed app
+let kitReady = false, nwTimer = 0, nwFailed = false; // kitReady: full access is on, so the page may write .kit/
 let HOME = "~";
 const appPath = (p) => APP_DIR.replace(/^~(?=\/|$)/, HOME) + p; // a full path in the app's folder
 window.__app = {}; // hooks for tests, tools/app_drive.py, and the Connect Claude channel
@@ -482,20 +493,25 @@ function setupSettings() {
   { const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
   $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
   // Look: text size and colors for the kit's own UI. One key, applied before first paint by the script in the head.
-  const LOOK_SIZES = [["s", "Small"], ["m", "Medium"], ["l", "Large"], ["xl", "Extra large"]];
+  const LOOK_SIZES = [["s", "Small", 13], ["m", "Medium", 15], ["l", "Large", 18], ["xl", "Extra large", 21]]; // the preset buttons set the number (px)
   const LOOK_THEMES = [["blue", "Blue", "#0072B2"], ["teal", "Teal", "#00695C"], ["graphite", "Graphite", "#3D4852"], ["hc", "High contrast", "#000"], ["dark", "Dark", "#14181E"]];
-  let look = { size: "m", theme: "blue" };
-  try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); if (LOOK_SIZES.some((x) => x[0] === l.size)) look.size = l.size; if (LOOK_THEMES.some((x) => x[0] === l.theme)) look.theme = l.theme; } catch {}
+  const PT_MIN = 10, PT_MAX = 24, clampPt = (n) => Math.min(PT_MAX, Math.max(PT_MIN, Math.round(n)));
+  let look = { size: "s", pt: 13, theme: "blue" }; // no saved choice = Small
+  try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt)) && l.pt !== null && l.pt !== "") look.pt = clampPt(Number(l.pt)); else if (pr) look.pt = pr[2]; if (LOOK_THEMES.some((x) => x[0] === l.theme)) look.theme = l.theme; } catch {}
   function applyLook() {
-    document.documentElement.dataset.ks = look.size; document.documentElement.dataset.kt = look.theme;
+    look.pt = clampPt(look.pt); look.size = LOOK_SIZES.find((x) => x[2] === look.pt)?.[0] || "c";
+    document.documentElement.style.setProperty("--ks", String(look.pt / 15)); document.documentElement.dataset.ks = look.size; document.documentElement.dataset.kt = look.theme;
     try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}
+    $("lookPt").value = String(look.pt);
     for (const b of document.querySelectorAll("[data-ls]")) b.setAttribute("aria-pressed", String(b.dataset.ls === look.size));
     for (const b of document.querySelectorAll("[data-lt]")) b.setAttribute("aria-pressed", String(b.dataset.lt === look.theme));
     const g = document.getElementById("gearPop"); if (!g.hidden) g.style.left = Math.max(8, Math.min(parseFloat(g.style.left) || 0, innerWidth - g.offsetWidth - 8)) + "px"; // the popover grows with the text size: keep it on screen
   }
-  for (const [k, name] of LOOK_SIZES) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = name; b.dataset.ls = k; $("lookSize").append(b); b.onclick = () => { look.size = k; applyLook(); }; }
+  for (const [k, name, pt] of LOOK_SIZES) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = name; b.dataset.ls = k; $("lookSize").append(b); b.onclick = () => { look.pt = pt; applyLook(); }; }
+  $("lookPtDn").onclick = () => { look.pt -= 1; applyLook(); }; $("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };
+  $("lookPt").onchange = () => { const n = Number($("lookPt").value); if ($("lookPt").value.trim() !== "" && Number.isFinite(n)) look.pt = n; applyLook(); }; // a typed value is clamped; an empty or bad one goes back to the old number
   for (const [k, name, c] of LOOK_THEMES) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.dataset.lt = k; const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = c; sw.style.color = c === "#14181E" ? "#E8ECF0" : c; b.append(sw, name); $("lookTheme").append(b); b.onclick = () => { look.theme = k; applyLook(); }; }
-  $("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };
+  $("lookReset").onclick = () => { look = { size: "s", pt: 13, theme: "blue" }; applyLook(); };
   applyLook();
   for (const [k, name] of AGENTS) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = name; b.dataset.ag = k; $("lookAgent").append(b); b.onclick = () => setAgent(k); }
   paintMark();
@@ -548,13 +564,16 @@ const gdRM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const gdAll = () => WHATS_NEW.flatMap((w) => w.items.map((it, k) => ({ ...it, v: w.v, vname: w.name, id: w.v + "." + k })));
 const gdUnseen = () => gdAll().filter((i) => !gdSeen.has(i.id));
 let gdSeen = new Set(load("guide-seen", []));
+// What's new from the worker (kit 0.11): the MCP server writes <app folder>/.kit/whats-new.json; the page only reads it. Entries show in the What's new list once.
+let wnEntries = [], wnShown = [], wnText = "", wnSeen = new Set(load("wn-seen", []));
+const wnUnseen = () => wnEntries.filter((e) => !wnSeen.has(e.id));
 { const old = Number(load("seen", 0)); if (old) gdAll().filter((i) => i.v <= old).forEach((i) => gdSeen.add(i.id)); } // apps from kit 0.1 saved one version number
 const gd = { on: false, items: [], ix: 0, tag: "", kind: "wn", tok: 0, undo: [], back: null, target: null, rect: null, loop: 0 };
 const gdOver = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 const gdPad = (r, p) => ({ left: r.left - p, top: r.top - p, right: r.right + p, bottom: r.bottom + p });
 function gdSave() { save("guide-seen", [...gdSeen]); gdBadge(); }
 function gdBadge() {
-  const n = gdUnseen().length;
+  const n = gdUnseen().length + wnUnseen().length;
   $("gdBadge").hidden = !n; $("gdBadge").textContent = n > 99 ? "99+" : String(n);
   $("tourBtn").textContent = n ? `What's new… (${n})` : "What's new…";
   $("gearBtn").setAttribute("aria-label", n ? `Settings, ${n} new thing${n === 1 ? "" : "s"} to see` : "Settings");
@@ -669,6 +688,7 @@ const gdNewest = () => gdAll().filter((i) => i.v === WHATS_NEW[0].v);
 function gdListRender() {
   const un = gdUnseen(), btn = (text, id, onclick) => { const b = el("button", "btn ghost", text); b.type = "button"; if (id) b.id = id; b.onclick = onclick; return b; };
   const parts = [el("h3", null, "What's new"), el("p", "muted", un.length ? `${un.length} change${un.length === 1 ? "" : "s"} you have not seen yet, newest first.` : "✔ You have seen everything.")];
+  if (wnShown.length) { parts.push(el("h4", null, "From the worker")); for (const e of wnShown.slice().reverse()) parts.push(el("b", null, e.title), el("p", "muted", e.text + (e.at ? " (" + e.at.slice(0, 10) + ")" : ""))); } // text only: never markup
   if (un.length) {
     parts.push(btn(`▶ Play all unseen (${un.length})`, "gdPlayAll", () => gdStart({ items: un })),
       btn("Mark all as seen", "gdMarkAll", () => { un.forEach((i) => gdSeen.add(i.id)); gdSave(); }));
@@ -682,7 +702,11 @@ function gdListRender() {
     btn("Open the Guide", null, () => { $("gdList").hidden = true; gdGuideOpen(true); }));
   $("gdList").replaceChildren(...parts);
 }
-function gdListOpen() { popToggle($("gearPop"), $("gearBtn"), false); gdListRender(); popToggle($("gdList"), $("gearBtn"), true); ($("gdPlayAll") || $("gdReplay")).focus(); }
+function gdListOpen() {
+  popToggle($("gearPop"), $("gearBtn"), false);
+  wnShown = wnUnseen(); if (wnShown.length) { wnShown.forEach((e) => wnSeen.add(e.id)); save("wn-seen", [...wnSeen]); } // shown once: marked seen as the list opens
+  gdListRender(); popToggle($("gdList"), $("gearBtn"), true); ($("gdPlayAll") || $("gdReplay")).focus(); gdBadge();
+}
 // The Guide: short chapters. Show me runs the same glide-and-glow demo, then comes back here.
 function gdGuideOpen(on) {
   if (!on) { $("gdGuide").hidden = true; return; }
@@ -840,16 +864,17 @@ function queueBrief(q, plan) { // plan (from the quick step) groups the notes; w
   return `${head}, in groups, large groups first:\n\n` + gs.map((g, i) => `Group ${i < 26 ? String.fromCharCode(65 + i) : i + 1}${big(g) ? " (large)" : ""}: `
     + (g.length > 1 ? `notes ${g.slice(0, -1).join(", ")} and ${g.at(-1)} belong together; make one change.` : `note ${g[0]}.`) + "\n\n" + g.map((n) => noteLine(q[n - 1], n)).join("\n\n")).join("\n\n") + largeRule(q);
 }
-function addNote(text, where, pins, sels) {
-  const x = { text, where, pins: pins || [], sels: sels || [], size: null, at: new Date().toISOString() };
-  queue.push(x); held = false; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
+function addNote(text, where, pins, sels, parts) {
+  const x = { id: nextId(), text, where, pins: pins || [], sels: sels || [], parts: parts || [], size: null, at: new Date().toISOString() };
+  save("seq", x.id); queue.push(x); held = false; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
 }
 function saveQueue() { save("queue", queue); renderQueue(); }
 const arm = () => { due = queue.length ? Date.now() + window.__app.sendWait : 0; paintChip(); };
 const waitStops = () => pointing || !$("qPop").hidden || !$("pop").hidden || $("chgDlg").open;
 function paintChip() {
-  const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
-  c.hidden = !n; if (!n) return;
+  const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`, wk = sent.filter(isCollected).length; // wk: notes the worker already collected
+  c.hidden = !n && !wk; if (c.hidden) return;
+  if (!n) { const t = `◐ ${wk} note${wk === 1 ? "" : "s"} with the worker`; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, "◐"), ` ${wk}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; }
   const s = Math.max(0, Math.ceil((due - Date.now()) / 1000));
   const t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${s} s`; // the words: title and aria-label
   const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n}`;       // the bar shows only the shape and the numbers
@@ -863,8 +888,9 @@ function sendTick() {
 // One send at a time: the timer and a click can never start two workers. A failed send holds the notes and does not try again by itself.
 async function sendAll() { // 0.8: one quick call sizes and groups the batch just before it goes
   if (sending || !queue.length) return;
-  const q = queue.slice(); sending = true; due = 0; $("qErr").textContent = ""; paintChip();
+  sending = true; due = 0; $("qErr").textContent = ""; paintChip();
   try {
+    await collectTick(); const q = queue.slice(); if (!q.length) return; // a note the worker already collected is not sent again
     const plan = await quickStep(q); if (plan) q.forEach((x, i) => { x.size = plan.size[i]; });
     const st = await ledgerStat().catch(() => ({ done: 0 }));
     sentNote(await startChange(queueBrief(q, plan), ""));
@@ -875,8 +901,9 @@ async function sendAll() { // 0.8: one quick call sizes and groups the batch jus
   finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
 }
 function renderQueue() {
-  if (!queue.length) popToggle($("qPop"), $("qSend"), false);
-  $("qList").replaceChildren(...queue.map((x, i) => {
+  const withWorker = sent.filter(isCollected).map((x) => { const li = el("li"), txt = el("span"); txt.append(el("span", null, x.text), el("span", "qsz", "◐ with the worker" + (x.where ? " · " + String(x.where).split(" · ")[0].slice(0, 80) : ""))); li.append(txt); return li; });
+  if (!queue.length && !withWorker.length) popToggle($("qPop"), $("qSend"), false);
+  $("qList").replaceChildren(...withWorker, ...queue.map((x, i) => {
     const li = el("li"), txt = el("span"), acts = el("span", "qacts"), ed = el("button", "linkbtn", "Edit"), rm = el("button", "linkbtn", "✕ Delete");
     ed.type = rm.type = "button"; rm.setAttribute("aria-label", `Delete note ${i + 1}`); ed.setAttribute("aria-label", `Edit note ${i + 1}`);
     txt.append(el("span", null, `${i + 1}. ${x.text}`), el("span", "qsz", (x.size === "large" ? "● LARGE change" : x.size === "small" ? "○ small change" : "") + (x.where ? (x.size ? " · " : "") + x.where.slice(0, 80) : "")));
@@ -912,6 +939,67 @@ function drawPins() {
 // Notes that were sent wait here (saved) until the change is DONE. The change is DONE when changes.md shows more DONE rows than at the send and no open row.
 // shortcut: a batch is matched to the ledger by counting, not by id (the worker briefs have no note id); upgrade if the brief gets a note id per row.
 let sent = load("sent", []); sent = Array.isArray(sent) ? sent.filter((x) => x && typeof x.text === "string") : [];
+// Every note has ONE id for its life. It is the note id in notes.json and collected.json, so an id is never used twice, even after its note is gone (seq).
+const nextId = () => Math.max(Number(load("seq", 0)) || 0, ...[...sent, ...queue].map((x) => Number(x.id) || 0)) + 1;
+{ const seen = new Set(); for (const x of [...sent, ...queue]) { if (!Number.isInteger(x.id) || x.id < 1 || seen.has(x.id)) { x.id = nextId(); save("seq", x.id); } seen.add(x.id); } } // a note from an older kit gets its id here
+// ---- notes.json and collected.json (kit 0.11) ---------------------------------------------------------------
+// With full access the page writes <app folder>/.kit/notes.json on every change of the lists, so the MCP server's collect_notes can PULL them.
+// The page is the only writer of notes.json; the server is the only writer of collected.json, which the page only reads.
+// The app folder is APP_DIR (the folder that holds index.html and changes.md); the desktop fs API reaches it with full access. If APP_DIR is wrong, the write fails and a toast says so.
+// shortcut: one write at most each 500 ms, and the surface id is the app slug; upgrade if an app needs its own id.
+const surfaceId = () => String(KEY).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "app";
+const kitFile = (n) => appPath("/.kit/" + n);
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const KINDS = { H1: "heading", H2: "heading", H3: "heading", H4: "heading", H5: "heading", H6: "heading", P: "text", SPAN: "text", LABEL: "text", LI: "text", BUTTON: "button", A: "link", IMG: "image", SVG: "image", VIDEO: "image", CANVAS: "image",
+  UL: "list", OL: "list", TABLE: "list", INPUT: "field", TEXTAREA: "field", SELECT: "field", HEADER: "region", FOOTER: "region", NAV: "region", MAIN: "region", SECTION: "region", ARTICLE: "region", ASIDE: "region", HTML: "page", BODY: "page" };
+function partOf(e) { // the box is cut to the window, so it lies inside its viewport
+  const r = e.getBoundingClientRect(), vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight);
+  const x = Math.min(vw, Math.max(0, r.left)), y = Math.min(vh, Math.max(0, r.top)), sel = selOf(e), t = textOf(e).trim().replace(/\s+/g, " ").slice(0, 80);
+  const p = { id: sel.slice(0, 200), name: humanName(e), kind: KINDS[e.tagName] || "other", location: "/", selector: sel,
+    box: { x, y, w: Math.max(0, Math.min(vw, r.right) - x), h: Math.max(0, Math.min(vh, r.bottom) - y), unit: "css-px", viewport: { w: vw, h: vh } } };
+  if (t) p.text = t;
+  return p;
+}
+function protoNote(x, status) {
+  const sid = surfaceId(), vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight);
+  const parts = (x.parts?.length ? x.parts : [{ id: x.sels?.[0] || "app", name: "The app", kind: "page", location: "/", selector: x.sels?.[0] || "body", // a note with no picked part has no box
+    box: { x: 0, y: 0, w: 0, h: 0, unit: "css-px", viewport: { w: vw, h: vh } } }]).slice(0, 30).map((p) => ({ ...p, surface: sid }));
+  const n = { id: String(x.id), text: String(x.text).slice(0, 4000), parts, created: ISO.test(x.at) ? x.at : new Date(x.b || Date.now()).toISOString(), channel: "work", status };
+  if (x.size === "small" || x.size === "large") n.size = x.size;
+  return n;
+}
+function notesDirty() { if (!nwTimer && kitReady && D?.fs) nwTimer = setTimeout(writeNotes, 500); }
+async function writeNotes() {
+  nwTimer = 0; if (!kitReady || !D?.fs) return;
+  try {
+    const f = kitFile("notes.json");
+    await D.fs.mkdir(appPath("/.kit"), { recursive: true });
+    await D.fs.writeFile(f + ".page.tmp", JSON.stringify({ surface: surfaceId(), updated: new Date().toISOString(), notes: [...queue.map((x) => protoNote(x, "waiting")), ...sent.map((x) => protoNote(x, "sent"))] }, null, 1), "utf8");
+    await D.fs.rename(f + ".page.tmp", f); nwFailed = false; // a reader never sees half a file
+  } catch (e) { if (!nwFailed) toast("✖ The notes file .kit/notes.json was not saved: " + String(e.message || e) + ". The worker still gets the brief."); nwFailed = true; }
+}
+async function wnTick() {
+  if (!kitReady || !D?.fs) return;
+  let raw; try { raw = await D.fs.readFile(kitFile("whats-new.json"), "utf8"); } catch { return; } // no file: nothing to show
+  if (raw === wnText) return; wnText = raw;
+  let es; try { es = JSON.parse(raw).entries; } catch { return; } // bad JSON: nothing to show, no error
+  if (!Array.isArray(es)) return;
+  wnEntries = es.filter((e) => e && typeof e.id === "string" && e.id && typeof e.title === "string" && e.title.trim())
+    .map((e) => ({ id: e.id.slice(0, 100), title: e.title.slice(0, 200), text: typeof e.text === "string" ? e.text.slice(0, 2000) : "", at: typeof e.at === "string" ? e.at : "" })).slice(-50);
+  gdBadge();
+}
+Object.assign(window.__app, { kitFile, sent: () => sent }); // for the tests
+let collected = new Set(), collectedKey = "";
+const isCollected = (x) => collected.has(String(x.id));
+async function collectTick() {
+  if (!kitReady || !D?.fs) return;
+  let ids; try { ids = JSON.parse(await D.fs.readFile(kitFile("collected.json"), "utf8")).ids; } catch { return; } // no file or bad JSON: nothing collected
+  if (!Array.isArray(ids)) return;
+  collected = new Set(ids.map(String));
+  const mv = queue.filter(isCollected); // the worker already has these: they are with the worker, and the page's own push skips them
+  if (mv.length) { const st = await ledgerStat().catch(() => ({ done: 0 })), b = Date.now(); sent.push(...mv.map((x) => ({ ...x, b, done0: st.done }))); save("sent", sent); queue = queue.filter((x) => !mv.includes(x)); saveQueue(); }
+  const k = [...collected].join(); if (k !== collectedKey) { collectedKey = k; renderQueue(); paintChip(); }
+}
 async function ledgerStat() {
   const rows = parseLedger(await D.fs.readFile(APP_DIR + "/changes.md", "utf8").catch(() => ""));
   return { done: rows.filter((r) => ledgerState(r.status) === "done").length, open: rows.filter((r) => !["done", "failed"].includes(ledgerState(r.status))).length };
@@ -1102,7 +1190,7 @@ function partsIn(m) {
 function openPop(x, y) {
   $("hl").style.display = "none";
   const names = group.map((g) => nameOf(g.el)), es = group.map((g) => g.el), same = es.length > 1 && es.every((e) => roleOf(e) === roleOf(es[0])) && roleOf(es[0]) !== "part";
-  popTarget = { what: names.join(" + "), pins: group.map((g) => [g.x, g.y]), sels: es.map(selOf) };
+  popTarget = { what: names.join(" + "), pins: group.map((g) => [g.x, g.y]), sels: es.map(selOf), parts: es.map(partOf) };
   $("pop").dataset.what = popTarget.what; // the code names, for the brief and the tests
   $("pop-what").textContent = es.length === 1 ? humanName(es[0]) : `${es.length} ${same ? roleOf(es[0]) + "s" : "parts"}`;
   $("pop-err").textContent = ""; $("pop-text").value = "";
@@ -1178,7 +1266,7 @@ function setupPointing() {
     const text = $("pop-text").value.trim(), t = popTarget; $("pop-text").value = "";
     if (!text) { $("pop-err").textContent = "Write the comment first."; return; }
     flashSent(text);
-    addNote(text, t.what, t.pins, t.sels);
+    addNote(text, t.what, t.pins, t.sels, t.parts);
     $("pop").hidden = true; clearGroup();
     toast(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
@@ -1520,6 +1608,7 @@ async function startApp() {
   setupFeedback();
   if (!CLAUDE) toast("◆ Claude Code was not found. Feedback controls need the claude command on this computer.");
   startAppContent();
+  kitReady = true; setInterval(collectTick, 1000); setInterval(wnTick, 1000); wnTick(); notesDirty();
   if (await sentTick()) await sleep(gdRM() ? 100 : 1900); // a change that finished while the app reloaded: the stamp lands first, then the tour
   gdAuto();
 }

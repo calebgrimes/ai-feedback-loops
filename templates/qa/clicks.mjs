@@ -9,6 +9,19 @@ import { lookSteps, LOOK_NAMES } from "./look_steps.mjs";
 import { quickSteps, QUICK_NAMES } from "./quick_steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+// 0.11: the names of the notes-file checks, shared by the checks and their breaks.
+const NF = {
+  write: "with full access a note writes .kit/notes.json in the app's folder with a valid part box inside its viewport",
+  rewrite: "an edit and a delete rewrite .kit/notes.json",
+  chip: "a collected note keeps the chip with ◐ 1 note with the worker",
+  shown: "a collected note shows ◐ with the worker in the notes list",
+  push: "a collected note is not sent again by the page",
+  none: "with no whats-new.json the page shows no worker news and no error",
+  bad: "a whats-new.json that is not JSON shows nothing and no error",
+  badge: "new worker entries count on the gear badge",
+  news: "worker entries show in What's new as plain text, and an entry without an id is skipped",
+  once: "a worker entry shows once: the next time the list opens it is gone, and its id is saved",
+};
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
 const steps = [
   check("the app starts inside the fake desktop app", `!document.getElementById("app").hidden && !document.getElementById("pointBtn").hidden`),
@@ -19,7 +32,7 @@ const steps = [
   "type=#pop-text::Make the title bigger",
   check("the comment box names the part in plain words, no code", `(() => { const t = document.getElementById("pop-what").textContent; return t.length > 0 && !t.includes("<") && !t.includes("#") && document.getElementById("pop").dataset.what.startsWith("<h2") && !!document.querySelector(".pcout.pcx") && !!document.querySelector(".gpill") && document.querySelector(".gpill").textContent === "1 part"; })()`),
   check("the hover box is hidden once the comment box opens", `getComputedStyle(document.getElementById("hl")).display === "none"`),
-  check("Cancel and Send are round 34px icon buttons with an aria-label, a title, and an icon", `["pop-cancel", "pop-go"].every((id) => { const b = document.getElementById(id); return b.offsetWidth >= 34 && b.offsetWidth <= 36 && b.offsetHeight === b.offsetWidth && !!b.querySelector("svg") && !b.querySelector(".lb").offsetWidth && b.getAttribute("aria-label") === (id === "pop-cancel" ? "Cancel" : "Send") && b.title.length > 5; }) && document.getElementById("pop-go").getAttribute("aria-keyshortcuts") === "Meta+Enter Control+Enter"`),
+  check("Cancel and Send are round 34px icon buttons with an aria-label, a title, and an icon", `["pop-cancel", "pop-go"].every((id) => { const b = document.getElementById(id); return Math.abs(b.offsetWidth - 34 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ks"))) <= 1.5 && b.offsetHeight === b.offsetWidth && !!b.querySelector("svg") && !b.querySelector(".lb").offsetWidth && b.getAttribute("aria-label") === (id === "pop-cancel" ? "Cancel" : "Send") && b.title.length > 5; }) && document.getElementById("pop-go").getAttribute("aria-keyshortcuts") === "Meta+Enter Control+Enter"`),
   check("the comment field stays inside the card, with short text", `(() => { const a = document.getElementById("pop-text").getBoundingClientRect(), b = document.getElementById("pop").getBoundingClientRect(); return a.width > 0 && a.right <= b.right + .5 && a.left >= b.left - .5; })()`),
   check("the comment field grows with its text and shrinks back", `(() => { const t = document.getElementById("pop-text"), v = t.value, h0 = t.offsetHeight; t.value = v + "\\nline two\\nline three"; t.dispatchEvent(new Event("input")); const h1 = t.offsetHeight; t.value = v; t.dispatchEvent(new Event("input")); return h1 > h0 + 30 && h1 <= 131 && t.offsetHeight === h0; })()`),
   "click=#pop-go",
@@ -186,7 +199,7 @@ const steps = [
   check("the comment box stays inside the window as the field grows: Cancel and Send stay visible", `["pop", "pop-cancel", "pop-go"].every((id) => document.getElementById(id).getBoundingClientRect().bottom <= innerHeight)`),
   `eval=(window.__n2 = __app.notes.list().length, (() => { const t = document.getElementById("pop-text"); for (let i = 0; i < 2; i++) t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); })(), "ok")`,
   check("a fast double Command+Enter sends one note", `__app.notes.list().length === __n2 + 1`),
-  ...lookSteps(check, { gear: "gearBtn", pop: "gearPop", ta: "pop-text", boxId: "pop", open: ["clicktext=Point and comment", "click=#starter h2"] }),
+  ...lookSteps(check, { gear: "gearBtn", pop: "gearPop", ta: "pop-text", boxId: "pop", app: ["#starter", "#starter h2", "#starter p", "#starter .muted"], open: ["clicktext=Point and comment", "click=#starter h2"] }),
   // 0.8: the wait pauses while Point is on, the quick step, and the agent mark.
   "reload", "wait=900", "click=#qSend", "click=#qClear", "key=Escape", `eval=__app.sendWait = 3000, "ok"`,
   "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Pause test", "click=#pop-go", "wait=3600",
@@ -196,6 +209,33 @@ const steps = [
   "wait=2400",
   check(QUICK_NAMES.pause, `__p1 === "0|⏸ 1 note wait|true" && __p2 === 0 && __bg.length === 1`),
   ...quickSteps(check, { ns: "__app", q: "__app.notes.list()", sendNow: "__app.notes.sendNow()", gear: "gearBtn" }),
+  // 0.11: the notes file in the app's folder, the collected notes, and What's new from the worker.
+  `eval=(localStorage.clear(), "ok")`, "reload", "wait=900", `eval=__app.sendWait = 600000, "ok"`,
+  "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Notes file test", "click=#pop-go", "key=Escape", "wait=900",
+  check(NF.write, `(() => { const f = JSON.parse(__mem[__app.kitFile("notes.json")]), n = f.notes[0], p = n.parts[0], b = p.box, v = b.viewport; return f.notes.length === 1 && /^[a-z0-9-]+$/.test(f.surface) && p.surface === f.surface && !isNaN(Date.parse(f.updated)) && n.id === String(__app.notes.list()[0].id) && n.status === "waiting" && n.text === "Notes file test" && p.kind === "heading" && document.querySelector(p.selector) === document.querySelector("#starter h2") && b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= v.w && b.y + b.h <= v.h && v.w === innerWidth; })()`),
+  `eval=(window.__w0 = __mt[__app.kitFile("notes.json")], "ok")`,
+  "click=#qSend", `click=[aria-label="Edit note 1"]`, `eval=(document.querySelector("#qList textarea").value = "Notes file edited", "ok")`, `click=[aria-label="Edit note 1"]`, "wait=900",
+  `eval=(window.__e = JSON.parse(__mem[__app.kitFile("notes.json")]).notes, "ok")`,
+  `click=[aria-label="Delete note 1"]`, "wait=900",
+  check(NF.rewrite, `__e.length === 1 && __e[0].text === "Notes file edited" && JSON.parse(__mem[__app.kitFile("notes.json")]).notes.length === 0 && __mt[__app.kitFile("notes.json")] > __w0`),
+  "key=Escape",
+  "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Collected note", "click=#pop-go", "key=Escape", "wait=900",
+  `eval=(__put(__app.kitFile("collected.json"), JSON.stringify({ ids: [String(__app.notes.list()[0].id)], updated: "2026-12-06T10:00:00Z" })), "ok")`, "wait=1600",
+  check(NF.chip, `document.getElementById("qSend").title === "◐ 1 note with the worker" && !document.getElementById("qSend").hidden`),
+  "click=#qSend",
+  check(NF.shown, `document.getElementById("qList").textContent.includes("◐ with the worker") && __app.notes.list().length === 0 && __app.sent().length === 1`),
+  `eval=(__app.notes.sendNow(), "ok")`, "wait=800",
+  check(NF.push, `__bg.length === 0 && __runs.filter((r) => r.includes("--bg")).length === 0 && JSON.parse(__mem[__app.kitFile("notes.json")]).notes[0].status === "sent"`),
+  "key=Escape",
+  check(NF.none, `!document.getElementById("gdBadge").textContent.includes("x") && document.getElementById("gdBadge").hidden === (__app.guide.unseen().length === 0)`),
+  `eval=(__put(__app.kitFile("whats-new.json"), "not json {"), "ok")`, "wait=1300",
+  check(NF.bad, `document.getElementById("app").hidden === false && (document.getElementById("gdBadge").hidden || Number(document.getElementById("gdBadge").textContent) === __app.guide.unseen().length)`),
+  `eval=(__put(__app.kitFile("whats-new.json"), JSON.stringify({ entries: [{ id: "w1", title: "Worker title one", text: "Worker text one", at: "2026-12-06T10:00:00Z" }, { id: "w2", title: "<b>Markup</b>", text: "<img src=x onerror=window.__xss=1>", at: "2026-12-06T10:05:00Z" }, { id: "", title: "no id" }, 7] })), "ok")`, "wait=1300",
+  check(NF.badge, `Number(document.getElementById("gdBadge").textContent) === __app.guide.unseen().length + 2`),
+  `eval=__app.guide.list(), "ok"`, "wait=300",
+  check(NF.news, `(() => { const t = document.getElementById("gdList").textContent; return t.includes("From the worker") && t.includes("Worker title one") && t.includes("Worker text one") && t.includes("<b>Markup</b>") && !t.includes("no id") && !document.querySelector("#gdList img, #gdList b:not(:empty) b") && !window.__xss; })()`),
+  "key=Escape", `eval=__app.guide.list(), "ok"`, "wait=300",
+  check(NF.once, `!document.getElementById("gdList").textContent.includes("Worker title one") && !JSON.parse(localStorage.getItem("{{APP_SLUG}}-wn-seen")).includes("w3") && JSON.parse(localStorage.getItem("{{APP_SLUG}}-wn-seen")).join() === "w1,w2"`),
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
@@ -220,12 +260,26 @@ const BREAKS = [
   ['  $("pop-text").addEventListener("input", clampBox);\n', "", "the comment box stays inside the window as the field grows"],
   ['&& !ev.target.closest("[hidden]")) {', ") {", "a fast double Command+Enter sends one note", [['$("pop-text").value.trim(), t = popTarget; $("pop-text").value = "";', '$("pop-text").value.trim(), t = popTarget;']]],
   // 0.7
-  [':root[data-ks="l"] { --ks: 1.2; }', ':root[data-ks="l"] { --ks: 1; }', LOOK_NAMES.size],
+  ['document.documentElement.style.setProperty("--ks", String(look.pt / 15));', '', LOOK_NAMES.size],
   ["width: min(calc(340px * var(--ks)), calc(100vw - 16px)); max-width: none;", "width: calc(340px * var(--ks)); max-width: none;", LOOK_NAMES.fit],
   [':root[data-kt="teal"] {', ':root[data-kt="tealx"] {', LOOK_NAMES.vars],
   [':root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0;', ':root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #5A6470;', LOOK_NAMES.contrast],
   ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
-  ['$("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
+  ['$("lookReset").onclick = () => { look = { size: "s", pt: 13, theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
+  ['$("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };', '$("lookPtUp").onclick = () => {};', LOOK_NAMES.pt],
+  ['PT_MAX = 24, clampPt', 'PT_MAX = 999, clampPt', LOOK_NAMES.pt],
+  ['let look = { size: "s", pt: 13, theme: "blue" }; // no saved choice', 'let look = { size: "m", pt: 15, theme: "blue" }; // no saved choice', LOOK_NAMES.def],
+  ['const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt))', 'const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (false', LOOK_NAMES.ptReload],
+  [':root, main {\n  --app-bg', ':root {\n  --app-bg', LOOK_NAMES.app],
+  // 0.11
+  ['if (k === "queue" || k === "sent") notesDirty(); }', ' }', NF.write],
+  ['await collectTick(); const q = queue.slice();', 'const q = queue.slice();', NF.push, [['const mv = queue.filter(isCollected);', 'const mv = [];']]],
+  ['c.hidden = !n && !wk;', 'c.hidden = !n;', NF.chip],
+  ['$("qList").replaceChildren(...withWorker, ...queue.map(', '$("qList").replaceChildren(...queue.map(', NF.shown],
+  ['typeof e.id === "string" && e.id && typeof e.title', 'typeof e.id === "string" && typeof e.title', NF.news],
+  ['wnShown.forEach((e) => wnSeen.add(e.id)); save("wn-seen", [...wnSeen]);', '', NF.once],
+  ['const n = gdUnseen().length + wnUnseen().length;', 'const n = gdUnseen().length;', NF.badge],
+  ['await D.fs.rename(f + ".page.tmp", f); nwFailed = false;', 'nwFailed = false;', NF.write],
   // 0.8
   ['const waitStops = () => pointing || !$("qPop").hidden', 'const waitStops = () => !$("qPop").hidden', QUICK_NAMES.pause],
   ["const plan = await quickStep(q); if (plan) q.forEach", "const plan = (await Promise.all(q.map((x) => quickStep([x]))))[0]; if (plan) q.forEach", QUICK_NAMES.one],
