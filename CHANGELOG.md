@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.4 (2026-12-05)
+The rest of the fixes from the test of the Site Review page.
+
+- **The hover box stays in the page.** The dashed box no longer draws over the bar or makes the page longer when you point at the whole page.
+- **A picked page or body works.** It now has a valid name, so its mark shows. Same fix in the app.
+- **Point while a page loads.** If you click Point as a new page loads, the new page gets the crosshair and no text selection.
+- **Keyboard.** A popover that you open takes the focus. When you close it, the focus goes back to its button. The Notes chip keeps one steady label, with no countdown for a screen reader. Settings and Requests name the popover they open. The Point button label says "Pointing" while it is on.
+- **Claude asks.** The card is no taller than 60% of the window and scrolls. Opening another popover closes the card.
+- **Colors.** The placeholder in the comment box and the orange badge and error text now have contrast of at least 4.5 to 1. The orange is a little darker.
+- **Settings is an icon.** It has the same round icon button as the others, with a gear drawing.
+- **Notes.** The old "Not sent" error goes when you add a note or press Delete all. Escape on a note you are editing saves the edit. An open edit holds the send timer, so the old text never goes. The "Click to send" chip now opens the list, and Send now is its button. The list closes after a good send.
+- **Comment box.** The error goes when you type. The "SENT" picture is hidden from screen readers and is not a dialog.
+- **Tests.** One new check for each fix in `scripts/site_clicks.mjs`, each with a break. One new check in `qa/clicks.mjs` for the app fix.
+
 ## 0.5.3 (2026-12-05)
 More fixes from a second test of the Site Review page.
 

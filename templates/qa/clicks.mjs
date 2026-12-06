@@ -163,16 +163,17 @@ const steps = [
   `eval=(document.getElementById("hl").style.display = "block", document.documentElement.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 })), "ok")`,
   check("the hover box is hidden once the comment box opens, even with no scroll", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("a picked page keeps its style text out of its name", `(() => { const w = document.getElementById("pop").dataset.what; return !document.getElementById("pop").hidden && w.includes("<html") && !w.includes("zzmark"); })()`),
-  "click=#pop-cancel",
+  "type=#pop-text::Page note", "click=#pop-go",
+  check("a picked page gets a valid selector: html", `(() => { const q = __app.notes.list().at(-1).sels[0]; return q === "html" && document.querySelector(q) === document.documentElement; })()`),
   // The hover box follows the pointer over a part, and goes when the pointer leaves the page.
   `eval=(document.querySelector("#starter h2").dispatchEvent(new PointerEvent("pointermove", { bubbles: true })), "ok")`,
   check("the hover box shows over a part while pointing", `getComputedStyle(document.getElementById("hl")).display === "block"`),
   `eval=(document.documentElement.dispatchEvent(new Event("mouseleave")), "ok")`,
   check("the hover box hides when the pointer leaves the page", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   `eval=(document.getElementById("chgDlg").dataset.where = "", document.getElementById("chgDlg").showModal(), "ok")`, "type=#c-text::Change by key", "key=Enter",
-  check("plain Enter in the Change dialog does not send", `document.getElementById("chgDlg").open && __app.notes.list().length === __n0 + 2`),
+  check("plain Enter in the Change dialog does not send", `document.getElementById("chgDlg").open && __app.notes.list().length === __n0 + 3`),
   "key=Meta+Enter",
-  check("Command+Enter in the Change dialog sends the note", `!document.getElementById("chgDlg").open && __app.notes.list().length === __n0 + 3`),
+  check("Command+Enter in the Change dialog sends the note", `!document.getElementById("chgDlg").open && __app.notes.list().length === __n0 + 4`),
   // 0.5.3: the comment box stays inside the window as the field grows, and a fast double Command+Enter sends one note.
   "click=#starter h2", "type=#pop-text::Box test", "wait=400",
   `eval=(() => { const p = document.getElementById("pop"), t = document.getElementById("pop-text"); p.style.top = innerHeight - 130 + "px"; t.value = "line\\n".repeat(10); t.dispatchEvent(new Event("input")); return "ok"; })()`,
@@ -198,6 +199,7 @@ const BREAKS = [
   [".pcbox .btn.rnd { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 34px; height: 34px; padding: 0;", ".pcbox .btn.rnd { width: auto; height: auto;", "Cancel and Send are round 34px icon buttons"],
   ['const t = (e.getAttribute?.("aria-label") || textOf(e) ||', 'const t = (e.getAttribute?.("aria-label") || e.textContent ||', "a picked page keeps its style text out of its name"],
   ["Edit changes.md in the app's folder itself, never a copy inside a git worktree", "Edit changes.md", "the brief says to edit changes.md in the app's folder"],
+  ['if (e === document.documentElement) return "html"; if (e === document.body) return "body";', "", "a picked page gets a valid selector"],
   ['  $("pop-text").addEventListener("input", clampBox);\n', "", "the comment box stays inside the window as the field grows"],
   ['&& !ev.target.closest("[hidden]")) {', ") {", "a fast double Command+Enter sends one note", [['$("pop-text").value.trim(), t = popTarget; $("pop-text").value = "";', '$("pop-text").value.trim(), t = popTarget;']]],
 ];
