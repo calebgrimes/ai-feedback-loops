@@ -273,13 +273,13 @@ const BREAKS = [
   [':root, main {\n  --app-bg', ':root {\n  --app-bg', LOOK_NAMES.app],
   // 0.11
   ['if (k === "queue" || k === "sent") notesDirty(); }', ' }', NF.write],
-  ['await collectTick(); const q = queue.slice();', 'const q = queue.slice();', NF.push],
+  ['await collectTick(); const q = queue.slice();', 'const q = queue.slice();', NF.push, [['const mv = queue.filter(isCollected);', 'const mv = [];']]],
   ['c.hidden = !n && !wk;', 'c.hidden = !n;', NF.chip],
   ['$("qList").replaceChildren(...withWorker, ...queue.map(', '$("qList").replaceChildren(...queue.map(', NF.shown],
   ['typeof e.id === "string" && e.id && typeof e.title', 'typeof e.id === "string" && typeof e.title', NF.news],
   ['wnShown.forEach((e) => wnSeen.add(e.id)); save("wn-seen", [...wnSeen]);', '', NF.once],
   ['const n = gdUnseen().length + wnUnseen().length;', 'const n = gdUnseen().length;', NF.badge],
-  ['await D.fs.rename(f + ".page.tmp", f); nwFailed = false;', 'nwFailed = false;', NF.rewrite],
+  ['await D.fs.rename(f + ".page.tmp", f); nwFailed = false;', 'nwFailed = false;', NF.write],
   // 0.8
   ['const waitStops = () => pointing || !$("qPop").hidden', 'const waitStops = () => !$("qPop").hidden', QUICK_NAMES.pause],
   ["const plan = await quickStep(q); if (plan) q.forEach", "const plan = (await Promise.all(q.map((x) => quickStep([x]))))[0]; if (plan) q.forEach", QUICK_NAMES.one],
