@@ -183,6 +183,7 @@ Mac app:
 - **Your app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), `claude attach <id>` (to type a new batch into that worker), and, for each note, `claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config --setting-sources "" "<prompt>"` (the size check: the note's text and what it points at go to Claude, on your own account, with no tools). It reads `changes.md`, the `ask/` folder, and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). It writes your answers into `ask/`. The starter page loads no external script or font.
 - **The Mac app** also opens a debug port on 127.0.0.1 (for `tools/app_drive.py`), and, with Connect Claude, a second local port with a token in `.connect.json`. Neither listens on the network.
 - **The doorbell** (only if you install it) listens on the port in its config, on your network. A ring runs `claude agents --json`, then `claude attach <id>` or `claude --bg -n "<worker name>" "<brief>"` in the project folder. It writes `~/Library/Logs/artifact-app-kit/doorbell.log`. It sends nothing out.
+- **The update check** (a SessionStart hook, `scripts/update_check.py`) sends one GET for the public `plugin.json` on GitHub, at most once a day, with a 3 s timeout. It sends no id and no user data. It prints one line if a newer version exists. Turn it off with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.
 - **The checks** run `node`, `python3`, and headless Google Chrome on a local debugging port, with a fake desktop layer. They start no real worker and read no real data. `verify.py` also runs `claude agents --json` once, read only. `qa/mac_app.py` starts the Mac app with a temp HOME and a stub `claude`.
 - **The change worker** (Claude Code) edits your app's folder in a git worktree, runs the checks, and publishes the page to the same artifact link (artifact only).
 
@@ -218,9 +219,19 @@ Mac app:
 
 **Can I test without installing?** Yes. `python3 qa/build_preview.py` builds `qa/preview.html` with a fake desktop layer. `node qa/desk.mjs shot=/tmp/app.png` takes a screenshot.
 
+## Forks and updates
+1. **Get new versions.** Auto-update is off by default for plugin marketplaces. Turn it on once: `/plugin` > Marketplaces > select `artifact-app-kit` > enable auto-update.
+2. **Or update by hand.** Run `/plugin marketplace update artifact-app-kit`, then `/reload-plugins`.
+3. **You will see it.** A new version shows "Plugin updated ... Run /reload-plugins". You see a new version only when the `version` in `plugin.json` changes.
+
+The kit also checks once a day, at session start, if a newer version exists (see the line in "What the kit runs, reads, and sends"). Opt out with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.
+
+If you fork the kit and change it, the owner's weekly fork watch (`scripts/forks.py`, run by `.github/workflows/fork-watch.yml`) finds your commits. Good changes may come back into the kit with credit to you. A pull request is still the fastest way.
+
 ## For people who change the kit
 - Check the plugin: `claude plugin validate .`
 - Check for personal data before you publish: search the files for your own names, paths, and links.
 - Test the templates with a dry run: `python3 scripts/scaffold.py --name "Test App" --dir /tmp/test-app`, then `python3 /tmp/test-app/verify.py --selftest` and `node /tmp/test-app/qa/clicks.mjs`.
+- Test the fork watch and the update check: `python3 scripts/forks.py --selftest` and `python3 scripts/update_check.py --selftest` (each also with `--break`).
 - Test the Site Review: `python3 scripts/site_review.py --selftest`. It builds a fake site, checks it, then breaks it and expects each check to fail. Then `node scripts/site_clicks.mjs` (click tests in headless Google Chrome, 0 FAIL) and `node scripts/site_clicks.mjs --break` (one run for each feature, with that feature broken; each must fail its check; set `BREAK_FROM` and `BREAK_TO` to run a slice). The same look checks have a `node templates/qa/clicks.mjs --break` for the app (six runs).
 - Test the Mac target: `python3 scripts/scaffold.py --name "Test Mac" --dir /tmp/test-mac --target mac --connect`, then `npm install --prefix /tmp/test-mac/electron`, `node /tmp/test-mac/electron/node_modules/electron/install.js`, and `python3 /tmp/test-mac/qa/mac_app.py`.
