@@ -1,0 +1,38 @@
+name: fork watch
+on:
+  schedule:
+    - cron: "0 15 * * 1"   # Monday 15:00 UTC
+  workflow_dispatch:
+permissions:
+  contents: write   # only to commit the state file
+  issues: write
+jobs:
+  watch:
+    # a fork that copies this workflow does nothing
+    if: github.repository == 'calebgrimes/artifact-app-kit'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find new commits in forks
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/forks.py --out report.md --state .github/fork-watch-state.json
+      - name: Open or update the issue, save the state
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # a report with new commits has "## " sections; otherwise do nothing
+          grep -q '^## ' report.md || exit 0
+          title="Fork watch: new changes in forks"
+          num=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --body-file report.md
+          else
+            gh issue create --title "$title" --body-file report.md
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/fork-watch-state.json
+          git commit -m "fork watch: update seen commits"
+          git push
