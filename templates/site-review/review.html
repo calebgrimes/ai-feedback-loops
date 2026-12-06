@@ -111,12 +111,12 @@ main{position:relative;flex:1;min-height:0}
 :root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;--muted:#A3ADB8;--line:#4A5563;--card:#1C222A;--surf:#1C222A;--on:#14181E;--accent:#56B4E9;--good:#56B4E9;--bad:#E69F00;color-scheme:dark;
   --pc-blue:#56B4E9;--pc-label:#56B4E9;--pc-or:#E69F00;--pc-wait:#E69F00;--pc-waitb:#E69F00;--pc-ink:#E8ECF0;--pc-quiet:#A3ADB8;--pc-ph:#7C8794;--pc-field:#14181E;--pc-gb:#4A5563;--pc-gt:#E8ECF0;--pc-hi:#3A2C12}
 /* Controls (0.12): switches, joined button rows, sliders and a color picker. Each one changes only the kit's own bar and popovers, never the site or the app. */
-#gearPop{width:min(calc(400px*var(--ks)),calc(100vw - 16px));max-width:none;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}
+#gearPop{width:min(calc(400px*var(--ks)),calc(100vw - 32px));max-width:none;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}
 .look{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:0}
 .look .ks{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.look .ks:first-child{border-top:0;padding-top:2px}
 .look .ks h4{margin:0;font-size:1.05em;font-weight:700;color:var(--ink)}
 .look .kc{display:flex;flex-direction:column;gap:4px}.look .kc .agl{align-self:flex-start}
-.look .kr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.look .kr .agl{flex:0 0 7.6em;margin:0}
+.look .kr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.look .kr .agl{flex:0 1 7.6em;min-width:0;margin:0}
 .look .kr input[type=range]{flex:1 1 6em;min-width:0;accent-color:var(--accent);margin:0}
 .look .kr output{min-width:3.4em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .look .kacc output{text-align:left;min-width:0;flex:1}
@@ -141,10 +141,10 @@ main{position:relative;flex:1;min-height:0}
 :root[data-kh="0"]{--ksh:none}
 :root[data-ko="1"]{--kbd:2px solid var(--ink)}
 :root[data-ko="1"] #gearPop .btn,:root[data-ko="1"] #gearPop .pti,:root[data-ko="1"] #gearPop input[type=color],:root[data-ko="1"] .bar select{border:2px solid var(--ink)}
-:root[data-ko="1"] :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:root[data-ko="1"] :is(.bar,.pop) :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 :root[data-kc] .btn[aria-pressed="true"]{color:var(--kon)}
 .look .btn[aria-pressed="true"] .sw{border-color:var(--on)}
-:root[data-km="0"] :is(.bar,.pop,.bar *,.pop *){transition:none!important;animation:none!important}
+:root[data-km="0"] :is(.bar,.pop,.bar *,.pop *,#ripple,#claude-cursor,.bump){transition:none!important;animation:none!important}
 </style>
 
 <header class="bar">

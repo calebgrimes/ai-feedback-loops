@@ -107,7 +107,7 @@ dialog h3 { margin-top: 0; }
 .acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
 .code { font: .78rem/1.4 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0; white-space: pre-wrap; word-break: break-all; user-select: all; }
 
-/* The top bar shows icons, not words. aria-label and title carry the words; Settings > Show word labels adds them beside each icon. */
+/* The top bar shows icons, not words. aria-label and title carry the words; Settings > Word labels on buttons adds them beside each icon. */
 .ibtn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; }
 .ibtn .ic { width: calc(20px * var(--ks) * var(--kb, 1)); height: calc(20px * var(--ks) * var(--kb, 1)); flex: none; }
 .ibtn .qm { font: 800 calc(17px * var(--ks))/1 var(--font); }
@@ -297,7 +297,7 @@ body.touring .toast { bottom: 84px; }
 .look .ks{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.look .ks:first-child{border-top:0;padding-top:2px}
 .look .ks h4{margin:0;font-size:1.05em;font-weight:700;color:var(--ink)}
 .look .kc{display:flex;flex-direction:column;gap:4px}.look .kc .agl{align-self:flex-start}
-.look .kr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.look .kr .agl{flex:0 0 7.6em;margin:0}
+.look .kr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.look .kr .agl{flex:0 1 7.6em;min-width:0;margin:0}
 .look .kr input[type=range]{flex:1 1 6em;min-width:0;accent-color:var(--accent);margin:0}
 .look .kr output{min-width:3.4em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .look .kacc output{text-align:left;min-width:0;flex:1}
@@ -322,8 +322,8 @@ body.touring .toast { bottom: 84px; }
 :root[data-kh="0"]{--ksh:none}
 :root[data-ko="1"]{--kbd:2px solid var(--ink)}
 :root[data-ko="1"] #gearPop .btn,:root[data-ko="1"] #gearPop .pti,:root[data-ko="1"] #gearPop input[type=color],:root[data-ko="1"] .bar select{border:2px solid var(--ink)}
-:root[data-ko="1"] :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-:root[data-km="0"] :is(.bar,.pop,.bar *,.pop *){transition:none!important;animation:none!important}
+:root[data-ko="1"] :is(.bar,.pop) :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:root[data-km="0"] :is(.bar,.pop,.bar *,.pop *,#gdRing,#gdRipple,.claude-mark,.pcout,.pcout .dash,.selbox,.pin,.pcstamp,.bump,#claude-cursor){transition:none!important;animation:none!important}
 </style>
 
 <header class="bar" id="bar">
@@ -638,7 +638,7 @@ const GUIDE = [
   { id: "news", title: "What's new and this Guide", steps: [
     { sel: "#gearBtn", title: "Catch up", text: "⚙ › What's new lists every change you have not seen. The number on ⚙ counts them." },
     { sel: "#themeSel", title: "Your look", text: "Pick light, dark, or the system theme. The text size is above it.", needs: "settings" },
-    { sel: "#lookSize", title: "Look", text: "⚙ › Look sets the text size and the colors of the tools. Reset look undoes it.", needs: "settings" },
+    { sel: "#lookSize", title: "Look", text: "⚙ sets the text size, button style, colors, layout, and motion of the tools. Reset look undoes it.", needs: "settings" },
   ] },
 ];
 // Show it: a hidden part can need a panel open first. Each "on" opens it and returns a function that closes it again.
