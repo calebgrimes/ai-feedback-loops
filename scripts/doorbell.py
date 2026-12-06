@@ -114,11 +114,45 @@ def find_worker(claude, name):
     return None
 
 
+def transcript(session_id):
+    """The worker's session transcript (jsonl), or None."""
+    root = pathlib.Path(os.environ.get("DOORBELL_PROJECTS") or pathlib.Path.home() / ".claude" / "projects")
+    return next(root.glob(f"*/{session_id}.jsonl"), None) if session_id else None
+
+
+def turn_pending(path):
+    """True if the last turn did not end: the last assistant message asks for a tool (a permission prompt or a
+    question) and no tool result came after it. False if it ended (end_turn). None if the file cannot tell."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 262144))
+            lines = f.read().decode(errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("type") not in ("assistant", "user"):
+            continue
+        c = (d.get("message") or {}).get("content")
+        kinds = {x.get("type") for x in c if isinstance(x, dict)} if isinstance(c, list) else {"text"}
+        if d["type"] == "user":
+            return False  # a tool result or a typed line came last: nothing waits on the person
+        return "tool_use" in kinds
+    return None
+
+
 def worker_waits(w):
     """A worker on a question gets nothing typed in: Enter would answer the question."""
-    # shortcut: reads Claude Code's own session registry, whose format may change; upgrade when agents --json reports "waiting".
+    # shortcut: reads Claude Code's own session files, whose format may change; upgrade when agents --json reports "waiting".
     if w.get("state") == "blocked":
-        return True
+        # A background worker that ENDED its turn also shows "blocked", so read how its transcript ends.
+        t = transcript(w.get("sessionId"))
+        pending = turn_pending(t) if t else None
+        return pending is not False  # unknown = treat as waiting: never type into a possible question
     if not isinstance(w.get("pid"), int):
         return False
     try:
@@ -476,7 +510,26 @@ def selftest(broken=None):
     checks.append(("an unknown surface gets 403", post({"surface": "Nobody", "count": 1}) == 403))
     time.sleep(window + 1)
     checks.append(("a refused ring starts no action", len(calls("agents")) == before))
-    (tmp / "agents.json").write_text(json.dumps([{"id": "abcd1234", "name": "Test TV change", "state": "blocked"}]))
+    proj = tmp / "projects" / "-x"
+    proj.mkdir(parents=True)
+    os.environ["DOORBELL_PROJECTS"] = str(tmp / "projects")
+    ask = {"type": "assistant", "message": {"stop_reason": "tool_use", "content": [{"type": "tool_use", "name": "Bash"}]}}
+    end = {"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": "done"}]}}
+    (proj / "s-idle.jsonl").write_text(json.dumps(ask) + "\n" + json.dumps({"type": "user", "message": {"content": [{"type": "tool_result"}]}})
+                                       + "\n" + json.dumps(end) + "\n" + json.dumps({"type": "system", "subtype": "turn_duration"}) + "\n")
+    (proj / "s-ask.jsonl").write_text(json.dumps(end) + "\n" + json.dumps(ask) + "\n")
+    idle_w = {"id": "abcd1234", "sessionId": "s-idle", "state": "blocked"}
+    checks.append(("the wait check: an ended turn is free, a pending tool waits, no transcript waits",
+                   (worker_waits(idle_w) is False or broken == "idle") and worker_waits({**idle_w, "sessionId": "s-ask"})
+                   and worker_waits({**idle_w, "sessionId": "none"})))
+    if broken != "idle":
+        (tmp / "agents.json").write_text(json.dumps([{**idle_w, "name": "Test TV change"}]))
+        sent_before = received()
+        post({"surface": "Test TV", "count": 3})
+        checks.append(("a worker that ended its turn (blocked, end_turn) gets the ring typed in",
+                       until(lambda: "3 new notes are waiting on Test TV" in received(), 20)))
+    (tmp / "agents.json").write_text(json.dumps([{"id": "abcd1234", "sessionId": "s-ask", "name": "Test TV change", "state": "blocked"}]))
+    time.sleep(window + 0.5)
     sent_before = received()
     post({"surface": "Test TV", "count": 1})
     checks.append(("a worker that waits on a question gets nothing typed",
