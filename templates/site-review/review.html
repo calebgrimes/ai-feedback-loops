@@ -55,7 +55,7 @@ main{position:relative;flex:1;min-height:0}
 .pop.pcbox .btn:not(.primary){border-color:var(--pc-gb);color:var(--pc-gt)}
 .pop.pcbox .btn.primary{background:var(--pc-ink);border-color:var(--pc-ink);color:#fff}
 .pop.pcbox .btn.sent{background:#fff;border-color:var(--pc-waitb);color:var(--pc-wait)}
-.pop{position:fixed;z-index:20;background:var(--card);border:1px solid var(--ink);border-radius:8px;padding:12px;width:min(360px,calc(100vw - 32px));box-shadow:0 6px 24px #1F2A3033;display:flex;flex-direction:column;gap:8px}
+.pop{box-sizing:border-box;position:fixed;z-index:20;background:var(--card);border:1px solid var(--ink);border-radius:8px;padding:12px;width:min(360px,calc(100vw - 32px));box-shadow:0 6px 24px #1F2A3033;display:flex;flex-direction:column;gap:8px}
 .pop .what{font:400 12px var(--mono);color:var(--muted);overflow-wrap:anywhere}
 .pop textarea{min-height:84px;padding:8px;border:1px solid var(--line);border-radius:6px;resize:vertical}
 .pop .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
@@ -86,7 +86,7 @@ main{position:relative;flex:1;min-height:0}
 #ripple{position:fixed;z-index:39;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid var(--accent);box-shadow:0 0 0 2px #fff;pointer-events:none;display:none}
 #ripple.go{display:block;animation:rip .8s ease-out}
 @keyframes rip{from{transform:scale(.3);opacity:1}to{transform:scale(1.5);opacity:0}}
-@media (prefers-reduced-motion: reduce){#claude-cursor{transition:opacity .2s}#ripple.go{animation:none}.pcbox,#askPanel,.bump{animation:none}}
+@media (prefers-reduced-motion: reduce){#claude-cursor{transition:opacity .2s}#ripple.go{animation:none}.pop.pcbox,#askPanel,.bump{animation:none}}
 </style>
 
 <header class="bar">
@@ -96,7 +96,7 @@ main{position:relative;flex:1;min-height:0}
   <button class="btn primary ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
   <span class="sp"></span>
   <button class="btn ibtn" id="askBtn" type="button" aria-expanded="false" aria-controls="askPanel" aria-label="Claude asks" title="Claude asks: questions from the change worker" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
-  <button class="btn ibtn" id="reqBtn" type="button" aria-label="Requests" title="Requests"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7l1.8 1.8L9.5 5.5M12.5 7.5H20M4.5 16l1.8 1.8 3.2-3.3M12.5 16.5H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <button class="btn ibtn" id="reqBtn" type="button" aria-expanded="false" aria-controls="reqPop" aria-label="Requests" title="Requests"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7l1.8 1.8L9.5 5.5M12.5 7.5H20M4.5 16l1.8 1.8 3.2-3.3M12.5 16.5H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
   <button class="btn" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false">⚙</button>
 </header>
 <main><iframe id="view" title="Site page"></iframe><div id="hl"></div></main>
@@ -143,9 +143,11 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 function load(k, d) { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch { return d; } }
 function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} }
 function toast(text) { const t = el("div", "toast", text); document.body.append(t); setTimeout(() => t.remove(), 5000); }
+const POPS = [["qPop", "qSend"], ["reqPop", "reqBtn"], ["gearPop", "gearBtn"], ["askPanel", "askBtn"]];
+function syncAria() { for (const [p, b] of POPS) $(b).setAttribute("aria-expanded", String(!$(p).hidden)); }
 function show(pop, on, anchor) {
   for (const p of ["pop", "qPop", "reqPop", "gearPop"]) $(p).hidden = true;
-  pop.hidden = !on; $("qSend").setAttribute("aria-expanded", String(!$("qPop").hidden));
+  pop.hidden = !on; syncAria();
   if (on && anchor) { const r = anchor.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.left = Math.max(16, Math.min(r.left, innerWidth - pop.offsetWidth - 16)) + "px"; }
 }
 document.title = SITE.name + " · Site Review"; $("view").title = SITE.name + " page";
@@ -207,6 +209,7 @@ async function go(path) {
   $("view").onload = () => { doc = $("view").contentDocument; wire(doc); if (hash) doc.getElementById(hash)?.scrollIntoView(); drawPins(); landPending(); const f = afterLoad; afterLoad = null; if (f) f(); };
   $("view").srcdoc = rewrite(html, page.replace(/[^/]*$/, ""));
 }
+let ro = null;
 function wire(d) {
   const css = d.createElement("style"); css.id = "__rv-style"; css.textContent = DOC_CSS; (d.head || d.documentElement).append(css);
   d.addEventListener("click", (ev) => {
@@ -222,8 +225,9 @@ function wire(d) {
   d.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0) ev.preventDefault(); }, true); // no native drag, no text selection
   d.addEventListener("dragstart", (ev) => { if (pointing) ev.preventDefault(); }, true);
   d.addEventListener("pointercancel", () => { drag = null; d.querySelector(".__rv-marq")?.remove(); }, true);
-  d.addEventListener("keydown", (ev) => { if (ev.key === "Escape") setPointing(false); });
-  d.addEventListener("scroll", () => { $("hl").style.display = "none"; }, true);
+  d.addEventListener("keydown", (ev) => { if (ev.key === "Escape") escapeAll(); }); // keys typed inside the page copy do not reach this page
+  d.addEventListener("scroll", () => { $("hl").style.display = "none"; drawPill(); }, true); // the pill is fixed; the marks inside the copy scroll with it
+  ro?.disconnect(); ro = new d.defaultView.ResizeObserver(follow); ro.observe(d.documentElement); // the copy's layout changed: the marks follow their parts
   d.documentElement.addEventListener("mouseleave", () => { $("hl").style.display = "none"; }); // the pointer left the page copy
 }
 
@@ -315,7 +319,7 @@ function drawBoxes() {
       for (const [x, y] of [[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]]) { const h = doc.createElement("i"); h.style.cssText = `left:${x * 100}%;top:${y * 100}%`; b.append(h); }
     } else {
       b = outlineIn(g.el); doc.body.append(b);
-      pinIn(queue.length + 1, r.right + w.scrollX, r.top + w.scrollY, false, g.shown).classList.add("__rv-pick");
+      pinIn(nextNo(), r.right + w.scrollX, r.top + w.scrollY, false, g.shown).classList.add("__rv-pick");
     }
     b.classList.add("__rv-pick"); if (g.shown) b.classList.add("still"); g.shown = true;
   }
@@ -331,6 +335,17 @@ function drawPill() {
   pillN = n; document.body.append(p);
 }
 const clearGroup = () => { group = []; drawBoxes(); $("hl").style.display = "none"; };
+function escapeAll() { setPointing(false); for (const [p] of POPS) $(p).hidden = true; syncAria(); paintChip(); }
+// Keep the open comment box inside the window (it grows as you type, and the window can change size).
+function clampBox() {
+  const p = $("pop"); if (p.hidden) return;
+  p.style.left = Math.max(16, Math.min(parseFloat(p.style.left) || 0, innerWidth - p.offsetWidth - 16)) + "px";
+  p.style.top = Math.max(16, Math.min(parseFloat(p.style.top) || 0, innerHeight - p.offsetHeight - 16)) + "px";
+}
+// The marks follow their parts when the window or the copy's layout changes.
+let raf = 0;
+function follow() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawBoxes(); drawPins(); clampBox(); }); }
+addEventListener("resize", follow);
 function setPointing(on) {
   pointing = on; $("pointBtn").setAttribute("aria-pressed", String(on));
   $("pointBtn").title = on ? "✔ Click or drag over parts (Esc ends)" : "Point and comment"; $("pointBtn").querySelector(".lb").textContent = on ? "✔ Pointing" : "Point and comment";
@@ -387,7 +402,7 @@ function openPop(ev) {
   const pop = $("pop"); pop.hidden = false;
   pop.style.left = Math.max(16, Math.min(f.left + ev.clientX, innerWidth - pop.offsetWidth - 16)) + "px";
   pop.style.top = Math.max(16, Math.min(f.top + ev.clientY + 14, innerHeight - pop.offsetHeight - 16)) + "px";
-  $("popText").focus();
+  clampBox(); $("popText").focus();
 }
 // Send: the box shows ◐ SENT for about 1 s, then closes. The note is already in the list; this copy of the box is only a picture.
 function flashSent(text) {
@@ -414,11 +429,17 @@ function drawPins() {
     });
   };
   sent.filter((x) => !x.done).forEach((x) => paint(x, x.no, true));
-  queue.forEach((q, i) => paint(q, i + 1, false));
+  queue.forEach((q) => paint(q, q.no, false));
 }
 // Notes that were sent wait here (saved) until the change is DONE: changes.md shows more DONE rows than at the send and no open row.
 // shortcut: a batch is matched to the ledger by counting, not by id (the worker briefs have no note id); upgrade if the brief gets a note id per row.
-let sent = load("sent", []); sent = Array.isArray(sent) ? sent.filter((x) => x && typeof x.text === "string") : [];
+// A saved note may come from an older kit or be damaged: keep what is usable, and give every note ONE number for its life.
+const cleanNote = (x) => x && typeof x.text === "string" ? { ...x, where: x.where == null ? "" : String(x.where), page: typeof x.page === "string" ? x.page : "",
+  sels: Array.isArray(x.sels) ? x.sels.filter((c) => typeof c === "string") : [], pins: Array.isArray(x.pins) ? x.pins.filter((a) => Array.isArray(a) && isFinite(a[0]) && isFinite(a[1])) : x.x != null && isFinite(x.x) && isFinite(x.y) ? [[x.x, x.y]] : [],
+  b: Number(x.b) || 0, done0: Number.isFinite(x.done0) ? x.done0 : 1e9 } : null;
+let sent = load("sent", []); sent = Array.isArray(sent) ? sent.map(cleanNote).filter(Boolean) : [];
+const nextNo = () => Math.max(0, ...sent.map((x) => x.no || 0), ...queue.map((x) => x.no || 0)) + 1;
+function numberAll() { const seen = new Set(); for (const x of [...sent, ...queue]) { if (!Number.isInteger(x.no) || x.no < 1 || seen.has(x.no)) x.no = Math.max(0, ...seen, ...sent.map((y) => y.no || 0), ...queue.map((y) => y.no || 0)) + 1; seen.add(x.no); } }
 async function ledgerStat() {
   const rows = parseLedger(await D.fs.readFile(abs(SITE.dir) + "/changes.md", "utf8").catch(() => ""));
   return { done: rows.filter((r) => /^DONE/i.test(r.status)).length, open: rows.filter((r) => !/^(DONE|FAIL|DROPPED)/i.test(r.status)).length };
@@ -457,7 +478,8 @@ setInterval(sentTick, 1000);
 // The wait stops while the list or the comment box is open. A page may start Claude Code only after a click gave it
 // full access, so until then the chip asks for that one click ("● Click to send"). After that, notes go by themselves.
 window.__review = { sendWait: 20000, stuckAfter: 600000 }; // tests make them shorter
-let queue = load("queue", []); queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : [];
+let queue = load("queue", []); queue = Array.isArray(queue) ? queue.map(cleanNote).filter(Boolean) : [];
+numberAll();
 let due = 0, sending = false, held = false, needClick = false;
 function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note marked (large) is a large change. Before you build it, ask the person one question in the page (ask.py, with --point) that names your plan, and wait for the answer." : ""; }
 function queueText(q) {
@@ -487,7 +509,7 @@ async function sendAll() { // 0.4.1: every note is sized before it goes, even on
   const q = queue.slice(); sending = true; due = 0; needClick = false; $("qErr").textContent = ""; paintChip();
   try {
     await connect(); await Promise.all(q.map(sizeOf)); const st = await ledgerStat().catch(() => ({ done: 0 })); const id = await startChange(queueText(q));
-    const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done, no: queue.indexOf(x) + 1 }))); save("sent", sent); // the pins keep ◐ until DONE
+    const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done }))); save("sent", sent); // the pins keep ◐ until DONE
     queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qSend")); }
   finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
@@ -498,14 +520,14 @@ function renderQueue() {
   const sentLis = waiting().map((x, i) => {
     const li = el("li"), clr = el("button", "linkbtn", "✕ Clear"), txt = el("span");
     clr.type = "button"; clr.setAttribute("aria-label", `Clear sent note ${i + 1}`);
-    txt.append(el("span", null, x.text), el("span", "qsz", "◐ Sent, waiting for DONE · " + String(x.where || "").split(" · ")[0]));
+    txt.append(el("span", null, `${x.no}. ${x.text}`), el("span", "qsz", "◐ Sent, waiting for DONE · " + String(x.where || "").split(" · ")[0]));
     clr.onclick = () => { sent.splice(sent.indexOf(x), 1); save("sent", sent); renderQueue(); drawPins(); };
     li.append(txt, el("span", "qacts", null)); li.lastChild.append(clr); return li;
   });
   $("qList").replaceChildren(...queue.map((x, i) => {
     const li = el("li"), txt = el("span"), acts = el("span", "qacts"), ed = el("button", "linkbtn", "Edit"), rm = el("button", "linkbtn", "✕ Delete");
     ed.type = rm.type = "button"; ed.setAttribute("aria-label", `Edit note ${i + 1}`); rm.setAttribute("aria-label", `Delete note ${i + 1}`);
-    txt.append(el("span", null, `${i + 1}. ${x.text}`), el("span", "qsz", (x.size === "large" ? "● LARGE change · " : x.size === "small" ? "○ small change · " : "") + x.where.split(" · ")[0]));
+    txt.append(el("span", null, `${x.no}. ${x.text}`), el("span", "qsz", (x.size === "large" ? "● LARGE change · " : x.size === "small" ? "○ small change · " : "") + String(x.where || "").split(" · ")[0]));
     rm.onclick = () => { queue.splice(i, 1); saveQueue(); };
     ed.onclick = () => {
       const ta = li.querySelector("textarea");
@@ -728,16 +750,17 @@ $("page").onchange = () => go($("page").value);
 $("pointBtn").onclick = () => setPointing(!pointing);
 { const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
 $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
-$("gearBtn").onclick = () => { const on = $("gearPop").hidden; show($("gearPop"), on, $("gearBtn")); $("gearBtn").setAttribute("aria-expanded", String(on)); };
+$("gearBtn").onclick = () => show($("gearPop"), $("gearPop").hidden, $("gearBtn"));
 const reqCount = async () => { if (!D?.fs || !ready) return; const st = await ledgerStat().catch(() => null); if (!st) return; $("reqBadge").hidden = !st.open; $("reqBadge").textContent = String(st.open); $("reqBtn").title = $("reqBtn").ariaLabel = st.open ? `Requests: ${st.open} open` : "Requests"; };
 setInterval(reqCount, 3000);
+$("popText").addEventListener("input", clampBox);
 $("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
 // ⌘↩ or Ctrl+Enter in the comment box clicks Send. Plain Enter keeps its new line.
-document.addEventListener("keydown", (ev) => { if (ev.target.id === "popText" && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $("popGo").click(); } });
+document.addEventListener("keydown", (ev) => { if (ev.target.id === "popText" && !$("pop").hidden && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $("popGo").click(); } });
 $("popGo").onclick = () => {
-  const text = $("popText").value.trim();
+  const text = $("popText").value.trim(); $("popText").value = "";
   if (!text) { $("popErr").textContent = "Write the comment first."; return; }
-  const x = { text, where: target.where, page: target.page, pins: target.pins, sels: target.sels, size: null, at: new Date().toISOString() };
+  const x = { no: nextNo(), text, where: target.where, page: target.page, pins: target.pins, sels: target.sels, size: null, at: new Date().toISOString() };
   flashSent(text);
   queue.push(x); held = false; saveQueue(); arm(); sizeOf(x); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
   $("pop").hidden = true; clearGroup();
@@ -751,9 +774,9 @@ $("qCopy").onclick = () => {
   navigator.clipboard.writeText(t).then(() => toast("✔ Copied. Paste it to Claude.")).catch(() => { $("qErr").textContent = "Copy did not work here. Select the list and copy it."; });
 };
 $("reqBtn").onclick = () => { const on = $("reqPop").hidden; show($("reqPop"), on, $("reqBtn")); if (on) showRequests(); };
-$("askBtn").onclick = () => { $("askPanel").hidden = !$("askPanel").hidden; $("askBtn").setAttribute("aria-expanded", String(!$("askPanel").hidden)); };
-$("askX").onclick = () => { $("askPanel").hidden = true; $("askBtn").setAttribute("aria-expanded", "false"); };
-addEventListener("keydown", (ev) => { if (ev.key === "Escape") { setPointing(false); $("qPop").hidden = $("reqPop").hidden = true; paintChip(); } });
+$("askBtn").onclick = () => { $("askPanel").hidden = !$("askPanel").hidden; syncAria(); };
+$("askX").onclick = () => { $("askPanel").hidden = true; syncAria(); };
+addEventListener("keydown", (ev) => { if (ev.key === "Escape") escapeAll(); });
 renderQueue(); if (queue.length) arm(); setInterval(sendTick, 250);
 go(load("page", ""));
 // Full access given on an earlier visit: connect at load, with no request, so the size check and Claude asks work at once.
@@ -761,5 +784,5 @@ go(load("page", ""));
   D = d;
   if (D?.fs && D.permissions && (await D.permissions.state().catch(() => ({})))["full-access"] === "granted") connect().catch(() => {});
 }).catch(() => {});
-Object.assign(window.__review, { go, queue: () => queue, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll });
+Object.assign(window.__review, { go, queue: () => queue, sent: () => sent, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll });
 </script>

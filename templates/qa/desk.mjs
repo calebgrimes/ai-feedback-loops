@@ -15,6 +15,8 @@
 //   drag=A::B           real mouse drag from 6 px above-left of A to 6 px below-right of B (A and B are CSS)
 //   drag=@A::B          real mouse drag from the center of A (for example a link) to 6 px below-right of B
 //   drag=X1,Y1,X2,Y2    real mouse drag between two points
+//   size=WxH            change the window size (size=390x800)
+//   reduce=on           turn on prefers-reduced-motion
 //   wait=MS             wait
 //   text=CSS            print the visible text of the element
 //   state               print the title, the notes chip, open popovers and dialogs, and the page width
@@ -116,6 +118,8 @@ try {
       await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: k, code: k, modifiers: md, windowsVirtualKeyCode: named[0] });
       await sleep(150); console.log("✔ key " + val);
     }
+    else if (name === "size") { const [w, h] = val.split("x").map(Number); await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(300); console.log("✔ size " + val); } // size=390x800
+    else if (name === "reduce") { await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await sleep(200); console.log("✔ reduce"); }
     else if (name === "reload") { await cdp("Page.reload"); await sleep(1200); console.log("✔ reload"); }
     else if (name === "wait") await sleep(Number(val) || 500);
     else if (name === "text") console.log(await ev(`(document.querySelector(${JSON.stringify(val)}) || {}).innerText ?? "(no match)"`));
