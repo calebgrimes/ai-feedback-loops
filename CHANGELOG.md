@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 (2026-12-05)
+- **Look settings.** The gear now has a Look group. Pick a text size (Small, Medium, Large, Extra large) and a color theme (Blue, Teal, Graphite, High contrast, Dark). It changes only the kit's own tools: the bar, the pop-ups, the comment box, the notes list, the pins, and the Claude asks card. It never changes your site or app.
+- **Saved and quick.** The choice is saved on this computer and applied before the page shows, so it does not flash. Reset look goes back to Medium and Blue.
+- **Readable in every theme.** Each theme keeps text at 4.5 to 1 contrast or better. Orange still means "needs you" in every theme.
+- **Both templates.** The same Look group is in Site Review and in the app template.
+- **Clearer bar icons.** The wrench, Requests (now a three-line checklist), and Settings (now sliders) are redrawn to fit their round buttons with the same line weight as the spark. The Tool notes chip now shows the wrench and the count, and says "Tool notes (2)" when you hover or use a screen reader. The app has the same Requests and Settings icons.
+- **Tests.** Six new checks in each suite (sizes in order, Extra large fits a 390 px window, each theme sets its colors, contrast, reload keeps the choice, Reset), each with a break.
+
 ## 0.6.0 (2026-12-05)
 - **Comment on the tool itself.** Site Review has a new wrench button. Click it, then click any part of the review tool: the bar, a button, the Notes chip, a popover, or the comment box. The part gets a dashed orange outline and the words "Tool note". The comment box opens and names the part.
 - **Each tool note records the moment.** It saves which popovers were open, the text on the Notes chip, the window size, and the kit version.

@@ -20,6 +20,8 @@ The kit has two uses:
 5. **What's new.** A short tour starts: a glowing blue ring around each new part, and Claude's arrow glides to it. ← and → move through the steps.
 6. **✔ DONE.** Requests lists every change you asked for, with ✔ DONE next to the finished ones.
 
+The gear also has Look settings: a text size and a color theme for the kit's own tools.
+
 ## Install
 In Claude Code:
 
@@ -50,6 +52,8 @@ When Claude needs a decision, it asks in the page and points at the part:
 **Comment on the tool itself.** Click the wrench on the bar to switch from the page to the tool. Then point at a part of the tool (the bar, a button, the notes chip, the comment box) and write a tool note. Each note records the part, what was open, the window size, and the kit version. Tool notes stay in their own list. They never go to the site's worker and never change the tool while you use it. Click "Tool notes", then "Copy for Claude", and paste them into a Claude chat. With full access they are also saved to `kit-notes.md` in the review folder. Press Esc or click the wrench again to stop. Only the Site Review page has the wrench now.
 
 ![A tool note on the notes chip, with the wrench on](docs/images/tool-note.png)
+
+**Look.** Open the gear, then Look, to make the tool comfortable: pick a text size (Small to Extra large) and a color theme (Blue, Teal, Graphite, High contrast, or Dark). It changes only the kit's own tools, never your site, and Reset look undoes it. The app template has the same Look group.
 
 | | App | Website |
 |---|---|---|

@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { lookSteps, LOOK_NAMES } from "./look_steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
@@ -181,6 +182,7 @@ const steps = [
   check("the comment box stays inside the window as the field grows: Cancel and Send stay visible", `["pop", "pop-cancel", "pop-go"].every((id) => document.getElementById(id).getBoundingClientRect().bottom <= innerHeight)`),
   `eval=(window.__n2 = __app.notes.list().length, (() => { const t = document.getElementById("pop-text"); for (let i = 0; i < 2; i++) t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); })(), "ok")`,
   check("a fast double Command+Enter sends one note", `__app.notes.list().length === __n2 + 1`),
+  ...lookSteps(check, { gear: "gearBtn", pop: "gearPop", ta: "pop-text", boxId: "pop", open: ["clicktext=Point and comment", "click=#starter h2"] }),
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
@@ -204,12 +206,19 @@ const BREAKS = [
   ['if (e === document.documentElement) return "html"; if (e === document.body) return "body";', "", "a picked page gets a valid selector"],
   ['  $("pop-text").addEventListener("input", clampBox);\n', "", "the comment box stays inside the window as the field grows"],
   ['&& !ev.target.closest("[hidden]")) {', ") {", "a fast double Command+Enter sends one note", [['$("pop-text").value.trim(), t = popTarget; $("pop-text").value = "";', '$("pop-text").value.trim(), t = popTarget;']]],
+  // 0.7
+  [':root[data-ks="l"] { --ks: 1.2; }', ':root[data-ks="l"] { --ks: 1; }', LOOK_NAMES.size],
+  ["width: min(calc(340px * var(--ks)), calc(100vw - 16px)); max-width: none;", "width: calc(340px * var(--ks)); max-width: none;", LOOK_NAMES.fit],
+  [':root[data-kt="teal"] {', ':root[data-kt="tealx"] {', LOOK_NAMES.vars],
+  [':root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0;', ':root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #5A6470;', LOOK_NAMES.contrast],
+  ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
+  ['$("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
 ];
 const desk = (extra) => { try { return execFileSync("node", [join(here, "desk.mjs"), ...extra, "--hash", "qa", ...steps], { encoding: "utf8" }); } catch (e) { return String(e.stdout || "") + String(e.message || e); } };
 if (process.argv.includes("--break")) {
   const base = execFileSync("python3", ["-c", `import sys; sys.path.insert(0, ${JSON.stringify(here)}); import build_preview as b; sys.stdout.write(b.build())`], { encoding: "utf8", maxBuffer: 1 << 26 });
   const dir = mkdtempSync(join(tmpdir(), "clicks-break-")); let code = 0;
-  for (const [a, b, name, more] of BREAKS) {
+  for (const [a, b, name, more] of BREAKS.slice(+process.env.BREAK_FROM || 0, +process.env.BREAK_TO || undefined)) { // BREAK_FROM and BREAK_TO pick a slice
     if (![a, ...(more || []).map((m) => m[0])].every((x) => base.includes(x))) { console.log(`✖ FAIL break not found: ${a}`); code = 1; continue; }
     let broken = base.replace(a, b); for (const [x, y] of more || []) broken = broken.replace(x, y);
     writeFileSync(join(dir, "p.html"), broken);

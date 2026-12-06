@@ -1,7 +1,7 @@
 {
   "name": "artifact-app-kit",
   "displayName": "Artifact App Kit",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Build your own desktop app from a Claude artifact, with feedback controls built in: point at any part of the app, write a note, and a Claude Code worker changes the app for you. Also reviews a whole static website the same way.",
   "author": {
     "name": "Caleb Grimes",

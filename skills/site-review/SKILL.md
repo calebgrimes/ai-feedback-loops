@@ -13,7 +13,7 @@ Template: `${CLAUDE_PLUGIN_ROOT}/templates/site-review/review.html`. Script: `${
 - The page fetches each site page from `site/` beside it and shows it in a same-origin frame (`srcdoc`). Point and comment can reach every element.
 - Root links (`/about/`, `url(/bg.png)`) would leave the artifact, so the page points them at the copies under `site/`.
 - A click on a link to another page in the list opens that page. A link to another site opens a new tab.
-- Send, the waiting notes, the size check, drag select, group select, and Requests work as in a kit app (see the feedback-controls skill): one worker named "<site name> change", and `changes.md` in the site's folder. Outlines, select boxes (eight handles), pins, and the drag frame live in the page copy, so they scroll with it. The box header shows a plain name of the part, Send shows "◐ SENT" for about 1 s, the pin keeps a ◐ until the change is DONE, and then a tilted "✔ DONE" stamp lands on the changed part (there is no tour here). The top bar is icons with aria-labels and titles; the gear opens Show word labels. The look is the reel film's (see the feedback-controls skill).
+- Send, the waiting notes, the size check, drag select, group select, and Requests work as in a kit app (see the feedback-controls skill): one worker named "<site name> change", and `changes.md` in the site's folder. Outlines, select boxes (eight handles), pins, and the drag frame live in the page copy, so they scroll with it. The box header shows a plain name of the part, Send shows "◐ SENT" for about 1 s, the pin keeps a ◐ until the change is DONE, and then a tilted "✔ DONE" stamp lands on the changed part (there is no tour here). The top bar is icons with aria-labels and titles; the wrench comments on the tool itself (tool notes, kept apart from the site); the gear opens Show word labels and Look (text size and colors for the kit's own UI, saved in `kit.look`). The look is the reel film's (see the feedback-controls skill).
 - Full access comes only from a click. Until the person gives it, the chip says "● Click to send N notes" when the wait ends; one click asks for full access and sends. After that, notes go by themselves.
 - Claude asks: the worker runs `ask.py` in the review folder. The page reads `<review folder>/ask/` every second, opens the card, goes to the page the question is about, outlines the part, glides Claude's arrow to it, and plays the `--demo` ghost.
 
@@ -57,6 +57,8 @@ Open the artifact link and look at it yourself. Open each page in the Page menu.
 2. Open the artifact link in the Claude desktop app, and pick "Install as app".
 3. Open the app from the Dock. Press Requests, or the notes chip when it says "● Click to send", then click Allow in the system dialog yourself.
 4. To ask for a change: pick a page, click Point and comment, then click a part, drag a frame over parts, or Shift-click a group. Write a note and click Send. The notes go 20 seconds after the last one. Click the chip to edit, delete, or send now.
+5. To comment on the review tool itself, click the wrench, then point at a part of the tool and write a tool note. Click Tool notes, then Copy for Claude, and paste the notes into a chat. Tool notes never go to the site worker.
+6. To make the tool comfortable, open the gear, then Look: pick a text size and a color theme. Reset look undoes it. It never changes the site.
 
 Warning: never click a permission dialog for the person, and never use screen control to press Allow.
 

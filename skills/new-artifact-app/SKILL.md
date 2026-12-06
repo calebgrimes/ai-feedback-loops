@@ -120,6 +120,7 @@ Both:
 1. Run `claude` once in the app folder and accept the trust question. Without it, the app cannot start its change worker ("Workspace not trusted").
 2. To ask for a change: click Point and comment, click a part (or drag a frame over parts), write a note, and click Send. The notes go 20 seconds after the last one. Or right-click and pick "Change this app…".
 3. When the worker has a question, a card opens at the bottom left. Answer with a button or a few words.
+4. To make the app's tools comfortable, open the gear, then Look: pick a text size and a color theme. Reset look undoes it.
 
 Warning: never click a permission dialog for the person, and never use screen control to press Allow. The permission is their decision.
 

@@ -8,6 +8,7 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } f
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { lookSteps, LOOK_NAMES } from "../templates/qa/look_steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), kit = join(here, ".."), BREAK = process.argv.includes("--break");
 const t = mkdtempSync(join(tmpdir(), "site-clicks-")), site = join(t, "site"), out = join(t, "review");
@@ -88,6 +89,13 @@ const BREAKS = [
   ["  if (on) setTool(false);\n  pointing = on;", "  pointing = on;", "turning on page Point turns tool mode off"],
   ["if (on) setPointing(false); else if (target?.tool)", "if (false) setPointing(false); else if (target?.tool)", "turning on tool mode turns page Point off"],
   ['await D.fs.rename(f + ".page.tmp", f);', "", "with full access, Copy for Claude also saves the notes to kit-notes.md"],
+  // 0.7
+  [':root[data-ks="l"]{--ks:1.2}', ':root[data-ks="l"]{--ks:1}', LOOK_NAMES.size],
+  ["width:min(calc(340px*var(--ks)),calc(100vw - 32px));border:0", "width:calc(340px*var(--ks));border:0", LOOK_NAMES.fit],
+  [':root[data-kt="teal"]{', ':root[data-kt="tealx"]{', LOOK_NAMES.vars],
+  [':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;', ':root[data-kt="dark"]{--bg:#14181E;--ink:#5A6470;', LOOK_NAMES.contrast],
+  ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
+  ['$("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -289,7 +297,7 @@ const steps = [
   `eval=(window.__clip = "", navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`,
   "click=#tChip", "click=#tCopy", "wait=300",
   check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.6.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.6.0] The point button is too small"`),
-  check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").textContent === "Tool notes (1)"`),
+  check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").getAttribute("aria-label") === "Tool notes (1)" && document.getElementById("tChip").textContent.trim() === "1" && !!document.getElementById("tChip").querySelector("svg")`),
   "click=#tClear",
   check("✕ Clear empties the tool notes", `__review.tools().length === 0 && document.getElementById("tChip").hidden && localStorage.getItem("site-review-Test Site-tools") === "[]"`),
   `eval=(document.getElementById("toolBtn").click(), document.getElementById("pointBtn").onclick(), "ok")`,
@@ -297,6 +305,7 @@ const steps = [
   `eval=(document.getElementById("toolBtn").click(), "ok")`,
   check("turning on tool mode turns page Point off", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "true" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false"`),
   "key=Escape",
+  ...lookSteps(check, { gear: "gearBtn", pop: "gearPop", ta: "popText", boxId: "pop", open: ["clicktext=Point and comment", "click=frame:#title"] }),
 ];
 
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });

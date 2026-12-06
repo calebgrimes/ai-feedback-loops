@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement;h.dataset.ks=l.size||"m";h.dataset.kt=l.theme||"blue"}catch{}</script>
 <style>
 /* {{APP_NAME}}: a desktop app made with artifact-app-kit (a Claude artifact or a Mac app).
    Colors: Okabe-Ito based. Blue means good or working, orange means bad or needs you. Never red with green.
@@ -16,7 +17,7 @@
   --mono: ui-monospace, Menlo, Consolas, monospace;
   --pc-blue: #0A84FF; --pc-label: #0A6CFF; --pc-or: #FF9F0A; --pc-wait: #B25000; --pc-waitb: #E08A2E; --pc-ink: #10141C; --pc-on-ink: #FFFFFF; --pc-on-blue: #FFFFFF;
   --pc-quiet: #5B6577; --pc-ph: #A9B2C2; --pc-field: #F6F9FF; --pc-gb: #CFD6E2; --pc-gt: #39424F; --pc-hi: #FFF1D9; --pc-surf: #FFFFFF; --pc-blue-rgb: 10 132 255; --pc-or-rgb: 255 159 10;
-  color-scheme: light;
+  color-scheme: light; --ks: 1;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #323B46;
@@ -33,7 +34,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-html { font-size: calc(15px * var(--scale, 1)); }
+html { font-size: calc(calc(15px * var(--ks)) * var(--scale, 1)); }
 body { background: var(--bg); color: var(--ink); font: 1rem/1.45 var(--font); display: flex; flex-direction: column; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -51,9 +52,10 @@ button { cursor: pointer; }
 .btn.ghost:hover { border-color: var(--ink); }
 .btn[aria-pressed="true"] { background: var(--good-bg); color: var(--ink); border-color: var(--good); }
 .btn:disabled { opacity: .45; cursor: default; }
-.icon { width: 32px; height: 32px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 1rem; position: relative; }
+.icon .ic { width: calc(20px * var(--ks)); height: calc(20px * var(--ks)); }
+.icon { width: calc(32px * var(--ks)); height: calc(32px * var(--ks)); padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 1rem; position: relative; }
 .linkbtn { background: none; border: 0; padding: 2px 4px; color: var(--accent); text-decoration: underline; font-size: .85rem; }
-.badge { display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--bg); font: 700 11px/18px var(--font); text-align: center; pointer-events: none; }
+.badge { display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--bg); font: 700 calc(11px * var(--ks))/calc(18px * var(--ks)) var(--font); text-align: center; pointer-events: none; }
 .icon .badge { position: absolute; top: -4px; right: -6px; }
 
 /* Window buttons: only in the Mac app (frameless window). Close turns orange on hover, never red. */
@@ -81,8 +83,8 @@ main { flex: 1; overflow: auto; padding: 20px 16px 40px; }
 .gate h2 { font-size: 1.3rem; }
 
 /* Popovers and dialogs */
-.pop { position: fixed; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .18); max-width: min(360px, calc(100vw - 16px)); }
-#reqPop, #qPop, #gdList { width: min(360px, calc(100vw - 16px)); }
+.pop { position: fixed; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .18); max-width: min(calc(360px * var(--ks)), calc(100vw - 16px)); }
+#reqPop, #qPop, #gdList { width: min(calc(360px * var(--ks)), calc(100vw - 16px)); }
 .pop h3 { margin: 0 0 8px; font-size: .95rem; }
 .pop h4 { margin: 12px 0 4px; font-size: .8rem; color: var(--muted); }
 .pop .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
@@ -100,8 +102,8 @@ dialog h3 { margin-top: 0; }
 
 /* The top bar shows icons, not words. aria-label and title carry the words; Settings > Show word labels adds them beside each icon. */
 .ibtn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; }
-.ibtn .ic { width: 18px; height: 18px; flex: none; }
-.ibtn .qm { font: 800 17px/1 var(--font); }
+.ibtn .ic { width: calc(20px * var(--ks)); height: calc(20px * var(--ks)); flex: none; }
+.ibtn .qm { font: 800 calc(17px * var(--ks))/1 var(--font); }
 .lb { display: none; }
 body.labels .lb { display: inline; }
 /* Point and comment: the look of the reel film. Colors are the --pc-* tokens (film colors in light, Okabe-Ito in dark).
@@ -129,14 +131,14 @@ body.pointing { user-select: none; -webkit-user-select: none; }
 @keyframes pcMarchC { to { stroke-dashoffset: -34.4; } }
 @keyframes pcFade { to { opacity: 0; } }
 /* the pin: a white ring and a shadow; ◐ marks a note that was sent and waits for its change */
-.pin { position: fixed; z-index: 28; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--pc-blue); color: var(--pc-on-blue); font: 800 14px/26px var(--font); text-align: center; pointer-events: none;
+.pin { position: fixed; z-index: 28; width: calc(26px * var(--ks)); height: calc(26px * var(--ks)); margin: calc(-13px * var(--ks)) 0 0 calc(-13px * var(--ks)); border-radius: 50%; background: var(--pc-blue); color: var(--pc-on-blue); font: 800 calc(14px * var(--ks))/calc(26px * var(--ks)) var(--font); text-align: center; pointer-events: none;
   box-shadow: 0 0 0 2.5px #fff, 0 4px 10px rgb(3 8 20 / .35); animation: pcPop .2s cubic-bezier(.34,1.56,.64,1) both; }
 .pin.still { animation: none; }
 .pin.fade { animation: pcFade .15s forwards; }
-.pin i { position: absolute; right: -10px; bottom: -10px; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: var(--pc-wait); font: 800 10px/16px var(--font); font-style: normal; box-shadow: 0 0 0 1.5px var(--pc-waitb); }
+.pin i { position: absolute; right: -10px; bottom: -10px; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: var(--pc-wait); font: 800 calc(10px * var(--ks))/calc(16px * var(--ks)) var(--font); font-style: normal; box-shadow: 0 0 0 1.5px var(--pc-waitb); }
 @keyframes pcPop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 /* the pills: "1 part", "Group of 2", "4 selected" */
-.gpill { position: fixed; z-index: 29; pointer-events: none; font: 700 13px var(--font); background: var(--pc-ink); color: var(--pc-on-ink); border-radius: 21px; padding: 5px 12px; white-space: nowrap; box-shadow: 0 6px 16px rgb(3 8 20 / .35); transform-origin: 0 50%; }
+.gpill { position: fixed; z-index: 29; pointer-events: none; font: 700 calc(13px * var(--ks)) var(--font); background: var(--pc-ink); color: var(--pc-on-ink); border-radius: 21px; padding: 5px 12px; white-space: nowrap; box-shadow: 0 6px 16px rgb(3 8 20 / .35); transform-origin: 0 50%; }
 .bump { animation: pcBump .28s ease-out; }
 @keyframes pcBump { 40% { transform: scale(1.16); } }
 /* drag select: the frame, then one select box on each part with eight handles */
@@ -147,18 +149,18 @@ body.pointing { user-select: none; -webkit-user-select: none; }
 @keyframes pcSnapS { from { transform: scale(1.14); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
 .selbox i { position: absolute; width: 10px; height: 10px; margin: -6.5px 0 0 -6.5px; background: #fff; border: 2px solid var(--pc-blue); border-radius: 2.5px; }
 /* the comment box */
-.pcbox { padding: 0; width: min(340px, calc(100vw - 16px)); max-width: none; border: 0; border-radius: 15px; background: var(--pc-surf); transform-origin: 0 0;
+.pcbox { padding: 0; width: min(calc(340px * var(--ks)), calc(100vw - 16px)); max-width: none; border: 0; border-radius: 15px; background: var(--pc-surf); transform-origin: 0 0;
   box-shadow: 0 17px 38px rgb(3 8 20 / .35), 0 0 0 1px rgb(10 20 40 / .12); animation: pcBox .2s .1s cubic-bezier(.34,1.56,.64,1) both; }
 .pcbox.pcsent { animation: none; pointer-events: none; }
 @keyframes pcBox { from { transform: scale(.82); opacity: 0; } 35% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
-.pcbox h3 { margin: 0; padding: 11px 15px 0; font: 600 13px var(--font); color: var(--pc-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcbox h3 { margin: 0; padding: 11px 15px 0; font: 600 calc(13px * var(--ks)) var(--font); color: var(--pc-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcbox h3 b { color: var(--pc-label); font-weight: 700; }
-.pcbox textarea { display: block; width: calc(100% - 26px); margin: 7px 13px 0; padding: 8px 11px; min-height: 46px; resize: none; border: 2px solid var(--pc-blue); border-radius: 9px; background: var(--pc-field); color: var(--ink); caret-color: var(--pc-blue); font: 600 20px/1.16 var(--font); letter-spacing: -.01em; field-sizing: content; max-height: 130px; box-sizing: border-box; }
+.pcbox textarea { display: block; width: calc(100% - 26px); margin: 7px 13px 0; padding: 8px 11px; min-height: 46px; resize: none; border: 2px solid var(--pc-blue); border-radius: 9px; background: var(--pc-field); color: var(--ink); caret-color: var(--pc-blue); font: 600 calc(20px * var(--ks))/1.16 var(--font); letter-spacing: -.01em; field-sizing: content; max-height: 130px; box-sizing: border-box; }
 .pcbox textarea::placeholder { color: var(--pc-ph); }
 .pcbox .err { padding: 0 15px; }
 .pcbox .acts { gap: 8px; margin: 0; padding: 9px 13px 12px; align-items: center; }
-.pcbox .btn { font-weight: 700; font-size: 15px; padding: 6px 15px; border-width: 1.5px; }
-.pcbox .btn.rnd { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 34px; height: 34px; padding: 0; border-radius: 999px; }
+.pcbox .btn { font-weight: 700; font-size: calc(15px * var(--ks)); padding: 6px 15px; border-width: 1.5px; }
+.pcbox .btn.rnd { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: calc(34px * var(--ks)); height: calc(34px * var(--ks)); padding: 0; border-radius: 999px; }
 .pcbox .rnd .ic { width: 16px; height: 16px; flex: none; }
 body.labels .pcbox .btn.rnd { width: auto; padding: 0 14px; }
 .pcbox .btn.ghost { background: var(--pc-surf); border-color: var(--pc-gb); color: var(--pc-gt); }
@@ -168,7 +170,7 @@ body.labels .pcbox .btn.rnd { width: auto; padding: 0 14px; }
 #qSend { background: var(--pc-surf); color: var(--ink); border-color: var(--line); font-weight: 700; box-shadow: 0 4px 12px rgb(3 8 20 / .15); transform-origin: 0 50%; }
 #qSend b { color: var(--pc-wait); font-weight: 800; }
 /* the DONE stamp: white on blue, a white border, turned 5 degrees; it lands 2.2 to 1 in 0.3 s */
-.pcstamp { position: fixed; z-index: 2147483000; pointer-events: none; font: 900 27px var(--font); letter-spacing: .02em; color: var(--pc-on-blue); background: var(--pc-label); border: 2.5px solid #fff; border-radius: 9px; padding: 4px 13px; white-space: nowrap; box-shadow: 0 8px 22px rgb(0 0 0 / .4); transform: translate(-50%, -50%) rotate(-5deg); animation: pcStamp .3s cubic-bezier(.2,.9,.3,1.2) both; }
+.pcstamp { position: fixed; z-index: 2147483000; pointer-events: none; font: 900 calc(27px * var(--ks)) var(--font); letter-spacing: .02em; color: var(--pc-on-blue); background: var(--pc-label); border: 2.5px solid #fff; border-radius: 9px; padding: 4px 13px; white-space: nowrap; box-shadow: 0 8px 22px rgb(0 0 0 / .4); transform: translate(-50%, -50%) rotate(-5deg); animation: pcStamp .3s cubic-bezier(.2,.9,.3,1.2) both; }
 .pcstamp.fade { animation: pcFade .3s forwards; }
 @keyframes pcStamp { from { transform: translate(-50%, -50%) rotate(-5deg) scale(2.2); opacity: 0; } 30% { opacity: 1; } to { transform: translate(-50%, -50%) rotate(-5deg) scale(1); opacity: 1; } }
 /* The waiting notes: Edit, ✕ Delete, Send now */
@@ -181,18 +183,18 @@ body.labels .pcbox .btn.rnd { width: auto; padding: 0 14px; }
 .claude-mark .pcout { position: absolute; }
 .claude-mark.pulse { animation: askPulse 1s ease-in-out 3; }
 @keyframes askPulse { 50% { filter: drop-shadow(0 0 6px var(--pc-or)); } }
-.tagc { position: absolute; font: 800 11px var(--font); background: var(--pc-or); color: #10141C; border-radius: 12px; padding: 2px 8px; white-space: nowrap; }
+.tagc { position: absolute; font: 800 calc(11px * var(--ks)) var(--font); background: var(--pc-or); color: #10141C; border-radius: 12px; padding: 2px 8px; white-space: nowrap; }
 .claude-ghost { position: fixed; z-index: 2147483645; pointer-events: none; border: 1.5px dashed var(--pc-or); border-radius: 6px; background: rgb(var(--pc-or-rgb) / .16); transform-origin: 0 0; }
 .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: .85rem; max-width: calc(100vw - 32px); }
 
 /* Claude asks: a small card at the bottom left. The part a question is about gets the orange long-short dash outline and a small orange tag. */
 #askPanel { left: 16px; bottom: 16px; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 32; border: 3px solid var(--pc-or); border-radius: 15px; padding: 0 15px 12px; transform-origin: 0 100%; box-shadow: 0 17px 38px rgb(3 8 20 / .35); animation: pcBox .2s cubic-bezier(.34,1.56,.64,1) both; }
 #askPanel .top { padding-top: 9px; }
-#askPanel h3 { margin: 0 0 2px; font: 800 13px var(--font); letter-spacing: .02em; color: var(--pc-wait); }
+#askPanel h3 { margin: 0 0 2px; font: 800 calc(13px * var(--ks)) var(--font); letter-spacing: .02em; color: var(--pc-wait); }
 .askh { margin: 10px 0 4px; font-size: .78rem; color: var(--muted); }
 .askq { border-top: 1px solid var(--line); padding: 8px 0; }
 .askq p { margin: 0 0 6px; }
-.askqt { font: 600 17px/1.14 var(--font); letter-spacing: -.01em; }
+.askqt { font: 600 calc(17px * var(--ks))/1.14 var(--font); letter-spacing: -.01em; }
 .askq[data-open] .askqt { font-weight: 600; }
 .ask-who { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--muted); }
 .aska { padding-left: 10px; border-left: 3px solid var(--pc-blue); }
@@ -209,7 +211,7 @@ body.labels .pcbox .btn.rnd { width: auto; padding: 0 14px; }
 #claude-cursor { position: fixed; left: 50%; top: 50%; margin: -2px 0 0 -2px; pointer-events: none; z-index: 2147483647; opacity: 0;
   transition: left .7s cubic-bezier(.3,.7,.3,1), top .7s cubic-bezier(.3,.7,.3,1), opacity .4s; filter: drop-shadow(0 3px 4px rgb(0 0 0 / .4)); }
 #claude-cursor svg { display: block; }
-#claude-cursor span { position: absolute; left: 22px; top: 32px; font: 800 11px var(--font); background: var(--pc-or); color: #10141C; border-radius: 12px; padding: 2px 8px; white-space: nowrap; }
+#claude-cursor span { position: absolute; left: 22px; top: 32px; font: 800 calc(11px * var(--ks)) var(--font); background: var(--pc-or); color: #10141C; border-radius: 12px; padding: 2px 8px; white-space: nowrap; }
 
 /* What's new tour and Guide: a blue ring with a glow dims the rest; a fixed nav bar; a card beside the part. */
 #gdRing { position: fixed; z-index: 60; pointer-events: none; border-radius: 10px; border: 3px solid var(--ring);
@@ -259,6 +261,24 @@ body.touring .toast { bottom: 84px; }
 
 /* Connect Claude (Mac app only, optional) */
 #cnPanel { right: 12px; top: 64px; width: min(440px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 80px); overflow: auto; }
+
+/* Look (0.7): text size and colors for the kit's own UI. Set on the root; the app's own Theme still works. */
+:root[data-ks="s"] { --ks: .88; } :root[data-ks="l"] { --ks: 1.2; } :root[data-ks="xl"] { --ks: 1.4; }
+.look { border: 0; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; } .look legend { padding: 0; font-weight: 700; }
+.look .grp { display: flex; flex-wrap: wrap; gap: 6px; } .look .btn { padding: 4px 10px; }
+.look .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; margin-right: 6px; vertical-align: -2px; }
+/* the light themes stand alone: they set their own light base, so a dark system theme cannot mix in */
+:root[data-kt="teal"], :root[data-kt="graphite"], :root[data-kt="hc"] { --bg: #F7F7F5; --panel: #FFFFFF; --ink: #1C2430; --muted: #556070; --line: #D5D9DE; --bad: #B35900; --bad-bg: #F8E6D2; --calm: #5A6470; --calm-bg: #E8EAED; color-scheme: light;
+  --pc-or: #FF9F0A; --pc-wait: #B25000; --pc-waitb: #E08A2E; --pc-on-ink: #FFFFFF; --pc-on-blue: #FFFFFF; --pc-quiet: #5B6577; --pc-ph: #636E82; --pc-field: #F6F9FF; --pc-gb: #CFD6E2; --pc-gt: #39424F; --pc-hi: #FFF1D9; --pc-surf: #FFFFFF; --pc-or-rgb: 255 159 10; }
+:root[data-kt="teal"] { --good: #00695C; --good-bg: #D6EEE9; --accent: #00695C; --ring: #00695C; --ring-glow: rgb(0 105 92 / .6); --pc-blue: #00897B; --pc-label: #00695C; --pc-blue-rgb: 0 137 123; }
+:root[data-kt="graphite"] { --good: #3D4852; --good-bg: #E3E6E9; --accent: #3D4852; --ring: #3D4852; --ring-glow: rgb(61 72 82 / .6); --pc-blue: #5B6672; --pc-label: #3D4852; --pc-ink: #1B1F24; --pc-blue-rgb: 91 102 114; }
+:root[data-kt="hc"] { --bg: #fff; --panel: #fff; --ink: #000; --muted: #000; --line: #000; --good: #000; --good-bg: #fff; --calm: #000; --calm-bg: #fff; --accent: #000; --ring: #000; --ring-glow: rgb(0 0 0 / .6);
+  --pc-blue: #000; --pc-label: #000; --pc-ink: #000; --pc-quiet: #000; --pc-ph: #444; --pc-field: #fff; --pc-gb: #000; --pc-gt: #000; --pc-hi: #fff; --pc-wait: #8A3B00; --pc-waitb: #8A3B00; --pc-surf: #fff; --pc-blue-rgb: 0 0 0; }
+:root[data-kt="hc"] .btn, :root[data-kt="hc"] .pop, :root[data-kt="hc"] .bar { border-width: 2px; border-color: #000; } :root[data-kt="hc"] .pcbox textarea { border-width: 3px; }
+:root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #4A5563; --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
+  --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
+  --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620;
+  --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; }
 </style>
 
 <header class="bar" id="bar">
@@ -270,10 +290,10 @@ body.touring .toast { bottom: 84px; }
   <h1 id="appName">{{APP_NAME}}</h1>
   <span class="grow"></span>
   <button class="btn ghost ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L12.00 1.80 M12 12L16.04 4.41 M12 12L20.72 6.34 M12 12L20.99 11.69 M12 12L21.36 16.98 M12 12L16.57 19.04 M12 12L12.35 21.99 M12 12L7.54 20.05 M12 12L3.10 17.56 M12 12L3.21 12.31 M12 12L3.00 7.41 M12 12L7.02 4.03" fill="none" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
-  <button class="btn ghost ibtn" id="reqBtn" type="button" aria-expanded="false" aria-label="Requests" title="Requests" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7l1.8 1.8L9.5 5.5M12.5 7.5H20M4.5 16l1.8 1.8 3.2-3.3M12.5 16.5H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <button class="btn ghost ibtn" id="reqBtn" type="button" aria-expanded="false" aria-label="Requests" title="Requests" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.2l1.8 1.8 3.2-3.6M13 6.5h7M4 12.2l1.8 1.8 3.2-3.6M13 12.5h7M4 18.2l1.8 1.8 3.2-3.6M13 18.5h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
   <button class="btn ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
   <button class="btn ghost ibtn" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
-  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false">⚙<span class="badge" id="gdBadge" hidden>0</span></button>
+  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="gdBadge" hidden>0</span></button>
 </header>
 
 <main id="main">
@@ -306,6 +326,11 @@ body.touring .toast { bottom: 84px; }
     <button class="linkbtn" id="tsReset" type="button">Reset</button>
   </div>
   <div class="row"><label><input type="checkbox" id="lblChk" autocomplete="off"> Show word labels</label></div>
+  <fieldset class="look"><legend>Look</legend>
+    <div class="grp" role="group" aria-label="Text size" id="lookSize"></div>
+    <div class="grp" role="group" aria-label="Colors" id="lookTheme"></div>
+    <button class="linkbtn" id="lookReset" type="button">Reset look</button>
+  </fieldset>
   <div class="row"><label for="themeSel">Theme</label>
     <select id="themeSel" autocomplete="off"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
   </div>
@@ -454,6 +479,22 @@ function setupSettings() {
   $("themeSel").onchange = () => { theme = $("themeSel").value; applySettings(); };
   { const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
   $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
+  // Look: text size and colors for the kit's own UI. One key, applied before first paint by the script in the head.
+  const LOOK_SIZES = [["s", "Small"], ["m", "Medium"], ["l", "Large"], ["xl", "Extra large"]];
+  const LOOK_THEMES = [["blue", "Blue", "#0072B2"], ["teal", "Teal", "#00695C"], ["graphite", "Graphite", "#3D4852"], ["hc", "High contrast", "#000"], ["dark", "Dark", "#14181E"]];
+  let look = { size: "m", theme: "blue" };
+  try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); if (LOOK_SIZES.some((x) => x[0] === l.size)) look.size = l.size; if (LOOK_THEMES.some((x) => x[0] === l.theme)) look.theme = l.theme; } catch {}
+  function applyLook() {
+    document.documentElement.dataset.ks = look.size; document.documentElement.dataset.kt = look.theme;
+    try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}
+    for (const b of document.querySelectorAll("[data-ls]")) b.setAttribute("aria-pressed", String(b.dataset.ls === look.size));
+    for (const b of document.querySelectorAll("[data-lt]")) b.setAttribute("aria-pressed", String(b.dataset.lt === look.theme));
+    const g = document.getElementById("gearPop"); if (!g.hidden) g.style.left = Math.max(8, Math.min(parseFloat(g.style.left) || 0, innerWidth - g.offsetWidth - 8)) + "px"; // the popover grows with the text size: keep it on screen
+  }
+  for (const [k, name] of LOOK_SIZES) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = name; b.dataset.ls = k; $("lookSize").append(b); b.onclick = () => { look.size = k; applyLook(); }; }
+  for (const [k, name, c] of LOOK_THEMES) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.dataset.lt = k; const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = c; sw.style.color = c === "#14181E" ? "#E8ECF0" : c; b.append(sw, name); $("lookTheme").append(b); b.onclick = () => { look.theme = k; applyLook(); }; }
+  $("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };
+  applyLook();
   $("tourBtn").onclick = gdListOpen;
   $("guideBtn").onclick = () => { popToggle($("gearPop"), $("gearBtn"), false); gdGuideOpen(true); };
   if (location.hash.includes("dark")) theme = "dark"; // for preview screenshots
@@ -492,6 +533,7 @@ const GUIDE = [
   { id: "news", title: "What's new and this Guide", steps: [
     { sel: "#gearBtn", title: "Catch up", text: "⚙ › What's new lists every change you have not seen. The number on ⚙ counts them." },
     { sel: "#themeSel", title: "Your look", text: "Pick light, dark, or the system theme. The text size is above it.", needs: "settings" },
+    { sel: "#lookSize", title: "Look", text: "⚙ › Look sets the text size and the colors of the tools. Reset look undoes it.", needs: "settings" },
   ] },
 ];
 // Show it: a hidden part can need a panel open first. Each "on" opens it and returns a function that closes it again.
