@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 (2026-12-05)
+- **Comment on the tool itself.** Site Review has a new wrench button. Click it, then click any part of the review tool: the bar, a button, the Notes chip, a popover, or the comment box. The part gets a dashed orange outline and the words "Tool note". The comment box opens and names the part.
+- **Each tool note records the moment.** It saves which popovers were open, the text on the Notes chip, the window size, and the kit version.
+- **Tool notes stay apart from the site.** They never go to the change worker and they never change the kit. They sit in their own list, "Tool notes (N)".
+- **Copy for Claude.** The list has a Copy for Claude button. It copies the notes as plain text to paste into a chat. With full access it also adds them to `kit-notes.md` in the review folder. The list stays until you press "✕ Clear".
+- **One mode at a time.** Escape ends tool mode. Turning on Point turns tool mode off, and the other way round. In tool mode you cannot reach the site, so a link click does nothing.
+- **Tests.** One new check for each of these in `scripts/site_clicks.mjs`, each with a break.
+
 ## 0.5.5 (2026-12-05)
 - **The comment box grows.** It grows with your text up to 130 px, then scrolls. Before, it stayed one line in the desktop app, because that browser does not have the CSS rule the box used. Same fix in the app.
 - **App: an old error clears when you type.** Same fix as Site Review in 0.5.4.
