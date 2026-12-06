@@ -15,7 +15,7 @@ It is a local stdio server: the AI client starts it as a child process and talks
 | `whats_new(surface, title, text)` | 6 Confirm | Adds a What's new entry where the surface has a store for it. Else it returns `{supported: false}` and says where the entry goes. |
 | `read_state(surface)` | 7 Remember | Reads the state file (default `<project>/.kit/worker-state.md`). Call it first. |
 | `write_state(surface, text)` | 7 Remember | Rewrites the state file. More than 30 lines is refused, and the old file stays. Call it last. |
-| `wake(surface, message)` | Wake | ONE step: if the surface's worker runs, it types the message into it; else it starts the worker with the message and the state-file rules. The same code as the doorbell (`scripts/doorbell.py`). A worker that waits on a question gets nothing typed (`action: held`). |
+| `wake(surface, message)` | Wake | ONE step: if the surface's worker runs, it types the message into it; else it starts the worker with the message and the state-file rules. The same code as the doorbell (`scripts/doorbell.py`). A worker that waits on a question gets nothing typed (`action: held`). A message that starts with `-` is refused. |
 
 A failure comes back as a tool error with a plain sentence (`isError: true`), never as a crash. An unknown tool name is a JSON-RPC error (-32602).
 
@@ -87,6 +87,7 @@ ADAPTER = Kiosk
 - It writes only the files the config names: `changes.md`, the `ask/` folder, and the state file. `write_state` cannot write a path that the worker gives.
 - The TV adapter accepts only number ids and part keys of letters, digits, `:`, `.`, and `-`, because `tv_notes.py` puts them in a TV shell line.
 - stdout carries only JSON-RPC lines. Logs and stray prints go to stderr.
+- Keep `ask` waits shorter than the client's tool timeout. If the client closes the server during a wait, the answer stays unread and `answers` gives it later. If the client only cancels the call, the server does not see it (it does not act on `notifications/cancelled` yet): the wait goes on and takes the answer, so `answers` does not give it again. The answer stays in the question file in `ask/`.
 
 ## Check it
 ```

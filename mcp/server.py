@@ -15,6 +15,7 @@ import pathlib
 import re
 import sys
 import threading
+import time
 import traceback
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -195,6 +196,8 @@ def call_tool(config, name, a):
         return {"path": str(p), "lines": len(text.splitlines())}
     if name == "wake":
         msg = text_arg(a, "message", limit=2000)
+        if msg.lstrip().startswith("-"):
+            raise ToolError("message must not start with '-': the claude command would read it as an option.")
         claude = doorbell.find_claude()
         if not claude:
             raise ToolError("The claude command was not found on this computer.")
@@ -285,8 +288,9 @@ def main(argv=None):
             print(traceback.format_exc(), file=sys.stderr)
             if isinstance(m, dict) and m.get("id") is not None:
                 reply(m["id"], error={"code": -32603, "message": str(e)})
-    for t in CALLS:  # the client closed stdin: finish the open calls, so no answer is lost
-        t.join()
+    end = time.monotonic() + 5  # the client closed stdin: give quick calls time to answer, but not a long ask
+    for t in CALLS:
+        t.join(max(0.0, end - time.monotonic()))
 
 
 if __name__ == "__main__":

@@ -216,16 +216,18 @@ def run(patch=None):
               and surf["surfaces"][1]["adapter"] == "fire-tv"
               and all(set(s) == {"id", "name", "adapter", "agent", "worker"} for s in surf["surfaces"]))
 
-        def valid(notes):
-            return notes and all(not conformance.validate(n, conformance.schema("note.schema.json")) for n in notes)
+        def valid(notes, sid):
+            rules = [conformance.RULES[r]({"id": sid}, notes, []) for r in ("R3", "R4", "R5")]
+            return notes and not any(rules) and \
+                all(not conformance.validate(n, conformance.schema("note.schema.json")) for n in notes)
 
         wn, bad = c.call("collect_notes", {"surface": "test-site"})
         check("website collect gives the open ledger rows as valid protocol notes",
-              lambda: not bad and [n["id"] for n in wn["notes"]] == ["2", "3"] and valid(wn["notes"])
+              lambda: not bad and [n["id"] for n in wn["notes"]] == ["2", "3"] and valid(wn["notes"], "test-site")
               and [n["status"] for n in wn["notes"]] == ["working", "waiting"])
         tn, bad = c.call("collect_notes", {"surface": "Test TV"})
         check("TV collect reads the saved batch: valid notes, a group key gives 2 parts, a pipe in the text survives",
-              lambda: not bad and valid(tn["notes"]) and [n["id"] for n in tn["notes"]] == ["5", "6"]
+              lambda: not bad and valid(tn["notes"], "test-tv") and [n["id"] for n in tn["notes"]] == ["5", "6"]
               and [p["id"] for p in tn["notes"][0]["parts"]] == ["tile:com.example.video", "tile:com.example.music"]
               and tn["notes"][0]["text"] == "Make these | two tiles bigger"
               and tn["notes"][0]["created"].startswith("2025-12-05"))
@@ -324,6 +326,9 @@ def run(patch=None):
               lambda: not bad and w2.get("action") == "sent" and len(stub_calls("--bg")) == 1
               and "1 new note is waiting on Test TV." in rec.read_bytes().decode(errors="replace"))
 
+        _, bad = c.call("wake", {"surface": "test-tv", "message": "--dangerously-skip-permissions"})
+        check("a wake message that starts with '-' is refused, with no start",
+              lambda: bad and len(stub_calls("--bg")) == 1)
         e, bad = c.call("collect_notes", {"surface": "No such surface"})
         check(BREAKS["surface lookup"][1],
               lambda: bad and "No such surface" in json.dumps(e) and c.rpc("ping")["result"] == {})
@@ -345,7 +350,30 @@ def run(patch=None):
         return lines and all(json.loads(x).get("jsonrpc") == "2.0" for x in lines) and \
             not any(TOKEN in x for x in lines)
     check("stdout carries only JSON-RPC lines, and the token is in none of them", stdout_clean)
+    if not patch:
+        check("with no --config, the doorbell config gives the surfaces, and surfaces.json wins when both exist",
+              lambda: default_configs(tmp, env))
     return finish(checks, tmp)
+
+
+def default_configs(tmp, env):
+    door = tmp / ".config" / "artifact-app-kit" / "doorbell.json"
+    door.parent.mkdir(parents=True)
+    door.write_text(json.dumps({"surfaces": [{"name": "Door TV", "worker": "Door TV change", "project": str(tmp / "tv"),
+                                              "token": TOKEN, "allow": ["127.0.0.1"]}]}))
+
+    def ids():
+        c = Client([sys.executable, str(MCP / "server.py")], env)
+        try:
+            r, bad = c.call("list_surfaces")
+            return [] if bad else [x["id"] for x in r["surfaces"]]
+        finally:
+            c.close()
+    first = ids()
+    own = tmp / ".config" / "ai-feedback-loops" / "surfaces.json"
+    own.parent.mkdir(parents=True)
+    own.write_text(json.dumps({"surfaces": [{"name": "Own site", "worker": "Own site change", "project": str(tmp / "site")}]}))
+    return first == ["door-tv"] and ids() == ["own-site"]
 
 
 def finish(checks, tmp):
