@@ -8,7 +8,9 @@ The kit has two uses:
 - **Build an app** that changes itself (the sections below).
 - **Review a website.** A private Site Review artifact shows copies of every page of a static site. You point at any part of any page, and one worker changes the site. See [Review a website](#review-a-website).
 
-![Point at a part of a page and write what should change](docs/images/point-and-comment.png)
+![Point at a part, type the change, send it](docs/images/loop.gif)
+
+![Drag across three cards to comment on all of them at once](docs/images/group-select.png)
 
 ## The loop (60 seconds)
 1. **Point and comment.** Click the Claude spark button ("Point and comment"), then click a part of the app, drag a frame over several parts, or Shift-click a group. A click gives the part a dashed outline and a pin; a drag gives each part a select box with eight handles. A dark pill counts the parts ("1 part", "Group of 2", "4 selected"), and the comment box header names the part in plain words ("coin", "3 buttons"), not code. Send shows "◐ SENT" for about a second, the pin keeps a ◐ until the change is DONE, and then a tilted "✔ DONE" stamp lands on the changed part. The top bar shows icons only (starburst, ?, notes chip, checklist, gear); every icon has its words in its tooltip and aria-label, and Settings > Show word labels puts the words beside them. Write a note and click **Send**, or press Command+Enter (Ctrl+Enter on Windows and Linux). Plain Enter makes a new line.
@@ -37,7 +39,13 @@ Use the same loop on a whole static website, not only on an app.
 4. You run `claude` once in the site's folder (to trust it; `make` prints the folder), install the artifact as an app, and allow full access. Then pick a page, point at parts, write a note, and click Send.
 5. One worker named "<site name> change" works in the site's folder. It records each note in `changes.md`, edits in a git worktree, runs the site's checks, and deploys as the folder's docs say. With full access, the page reads the site from your Mac, so each change shows at once and no republish turns full access off.
 
-![A sent note waits 20 seconds, so you can add more, then goes to Claude](docs/images/note-waits.png)
+![Notes wait 20 seconds in a list you can edit, then go to Claude together](docs/images/notes-list.png)
+
+When Claude needs a decision, it asks in the page and points at the part:
+
+![Claude asks a question about a part, with two choices](docs/images/claude-asks.png)
+
+<img src="docs/images/phone.png" width="260" alt="The same tools at phone width">
 
 **Comment on the tool itself.** Click the wrench on the bar to switch from the page to the tool. Then point at a part of the tool (the bar, a button, the notes chip, the comment box) and write a tool note. Each note records the part, what was open, the window size, and the kit version. Tool notes stay in their own list. They never go to the site's worker and never change the tool while you use it. Click "Tool notes", then "Copy for Claude", and paste them into a Claude chat. With full access they are also saved to `kit-notes.md` in the review folder. Press Esc or click the wrench again to stop. Only the Site Review page has the wrench now.
 
