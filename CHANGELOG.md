@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0 (2026-12-06)
+- **Settings is a real control panel.** Both pages now have five sections: Text, Buttons, Color, Layout, and Behavior.
+  - Text: the px number with − and +, a slider, and 4 presets.
+  - Buttons: a style row (Soft pill, Outline, Filled, Square, Ghost), sliders for button size and roundness, and switches for word labels and shadows.
+  - Color: the 5 named themes and a custom accent color.
+  - Layout: sliders for spacing and bar height.
+  - Behavior: switches for motion and high contrast outlines, and the AI agent row.
+- Each change shows at once and is kept. A selected item shows "✔", and each switch says On or Off in words. Reset look returns all to the defaults. Old saved looks still load.
+- Only the kit's own bar and panels change. The app's or site's content keeps its colors.
+
 ## 0.13.0 (2026-12-06)
 - **The intent.md system.** A new skill `intent` keeps each project in scope as the person builds. The root `intent.md` holds the scope of the whole app or site: purpose, audience, in scope, out of scope, constraints, how we will know it works, and a change log. A bigger change gets `intent/<date>-<name>/` with `intent.md`, `spec.md` (numbered requirements), and `plan.md` (files, order, risks, proof). Each file has a `Status: draft|accepted|done|closed.` line in its first 3 lines.
 - **A scope check in the worker loop.** The `app-change-worker` and `site-review` skills tell the worker to read `intent.md` before each change. In scope and small: build it, with no extra gate. Out of scope, or it changes a constraint: ask ONE question in the app ("Add it to the scope", "Do it once, keep scope", "Skip it"). Big change: write the intent, spec, and plan, and ask for the person's go in the app before building. A separate reviewer agent reads the diff against the spec before release, where the agent can start one.

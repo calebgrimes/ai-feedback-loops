@@ -49,7 +49,7 @@ button { cursor: pointer; }
 [hidden] { display: none !important; }
 
 /* Top bar. It is also the window's drag area; its controls are not. */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); app-region: drag; -webkit-app-region: drag; min-height: 52px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--kd, 1)) calc(10px * var(--kd, 1)); padding: calc(10px * var(--kp, 1)) 16px; border-bottom: 1px solid var(--line); background: var(--panel); app-region: drag; -webkit-app-region: drag; min-height: calc(52px * var(--kp, 1)); }
 .bar.inset { padding-left: 84px; } /* room for the macOS window buttons of the installed artifact */
 .bar h1 { font-size: 1.05rem; font-weight: 600; margin: 0 8px 0 0; white-space: nowrap; }
 .bar .grow { flex: 1; }
@@ -59,7 +59,7 @@ button { cursor: pointer; }
 .btn.ghost:hover { border-color: var(--ink); }
 .btn[aria-pressed="true"] { background: var(--good-bg); color: var(--ink); border-color: var(--good); }
 .btn:disabled { opacity: .45; cursor: default; }
-.icon .ic { width: calc(20px * var(--ks)); height: calc(20px * var(--ks)); }
+.icon .ic { width: calc(20px * var(--ks) * var(--kb, 1)); height: calc(20px * var(--ks) * var(--kb, 1)); }
 .icon { width: calc(32px * var(--ks)); height: calc(32px * var(--ks)); padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 1rem; position: relative; }
 .linkbtn { background: none; border: 0; padding: 2px 4px; color: var(--accent); text-decoration: underline; font-size: .85rem; }
 .badge { display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--bg); font: 700 calc(11px * var(--ks))/calc(18px * var(--ks)) var(--font); text-align: center; pointer-events: none; }
@@ -107,9 +107,9 @@ dialog h3 { margin-top: 0; }
 .acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
 .code { font: .78rem/1.4 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0; white-space: pre-wrap; word-break: break-all; user-select: all; }
 
-/* The top bar shows icons, not words. aria-label and title carry the words; Settings > Show word labels adds them beside each icon. */
+/* The top bar shows icons, not words. aria-label and title carry the words; Settings > Word labels on buttons adds them beside each icon. */
 .ibtn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; }
-.ibtn .ic { width: calc(20px * var(--ks)); height: calc(20px * var(--ks)); flex: none; }
+.ibtn .ic { width: calc(20px * var(--ks) * var(--kb, 1)); height: calc(20px * var(--ks) * var(--kb, 1)); flex: none; }
 .ibtn .qm { font: 800 calc(17px * var(--ks))/1 var(--font); }
 .lb { display: none; }
 body.labels .lb { display: inline; }
@@ -118,7 +118,10 @@ body.labels .lb { display: inline; }
 body.pointing, body.pointing * { cursor: crosshair !important; }
 body.pointing .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
 body.pointing { user-select: none; -webkit-user-select: none; }
-#pointBtn, #reqBtn, #gearBtn, #toolBtn { background: var(--pc-surf, var(--bg)); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(16 24 40 / .06), 0 2px 8px rgb(16 24 40 / .08); justify-content: center; min-width: calc(38px * var(--ks)); min-height: calc(38px * var(--ks)); }
+#pointBtn, #reqBtn, #gearBtn, #toolBtn { background: var(--kbg, var(--pc-surf, var(--bg))); color: var(--kfg, var(--ink)); border: var(--kbd, 1px solid var(--line)); box-shadow: var(--ksh, 0 1px 2px rgb(16 24 40 / .06), 0 2px 8px rgb(16 24 40 / .08)); justify-content: center; min-width: calc(38px * var(--ks) * var(--kb, 1)); min-height: calc(38px * var(--ks) * var(--kb, 1)); }
+#gearBtn { width: calc(38px * var(--ks) * var(--kb, 1)); height: calc(38px * var(--ks) * var(--kb, 1)); }
+#askBtn { background: var(--kbg, transparent); color: var(--kfg, var(--ink)); border: var(--kbd, 1px solid var(--line)); box-shadow: var(--ksh, none); }
+.bar .btn { border-radius: var(--kr, var(--krs, 999px)); }
 #pointBtn[aria-pressed="true"] .ic path { stroke: #fff; } #pointBtn .ic path.f { stroke: none; } #pointBtn[aria-pressed="true"] .ic path.f { fill: #fff; }
 #pointBtn[aria-pressed="true"] { background: var(--pc-label); border-color: var(--pc-label); color: var(--pc-on-blue); font-weight: 700; }
 /* the hover hint */
@@ -274,7 +277,6 @@ body.touring .toast { bottom: 84px; }
 /* The text size is a number (px, 10 to 24). --ks = the number / 15; the script sets it on the root (and the script in the head, before first paint). */
 .look .ptrow { align-items: center; } .look .ptb { width: calc(30px * var(--ks)); padding: 4px 0; text-align: center; }
 .look .pti { width: 3.6em; text-align: center; border: 1px solid var(--line); border-radius: 999px; padding: 3px 6px; background: var(--panel); color: var(--ink); -moz-appearance: textfield; appearance: textfield; } .look .pti::-webkit-inner-spin-button, .look .pti::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.look { border: 0; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; } .look legend { padding: 0; font-weight: 700; }
 .look .grp { display: flex; flex-wrap: wrap; gap: 6px; } .look .btn { padding: 4px 10px; }
 .look .agl { font-weight: 700; align-self: center; margin-right: 2px; } .look .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; margin-right: 6px; vertical-align: -2px; }
 /* the light themes stand alone: they set their own light base, so a dark system theme cannot mix in */
@@ -289,6 +291,39 @@ body.touring .toast { bottom: 84px; }
   --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
   --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620;
   --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; }
+/* Controls (0.12): switches, joined button rows, sliders and a color picker. Each one changes only the kit's own bar and popovers, never the site or the app. */
+#gearPop{width:min(calc(400px*var(--ks)),calc(100vw - 16px));max-width:none;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}
+.look{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:0}
+.look .ks{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.look .ks:first-child{border-top:0;padding-top:2px}
+.look .ks h4{margin:0;font-size:1.05em;font-weight:700;color:var(--ink)}
+.look .kc{display:flex;flex-direction:column;gap:4px}.look .kc .agl{align-self:flex-start}
+.look .kr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.look .kr .agl{flex:0 1 7.6em;min-width:0;margin:0}
+.look .kr input[type=range]{flex:1 1 6em;min-width:0;accent-color:var(--accent);margin:0}
+.look .kr output{min-width:3.4em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.look .kacc output{text-align:left;min-width:0;flex:1}
+.look input[type=color]{width:calc(40px*var(--ks));height:calc(28px*var(--ks));padding:0;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer}
+.look .seg{display:flex;flex-wrap:wrap}.look .seg .btn{flex:1 1 auto;border-radius:0;margin:0 -1px -1px 0;padding:4px 8px;text-align:center;white-space:nowrap}
+.look .seg .btn:first-child{border-radius:999px 0 0 999px}.look .seg .btn:last-child{border-radius:0 999px 999px 0;margin-right:0}
+.look .btn[aria-pressed="true"]::before{content:"✔ "}
+.look .btn[aria-pressed="true"]{position:relative;z-index:1}
+.look .tg{display:flex;align-items:center;gap:8px;position:relative;cursor:pointer;min-height:calc(26px*var(--ks))}
+.look .tg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.look .trk{flex:none;box-sizing:border-box;width:2.7em;height:1.5em;border-radius:999px;border:2px solid var(--ink);position:relative;transition:background-color .15s,border-color .15s}
+.look .trk::after{content:"";position:absolute;top:50%;left:.18em;width:.9em;height:.9em;margin-top:-.45em;border-radius:50%;background:var(--ink);transition:left .15s,background-color .15s}
+.look .tg input:checked+.trk{background:var(--accent);border-color:var(--accent)}.look .tg input:checked+.trk::after{left:1.3em;background:var(--pc-on-blue)}
+.look .tg input:focus-visible+.trk{outline:2px solid var(--good);outline-offset:2px}
+.look .tl{flex:1}.look .tv{font-weight:700;min-width:2.2em;text-align:right}.look .tv::after{content:"Off"}.look .tg input:checked~.tv::after{content:"On"}
+.bar .btn{transition:background-color .15s,border-color .15s,box-shadow .15s}
+:root[data-kb="outline"]{--kbg:transparent;--kbd:2px solid var(--ink);--ksh:none}
+:root[data-kb="filled"]{--kbg:var(--ink);--kbd:1px solid var(--ink);--ksh:none;--kfg:var(--bg)}
+:root[data-kb="filled"] .bar .btn{color:var(--bg)}
+:root[data-kb="square"]{--krs:0px}
+:root[data-kb="ghost"]{--kbg:transparent;--kbd:1px solid transparent;--ksh:none}
+:root[data-kh="0"]{--ksh:none}
+:root[data-ko="1"]{--kbd:2px solid var(--ink)}
+:root[data-ko="1"] #gearPop .btn,:root[data-ko="1"] #gearPop .pti,:root[data-ko="1"] #gearPop input[type=color],:root[data-ko="1"] .bar select{border:2px solid var(--ink)}
+:root[data-ko="1"] :is(.bar,.pop) :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:root[data-km="0"] :is(.bar,.pop,.bar *,.pop *,#gdRing,#gdRipple,.claude-mark,.pcout,.pcout .dash,.selbox,.pin,.pcstamp,.bump,#claude-cursor){transition:none!important;animation:none!important}
 </style>
 
 <header class="bar" id="bar">
@@ -329,22 +364,42 @@ body.touring .toast { bottom: 84px; }
 <!-- Settings (gear) -->
 <div class="pop" id="gearPop" role="dialog" aria-label="Settings" hidden>
   <h3>Settings</h3>
-  <div class="row"><span>App zoom</span>
-    <button class="btn ghost icon" id="tsDown" type="button" aria-label="Zoom out">−</button>
-    <span id="tsVal">100%</span>
-    <button class="btn ghost icon" id="tsUp" type="button" aria-label="Zoom in">+</button>
-    <button class="linkbtn" id="tsReset" type="button">Reset</button>
-  </div>
-  <div class="row"><label><input type="checkbox" id="lblChk" autocomplete="off"> Show word labels</label></div>
-  <fieldset class="look"><legend>Look</legend>
-    <div class="grp ptrow" role="group" aria-label="Text size in pixels"><span class="agl">Text size</span><button class="btn ghost ptb" id="lookPtDn" type="button" aria-label="Smaller text">−</button><input class="pti" id="lookPt" type="number" min="10" max="24" step="1" inputmode="numeric" aria-label="Text size in pixels" autocomplete="off"><span>px</span><button class="btn ghost ptb" id="lookPtUp" type="button" aria-label="Larger text">+</button></div>
-    <div class="grp" role="group" aria-label="Text size presets" id="lookSize"></div>
-    <div class="grp" role="group" aria-label="Colors" id="lookTheme"></div>
-    <div class="grp" role="group" aria-label="AI" id="lookAgent"><span class="agl">AI</span></div>
+  <div class="look" role="group" aria-label="Look and behavior">
+    <section class="ks" aria-labelledby="khText"><h4 id="khText">Text</h4>
+      <div class="row"><span class="agl">App zoom</span>
+        <button class="btn ghost icon" id="tsDown" type="button" aria-label="Zoom out">−</button>
+        <span id="tsVal">100%</span>
+        <button class="btn ghost icon" id="tsUp" type="button" aria-label="Zoom in">+</button>
+        <button class="linkbtn" id="tsReset" type="button">Reset</button>
+      </div>
+      <div class="grp ptrow" role="group" aria-label="Text size in pixels"><span class="agl">Text size</span><button class="btn ghost ptb" id="lookPtDn" type="button" aria-label="Smaller text">−</button><input class="pti" id="lookPt" type="number" min="10" max="24" step="1" inputmode="numeric" aria-label="Text size in pixels" autocomplete="off"><span>px</span><button class="btn ghost ptb" id="lookPtUp" type="button" aria-label="Larger text">+</button></div>
+      <div class="kr"><input type="range" id="lookPtR" min="10" max="24" step="1" aria-label="Text size slider" autocomplete="off"><output id="lookPtV" for="lookPtR">13 px</output></div>
+      <div class="seg" role="group" aria-label="Text size presets" id="lookSize"></div>
+    </section>
+    <section class="ks" aria-labelledby="khButtons"><h4 id="khButtons">Buttons</h4>
+      <div class="kc"><span class="agl">Button style</span><div class="seg" role="group" aria-label="Button style" id="lookStyle"></div></div>
+      <div class="kr"><span class="agl">Button size</span><input type="range" id="kbSize" min="80" max="140" step="5" aria-label="Button size" autocomplete="off"><output id="kbSizeV" for="kbSize">100%</output></div>
+      <div class="kr"><span class="agl">Roundness</span><input type="range" id="kRound" min="0" max="100" step="5" aria-label="Corner roundness, 0 is square, 100 is a full pill" autocomplete="off"><output id="kRoundV" for="kRound">100</output></div>
+      <label class="tg"><input type="checkbox" role="switch" id="lblChk" aria-label="Word labels on buttons" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Word labels on buttons</span><span class="tv" aria-hidden="true"></span></label>
+      <label class="tg"><input type="checkbox" role="switch" id="kShadow" aria-label="Shadows" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Shadows</span><span class="tv" aria-hidden="true"></span></label>
+    </section>
+    <section class="ks" aria-labelledby="khColor"><h4 id="khColor">Color</h4>
+      <div class="grp" role="group" aria-label="Color themes" id="lookTheme"></div>
+      <div class="row"><label class="agl" for="themeSel">Light or dark</label>
+        <select id="themeSel" autocomplete="off"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+      </div>
+      <div class="kr kacc"><span class="agl">Accent color</span><input type="color" id="kAccent" aria-label="Custom accent color" value="#0072b2" autocomplete="off"><output id="kAccentV" for="kAccent">Theme color</output><button class="linkbtn" id="kAccentOff" type="button">Use theme color</button></div>
+    </section>
+    <section class="ks" aria-labelledby="khLayout"><h4 id="khLayout">Layout</h4>
+      <div class="kr"><span class="agl">Spacing</span><input type="range" id="kSpace" min="50" max="150" step="5" aria-label="Spacing between bar buttons" autocomplete="off"><output id="kSpaceV" for="kSpace">100%</output></div>
+      <div class="kr"><span class="agl">Bar height</span><input type="range" id="kBar" min="50" max="200" step="10" aria-label="Bar height" autocomplete="off"><output id="kBarV" for="kBar">100%</output></div>
+    </section>
+    <section class="ks" aria-labelledby="khBehavior"><h4 id="khBehavior">Behavior</h4>
+      <label class="tg"><input type="checkbox" role="switch" id="kMotion" aria-label="Motion and animations" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Motion and animations</span><span class="tv" aria-hidden="true"></span></label>
+      <label class="tg"><input type="checkbox" role="switch" id="kOutline" aria-label="High contrast outlines" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">High contrast outlines</span><span class="tv" aria-hidden="true"></span></label>
+      <div class="kc"><span class="agl">AI agent</span><div class="seg" role="group" aria-label="AI agent" id="lookAgent"></div></div>
+    </section>
     <button class="linkbtn" id="lookReset" type="button">Reset look</button>
-  </fieldset>
-  <div class="row"><label for="themeSel">Theme</label>
-    <select id="themeSel" autocomplete="off"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
   </div>
   <div class="row"><button class="linkbtn" id="tourBtn" type="button">What's new…</button>
     <button class="linkbtn" id="guideBtn" type="button">Guide (?)</button>
@@ -475,9 +530,11 @@ function applySettings() {
   $("tsVal").textContent = Math.round(scale * 100) + "%"; $("themeSel").value = theme;
   save("scale", scale); save("theme", theme);
 }
+function fitGear() { const g = document.getElementById("gearPop"); g.style.maxHeight = Math.max(160, innerHeight - g.getBoundingClientRect().top - 12) + "px"; } // the panel scrolls inside itself when it is taller than the window
+addEventListener("resize", () => { if (!document.getElementById("gearPop").hidden) fitGear(); });
 function popToggle(pop, btn, on) {
   pop.hidden = !on; btn?.setAttribute("aria-expanded", String(on));
-  if (on && btn) { pop.style.left = "8px"; const r = btn.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.left = Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)) + "px"; }
+  if (on && btn) { pop.style.left = "8px"; const r = btn.getBoundingClientRect(); pop.style.top = r.bottom + 8 + "px"; pop.style.left = Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)) + "px"; if (pop.id === "gearPop") fitGear(); }
 }
 function setupPops() {
   const pairs = [["gearPop", "gearBtn"], ["qPop", "qSend"], ["reqPop", "reqBtn"]];
@@ -492,26 +549,54 @@ function setupSettings() {
   $("themeSel").onchange = () => { theme = $("themeSel").value; applySettings(); };
   { const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
   $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
-  // Look: text size and colors for the kit's own UI. One key, applied before first paint by the script in the head.
+  // Look: text size, buttons, color, layout and behavior for the kit's own UI. One key (kit.look); the head script applies the text size and theme before first paint.
   const LOOK_SIZES = [["s", "Small", 13], ["m", "Medium", 15], ["l", "Large", 18], ["xl", "Extra large", 21]]; // the preset buttons set the number (px)
   const LOOK_THEMES = [["blue", "Blue", "#0072B2"], ["teal", "Teal", "#00695C"], ["graphite", "Graphite", "#3D4852"], ["hc", "High contrast", "#000"], ["dark", "Dark", "#14181E"]];
-  const PT_MIN = 10, PT_MAX = 24, clampPt = (n) => Math.min(PT_MAX, Math.max(PT_MIN, Math.round(n)));
-  let look = { size: "s", pt: 13, theme: "blue" }; // no saved choice = Small
-  try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt)) && l.pt !== null && l.pt !== "") look.pt = clampPt(Number(l.pt)); else if (pr) look.pt = pr[2]; if (LOOK_THEMES.some((x) => x[0] === l.theme)) look.theme = l.theme; } catch {}
+  const LOOK_STYLES = [["soft", "Soft pill"], ["outline", "Outline"], ["filled", "Filled"], ["square", "Square"], ["ghost", "Ghost"]];
+  const LOOK_RANGE = { kb: [80, 140], round: [0, 100], kd: [50, 150], kp: [50, 200] }; // button size %, roundness, spacing %, bar height %
+  const PT_MIN = 10, PT_MAX = 24, clampPt = (n) => Math.min(PT_MAX, Math.max(PT_MIN, Math.round(n))), inR = (k, v) => Math.min(LOOK_RANGE[k][1], Math.max(LOOK_RANGE[k][0], Math.round(Number(v))));
+  const LOOK_DEF = { size: "s", pt: 13, theme: "blue", style: "soft", kb: 100, round: null, kd: 100, kp: 100, accent: "", shadow: true, motion: true, outline: false };
+  let look = { ...LOOK_DEF }; // no saved choice = Small, Blue, Soft pill
+  try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt)) && l.pt !== null && l.pt !== "") look.pt = clampPt(Number(l.pt)); else if (pr) look.pt = pr[2]; if (LOOK_THEMES.some((x) => x[0] === l.theme)) look.theme = l.theme;
+    if (LOOK_STYLES.some((x) => x[0] === l.style)) look.style = l.style; // an older saved look has none of the new keys: they keep their defaults
+    for (const k of Object.keys(LOOK_RANGE)) if (l[k] != null && l[k] !== "" && Number.isFinite(Number(l[k]))) look[k] = inR(k, l[k]);
+    if (/^#[0-9a-f]{6}$/i.test(l.accent)) look.accent = l.accent.toLowerCase(); look.shadow = l.shadow !== false; look.motion = l.motion !== false; look.outline = l.outline === true; } catch {}
+  const ACCENT_VARS = ["--accent", "--good", "--pc-blue", "--pc-label", "--ring"]; // the custom accent sets these on the root: the app's own palette is declared again below the root, so it never changes
   function applyLook() {
     look.pt = clampPt(look.pt); look.size = LOOK_SIZES.find((x) => x[2] === look.pt)?.[0] || "c";
+    const r = document.documentElement, S = r.style;
     document.documentElement.style.setProperty("--ks", String(look.pt / 15)); document.documentElement.dataset.ks = look.size; document.documentElement.dataset.kt = look.theme;
+    r.dataset.kb = look.style; r.dataset.kh = look.shadow ? "1" : "0"; r.dataset.km = look.motion ? "1" : "0"; r.dataset.ko = look.outline ? "1" : "0";
+    S.setProperty("--kb", String(look.kb / 100)); S.setProperty("--kd", String(look.kd / 100)); S.setProperty("--kp", String(look.kp / 100));
+    if (look.round == null) S.removeProperty("--kr"); else S.setProperty("--kr", look.round >= 100 ? "999px" : look.round * 0.25 + "px");
+    if (look.accent) {
+      const n = parseInt(look.accent.slice(1), 16), R = n >> 16, G = (n >> 8) & 255, Bl = n & 255, on = (0.2126 * R + 0.7152 * G + 0.0722 * Bl) / 255 > 0.55 ? "#000" : "#fff";
+      for (const v of ACCENT_VARS) S.setProperty(v, look.accent);
+      S.setProperty("--pc-blue-rgb", `${R} ${G} ${Bl}`); S.setProperty("--ring-glow", `rgb(${R} ${G} ${Bl} / .6)`); S.setProperty("--good-bg", `color-mix(in srgb, ${look.accent} 16%, var(--panel))`); S.setProperty("--kon", on); S.setProperty("--pc-on-blue", on); r.dataset.kc = "1";
+    } else { for (const v of [...ACCENT_VARS, "--pc-blue-rgb", "--ring-glow", "--good-bg", "--kon", "--pc-on-blue"]) S.removeProperty(v); delete r.dataset.kc; }
     try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}
-    $("lookPt").value = String(look.pt);
+    $("lookPt").value = String(look.pt); $("lookPtR").value = String(look.pt); $("lookPtV").textContent = look.pt + " px";
     for (const b of document.querySelectorAll("[data-ls]")) b.setAttribute("aria-pressed", String(b.dataset.ls === look.size));
     for (const b of document.querySelectorAll("[data-lt]")) b.setAttribute("aria-pressed", String(b.dataset.lt === look.theme));
-    const g = document.getElementById("gearPop"); if (!g.hidden) g.style.left = Math.max(8, Math.min(parseFloat(g.style.left) || 0, innerWidth - g.offsetWidth - 8)) + "px"; // the popover grows with the text size: keep it on screen
+    for (const b of document.querySelectorAll("[data-lb]")) b.setAttribute("aria-pressed", String(b.dataset.lb === look.style));
+    const rd = look.round == null ? (look.style === "square" ? 0 : 100) : look.round;
+    for (const [id, v, u] of [["kbSize", look.kb, "%"], ["kRound", rd, ""], ["kSpace", look.kd, "%"], ["kBar", look.kp, "%"]]) { $(id).value = String(v); $(id + "V").textContent = v + u; }
+    for (const [id, v] of [["kShadow", look.shadow], ["kMotion", look.motion], ["kOutline", look.outline]]) $(id).checked = v;
+    const th = getComputedStyle(r).getPropertyValue("--accent").trim(); const a = look.accent || (/^#[0-9a-f]{6}$/i.test(th) ? th.toLowerCase() : "#0072b2");
+    if ($("kAccent").value !== a) $("kAccent").value = a; $("kAccentV").textContent = look.accent || "Theme color"; $("kAccentOff").hidden = !look.accent;
+    const g = document.getElementById("gearPop"); if (!g.hidden) { g.style.top = document.getElementById("gearBtn").getBoundingClientRect().bottom + 8 + "px"; g.style.left = Math.max(8, Math.min(parseFloat(g.style.left) || 0, innerWidth - g.offsetWidth - 8)) + "px"; fitGear(); } // the popover grows with the text size: keep it on screen
   }
-  for (const [k, name, pt] of LOOK_SIZES) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = name; b.dataset.ls = k; $("lookSize").append(b); b.onclick = () => { look.pt = pt; applyLook(); }; }
+  const BTN_CLASS = "btn ghost";
+  for (const [k, name, pt] of LOOK_SIZES) { const b = document.createElement("button"); b.className = BTN_CLASS; b.type = "button"; b.textContent = name; b.dataset.ls = k; $("lookSize").append(b); b.onclick = () => { look.pt = pt; applyLook(); }; }
+  for (const [k, name] of LOOK_STYLES) { const b = document.createElement("button"); b.className = BTN_CLASS; b.type = "button"; b.textContent = name; b.dataset.lb = k; $("lookStyle").append(b); b.onclick = () => { look.style = k; look.round = null; applyLook(); }; } // a new style shows its own corners: the roundness slider starts over
   $("lookPtDn").onclick = () => { look.pt -= 1; applyLook(); }; $("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };
   $("lookPt").onchange = () => { const n = Number($("lookPt").value); if ($("lookPt").value.trim() !== "" && Number.isFinite(n)) look.pt = n; applyLook(); }; // a typed value is clamped; an empty or bad one goes back to the old number
-  for (const [k, name, c] of LOOK_THEMES) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.dataset.lt = k; const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = c; sw.style.color = c === "#14181E" ? "#E8ECF0" : c; b.append(sw, name); $("lookTheme").append(b); b.onclick = () => { look.theme = k; applyLook(); }; }
-  $("lookReset").onclick = () => { look = { size: "s", pt: 13, theme: "blue" }; applyLook(); };
+  $("lookPtR").oninput = () => { look.pt = Number($("lookPtR").value); applyLook(); };
+  for (const [id, k] of [["kbSize", "kb"], ["kRound", "round"], ["kSpace", "kd"], ["kBar", "kp"]]) $(id).oninput = () => { look[k] = inR(k, $(id).value); applyLook(); };
+  for (const [id, k] of [["kShadow", "shadow"], ["kMotion", "motion"], ["kOutline", "outline"]]) $(id).onchange = () => { look[k] = $(id).checked; applyLook(); };
+  $("kAccent").oninput = () => { look.accent = $("kAccent").value.toLowerCase(); applyLook(); }; $("kAccentOff").onclick = () => { look.accent = ""; applyLook(); };
+  for (const [k, name, c] of LOOK_THEMES) { const b = document.createElement("button"); b.className = BTN_CLASS; b.type = "button"; b.dataset.lt = k; const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = c; sw.style.color = c === "#14181E" ? "#E8ECF0" : c; b.append(sw, name); $("lookTheme").append(b); b.onclick = () => { look.theme = k; applyLook(); }; }
+  $("lookReset").onclick = () => { look = { ...LOOK_DEF }; $("lblChk").checked = false; $("lblChk").onchange(); applyLook(); }; // back to Small, Blue, Soft pill, every control at its start
   applyLook();
   for (const [k, name] of AGENTS) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = name; b.dataset.ag = k; $("lookAgent").append(b); b.onclick = () => setAgent(k); }
   paintMark();
@@ -553,7 +638,7 @@ const GUIDE = [
   { id: "news", title: "What's new and this Guide", steps: [
     { sel: "#gearBtn", title: "Catch up", text: "⚙ › What's new lists every change you have not seen. The number on ⚙ counts them." },
     { sel: "#themeSel", title: "Your look", text: "Pick light, dark, or the system theme. The text size is above it.", needs: "settings" },
-    { sel: "#lookSize", title: "Look", text: "⚙ › Look sets the text size and the colors of the tools. Reset look undoes it.", needs: "settings" },
+    { sel: "#lookSize", title: "Look", text: "⚙ sets the text size, button style, colors, layout, and motion of the tools. Reset look undoes it.", needs: "settings" },
   ] },
 ];
 // Show it: a hidden part can need a panel open first. Each "on" opens it and returns a function that closes it again.
