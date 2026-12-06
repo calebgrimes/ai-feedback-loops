@@ -1,5 +1,5 @@
 # Intent: ai-feedback-loops (the plugin)
-Status: draft.
+Status: accepted.
 Written 2026-12-06.
 
 ## Purpose
@@ -43,8 +43,9 @@ People who build an app, a website, or a screen with an AI worker, and the AI wo
 - A real-world check: a note from a real surface reaches a worker, the worker makes the change, and the surface shows DONE, with no help from the person after the note.
 
 ## Open questions
-- The owner has not yet accepted this root intent.
+None.
 
 ## Change log
 - 2026-12-06: written (draft) from README.md.
 - 2026-12-06: the owner asked for four additions: purpose (any agent, the loop grows), in scope (Grow, design cues, adapter library, forks, auto update), out of scope (no general builder), and a real-world check.
+- 2026-12-06: the owner accepted this intent in chat ("yes").
