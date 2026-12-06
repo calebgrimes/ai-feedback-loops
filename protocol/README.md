@@ -8,7 +8,7 @@ Files in this folder:
 - `README.md`: this file. The stages, the channels, and where the surfaces differ.
 - `surface-contract.md`: what an adapter MUST, SHOULD, and MAY do.
 - `part.schema.json`, `note.schema.json`, `ask.schema.json`, `surface.schema.json`: the data (JSON Schema 2020-12).
-- `conformance.py`: checks an adapter's sample files against the schemas and rules R1 to R6.
+- `conformance.py`: checks an adapter's sample files against the schemas and rules R1 to R7. See also [docs/help-wanted-agents.md](../docs/help-wanted-agents.md): a note for the first person who runs the loop with Codex or Gemini.
 - `examples/`: one sample set for each of the three surfaces, with a README that maps what the surface stores today.
 
 The key words MUST, SHOULD, and MAY have their usual meaning (RFC 2119).

@@ -255,20 +255,63 @@ class Bell:
                     self.log("-", "error", f"{name}: {type(e).__name__}: {e}"[:300])
 
     def act(self, s, n):
-        if not self.claude:
+        if not self.claude and agent_id(s) == "claude":
             self.log("-", "error", f"{s['name']}: the claude command was not found")
             return
         text = f"{n} new note{'s are' if n != 1 else ' is'} waiting on {s['name']}. Collect them as your brief says."
         action, detail = wake_worker(self.claude, s, text, brief(s, n))
         msg = {"held": f"worker {detail} waits on a question; nothing typed", "sent": f"message to worker {detail} ({n} notes)",
-               "unreached": f"could not reach worker {detail} ({n} notes)", "started": f"worker {detail} ({n} notes)"}
+               "unreached": f"could not reach worker {detail} ({n} notes)", "running": f"agent {detail} runs; no second start ({n} notes)",
+               "started": f"worker {detail} ({n} notes)"}
         self.log("-", "error" if action in ("unreached", "error") else action, f"{s['name']}: " + msg.get(action, detail))
+
+
+def agent_id(s):
+    a = s.get("agent")
+    return (a.get("id") if isinstance(a, dict) else a) or "claude"
+
+
+def agent_running(pidfile):
+    """True if the pid in the file is a live process. shortcut: a reused pid reads as running; upgrade if that bites."""
+    try:
+        os.kill(int(pathlib.Path(pidfile).read_text().strip()), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def wake_other(s, start_brief):
+    """An agent that is not claude has no attach: start it once from agent.start (an argv list with {brief}), detached,
+    and do not start a second copy while its pid file names a live process. Returns the same (action, detail) pairs."""
+    a = s.get("agent")
+    start = a.get("start") if isinstance(a, dict) else None
+    if not (isinstance(start, list) and start and all(isinstance(x, str) and x for x in start)
+            and any("{brief}" in x for x in start)):
+        return "error", (f"agent {agent_id(s)} has no start command (agent.start: an argv list with {{brief}}). "
+                         "Read docs/help-wanted-agents.md.")
+    kit = pathlib.Path(s["project"]) / ".kit"
+    pidfile = kit / "agent.pid"
+    if agent_running(pidfile):
+        return "running", pidfile.read_text().strip()
+    kit.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(kit / "agent.log", "ab") as log:
+            p = subprocess.Popen([x.replace("{brief}", start_brief) for x in start], cwd=s["project"], stdin=subprocess.DEVNULL,
+                                 stdout=log, stderr=log, start_new_session=True)
+    except OSError as e:
+        return "error", f"start failed: {e}. Read docs/help-wanted-agents.md."
+    pidfile.write_text(str(p.pid))
+    threading.Thread(target=p.wait, daemon=True).start()  # reap it, so a finished agent is not a zombie that reads as running
+    return "started", str(p.pid)
 
 
 def wake_worker(claude, s, line, start_brief):
     """ONE step for the surface's one worker: type a line into it if it runs, else start it with the brief.
     Returns (action, detail): held, sent, unreached (detail = worker id), started (worker id), or error (text).
-    The MCP server (mcp/server.py) calls this too, so both wake a worker the same way."""
+    The MCP server (mcp/server.py) calls this too, so both wake a worker the same way.
+    Another agent than claude: see wake_other; it adds the action "running" (no second copy)."""
+    if agent_id(s) != "claude":
+        return wake_other(s, start_brief)
     w = find_worker(claude, s["worker"])
     if w:
         if worker_waits(w):

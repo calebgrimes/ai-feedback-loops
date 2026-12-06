@@ -61,7 +61,7 @@ The back half gives the worker six operations. The MCP server (`mcp/server.py`) 
 | `ask` | Put one question on the surface (`ask.schema.json`). Refuse more than 25 words. With a wait, return the answer or a timeout. |
 | `answers` | Return each answer that came in and that the worker has not read yet, once. |
 | `done` | Mark notes `done` (with the commit or the assumed answer) or `dropped`, by note id. The surface then stamps the parts. |
-| `whats_new` | Add one entry for a visible change: the part, a title, and a short text. |
+| `whats_new` | Add one entry for a visible change: a title and a short text. A website or app surface MUST keep the entries in `<project>/.kit/whats-new.json` (`{entries: [{id, title, text, at}]}`, the last 50, ids that only grow). The server is the only writer, and it writes the file whole (temp file, then rename). The page reads it (rule R7). |
 | `state` | Read the state file, and write it again (30 lines or fewer). |
 
 - Each operation MUST work by note id, never by a count.
@@ -89,3 +89,5 @@ The back half gives the worker six operations. The MCP server (`mcp/server.py`) 
 - If the surface can start the agent itself, it MAY push.
 - If it cannot (a TV, a kiosk), it SHOULD use the doorbell (`scripts/doorbell.py`): a token, an IP allow list, one action in 30 s.
 - A failed wake MUST change nothing. The notes wait on the surface.
+- An agent other than claude has no attach. Its config gives `agent.start` (an argv list with `{brief}`). The server starts it once, detached, and keeps a pid file in `.kit/`. A wake while it runs MUST NOT start a second copy. Without `agent.start`, the wake is an error that names `docs/help-wanted-agents.md`.
+- `agent.confirmed` stays `false` for codex and gemini until a person ran the start and quick commands end to end on their machine (see [docs/help-wanted-agents.md](../docs/help-wanted-agents.md)).
