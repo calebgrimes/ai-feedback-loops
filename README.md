@@ -91,6 +91,7 @@ Limits: the app template still publishes a new version for each change, and a ne
 | `templates/site-review/review.html` | The Site Review page: the Page menu, a same-origin frame that rewrites root links to `site/`, Point and comment with drag and group select and numbered pins, the waiting notes with Send, Claude asks, and Requests |
 | `scripts/site_review.py` | `make` (fill the page from a site folder, copy `ask.py`, print the trust step), `check` (every page has its file), `files` (the publish list, never `changes.md`), and `--selftest` |
 | `scripts/site_clicks.mjs` | Click tests for the Site Review page in headless Google Chrome, and `--break` to prove they can fail |
+| `scripts/doorbell.py`, `scripts/doorbell-install.sh` | The doorbell for screens without Claude (see Doorbell), its `--selftest` and `--break`, and its launchd install |
 | `scripts/scaffold.py` | Copies the templates into a new folder: `--target artifact` or `--target mac`, and `--connect` for Connect Claude |
 
 Each app you make has:
@@ -99,6 +100,68 @@ Each app you make has:
 - `verify.py --selftest`: page checks, each proven to fail on a broken page. Done means 0 FAIL.
 - `qa/`: a fake desktop layer, so the app runs in headless Chrome for screenshots and click tests.
 - `tools/ask.py`: the worker's way to ask you a question inside the app.
+
+## Doorbell (for screens without Claude)
+Some screens cannot run Claude: a TV, a kiosk, a wall tablet. The doorbell lets such a screen start or wake its change worker on your Mac by itself, with no timer and no person in the chat.
+
+**How it works.** `scripts/doorbell.py` is a small listener on your Mac. When a note on the screen is ready, the screen sends one short request ("ring"). The doorbell then does one of two things:
+- If the screen's worker runs, it types one line into it: "N new notes are waiting on <screen>. Collect them as your brief says." It uses `claude attach`, like the review page.
+- If no worker runs, it starts one with `claude --bg -n "<worker name>"` in the project folder.
+
+The notes stay on the screen. The worker collects them in the way the project's docs say.
+
+**Memory between workers.** Each worker reads a state file first (default `<project>/.kit/worker-state.md`). Before it stops, it writes the file again in 30 lines or fewer: what it did, what is open, the person's decisions, and the last note ids. The next worker starts from there.
+
+**Config.** Write `~/.config/artifact-app-kit/doorbell.json` and make it private (`chmod 600`):
+
+```json
+{
+  "port": 8787,
+  "bind": "0.0.0.0",
+  "surfaces": [
+    {
+      "name": "Living room TV",
+      "worker": "Living room TV change",
+      "project": "~/code/tv-home",
+      "allow": ["192.168.1.50"],
+      "token": "<long random text>",
+      "brief_file": "docs/worker-brief.md",
+      "state": "~/code/tv-home/.kit/worker-state.md"
+    }
+  ]
+}
+```
+
+- `brief` (text) or `brief_file` (a path in the project folder) tells the worker how to collect and handle the notes. The doorbell always adds the state-file rules.
+- `state` is optional.
+- Make a token with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Give the same token to the screen.
+
+**The ring.** The screen sends:
+
+```
+POST http://<mac address>:8787/ring
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{"surface": "Living room TV", "count": 2}
+```
+
+`GET /health` answers `{"ok": true, "version": "..."}` with no token, for a quick check.
+
+**Install.** Run `sh scripts/doorbell-install.sh` from the kit folder you keep. It writes the launchd agent `~/Library/LaunchAgents/com.artifact-app-kit.doorbell.plist` (it starts at login and starts again if it stops). It prints the `launchctl bootstrap` command. Run that command yourself. `--python <path>` picks another Python 3. `--uninstall` prints the stop command and removes the file. Run `python3 scripts/doorbell.py --selftest` to check it with a fake `claude`.
+
+**Security.**
+- Use it on your home network only. Do not forward the port on your router.
+- Each screen has its own token. A wrong token gets 403.
+- Each screen has an allow list of IP addresses. A ring from another address gets 403, even with the right token. An unknown screen gets 403 too.
+- The doorbell never runs text from a ring. The message to the worker is made from the config and a number only. The note text stays on the screen until the worker collects it.
+- At most one action per screen in 30 seconds. More rings in that time are merged into one action at the end of the 30 seconds.
+- If the worker waits on a question, the doorbell types nothing (Enter could answer the question). It writes "held" in the log.
+- The token is in the screen's app too. Anyone with that app file and a place on your network can ring. A ring can only start or wake the named worker.
+
+**The log.** `~/Library/Logs/artifact-app-kit/doorbell.log` has one line for each ring and each action: the time, the address, the screen, and what happened (started, sent, held, 403, error). It has no note text and no token.
+
+**Limits.** The Mac must be awake to hear a ring. Give the Mac and the screen fixed addresses in your router, or update the config when they change. The macOS firewall can ask once to let Python take connections. A new worker has the normal permission mode, so it can stop at its first permission question until you answer it.
 
 ## Requirements
 Both targets:
@@ -123,6 +186,8 @@ Mac app:
 - **The Mac app install**: `npm install` in `electron/` downloads Electron and the packager from the npm registry. A Mac app publishes nothing.
 - **Your app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), `claude attach <id>` (to type a new batch into that worker), and, for each note, `claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config --setting-sources "" "<prompt>"` (the size check: the note's text and what it points at go to Claude, on your own account, with no tools). It reads `changes.md`, the `ask/` folder, and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). It writes your answers into `ask/`. The starter page loads no external script or font.
 - **The Mac app** also opens a debug port on 127.0.0.1 (for `tools/app_drive.py`), and, with Connect Claude, a second local port with a token in `.connect.json`. Neither listens on the network.
+- **The doorbell** (only if you install it) listens on the port in its config, on your network. A ring runs `claude agents --json`, then `claude attach <id>` or `claude --bg -n "<worker name>" "<brief>"` in the project folder. It writes `~/Library/Logs/artifact-app-kit/doorbell.log`. It sends nothing out.
+- **The update check** (a SessionStart hook, `scripts/update_check.py`) sends one GET for the public `plugin.json` on GitHub, at most once a day, with a 3 s timeout. It sends no id and no user data. It prints one line if a newer version exists. Turn it off with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.
 - **The checks** run `node`, `python3`, and headless Google Chrome on a local debugging port, with a fake desktop layer. They start no real worker and read no real data. `verify.py` also runs `claude agents --json` once, read only. `qa/mac_app.py` starts the Mac app with a temp HOME and a stub `claude`.
 - **The change worker** (Claude Code) edits your app's folder in a git worktree, runs the checks, and publishes the page to the same artifact link (artifact only).
 
@@ -136,6 +201,7 @@ Mac app:
 - **Mac app debug port.** While the Mac app runs, any program on your computer can use its debug port (127.0.0.1 only) to drive the app. Start the app with `APP_DEBUG_PORT=off` to close it.
 - **Connect Claude is off until you add it, and read-only until you allow changes.** The channel listens on 127.0.0.1 only, on a random port, with a random token in a file only you can read (mode 600). A wrong token or a call from a web page is refused. "Allow changes" starts off. The app never edits a Claude config file.
 - **A Site Review publish copies the site's files.** Read the `site_review.py files` list before the first publish, and exclude drafts and private files. The page asks for full access, like an app.
+- **The doorbell listens on your network.** It is off until you install it. A ring needs the screen's token and an allowed address, and it never runs text from the ring. See Doorbell.
 - **A tour demo presses nothing.** Claude's arrow only moves and shows a ripple; it cannot change your data.
 
 ## FAQ
@@ -157,9 +223,19 @@ Mac app:
 
 **Can I test without installing?** Yes. `python3 qa/build_preview.py` builds `qa/preview.html` with a fake desktop layer. `node qa/desk.mjs shot=/tmp/app.png` takes a screenshot.
 
+## Forks and updates
+1. **Get new versions.** Auto-update is off by default for plugin marketplaces. Turn it on once: `/plugin` > Marketplaces > select `artifact-app-kit` > enable auto-update.
+2. **Or update by hand.** Run `/plugin marketplace update artifact-app-kit`, then `/reload-plugins`.
+3. **You will see it.** A new version shows "Plugin updated ... Run /reload-plugins". You see a new version only when the `version` in `plugin.json` changes.
+
+The kit also checks once a day, at session start, if a newer version exists (see the line in "What the kit runs, reads, and sends"). Opt out with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.
+
+If you fork the kit and change it, the owner's weekly fork watch (`scripts/forks.py`, run by `.github/workflows/fork-watch.yml`) finds your commits. Good changes may come back into the kit with credit to you. A pull request is still the fastest way.
+
 ## For people who change the kit
 - Check the plugin: `claude plugin validate .`
 - Check for personal data before you publish: search the files for your own names, paths, and links.
 - Test the templates with a dry run: `python3 scripts/scaffold.py --name "Test App" --dir /tmp/test-app`, then `python3 /tmp/test-app/verify.py --selftest` and `node /tmp/test-app/qa/clicks.mjs`.
+- Test the fork watch and the update check: `python3 scripts/forks.py --selftest` and `python3 scripts/update_check.py --selftest` (each also with `--break`).
 - Test the Site Review: `python3 scripts/site_review.py --selftest`. It builds a fake site, checks it, then breaks it and expects each check to fail. Then `node scripts/site_clicks.mjs` (click tests in headless Google Chrome, 0 FAIL) and `node scripts/site_clicks.mjs --break` (one run for each feature, with that feature broken; each must fail its check; set `BREAK_FROM` and `BREAK_TO` to run a slice). The same look checks have a `node templates/qa/clicks.mjs --break` for the app (six runs).
 - Test the Mac target: `python3 scripts/scaffold.py --name "Test Mac" --dir /tmp/test-mac --target mac --connect`, then `npm install --prefix /tmp/test-mac/electron`, `node /tmp/test-mac/electron/node_modules/electron/install.js`, and `python3 /tmp/test-mac/qa/mac_app.py`.

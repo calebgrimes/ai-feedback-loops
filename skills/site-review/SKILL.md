@@ -59,6 +59,7 @@ Open the artifact link and look at it yourself. Open each page in the Page menu.
 4. To ask for a change: pick a page, click Point and comment, then click a part, drag a frame over parts, or Shift-click a group. Write a note and click Send. The notes go 20 seconds after the last one. Click the chip to edit, delete, or send now.
 5. To comment on the review tool itself, click the wrench, then point at a part of the tool and write a tool note. Click Tool notes, then Copy for Claude, and paste the notes into a chat. Tool notes never go to the site worker.
 6. To make the tool comfortable, open the gear, then Look: pick a text size and a color theme. Reset look undoes it. It never changes the site.
+7. Optional, for a screen with no Claude on it (a TV, a kiosk): set up the doorbell so that screen can start or wake the worker by itself. See README > Doorbell.
 
 Warning: never click a permission dialog for the person, and never use screen control to press Allow.
 
