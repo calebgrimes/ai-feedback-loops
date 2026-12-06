@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 (2026-12-06)
+- **The MCP server.** `mcp/server.py` gives any AI worker (Claude Code, Gemini CLI, Codex CLI, or another MCP client) the same tools for the worker's half of the loop: `list_surfaces`, `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, `read_state`, `write_state`, and `wake`. It is a local stdio server, Python standard library only, with no port.
+- **One adapter file for each surface.** `mcp/adapters/website.py` reads and writes `changes.md` and the `ask/` folder in the `ask.py` form. `mcp/adapters/fire_tv.py` runs a TV project's `tools/tv_notes.py`. `app.py` is a stub that says `supported: false`. A new surface is one file.
+- **The config.** `~/.config/ai-feedback-loops/surfaces.json`, else the doorbell config. See `mcp/surfaces.example.json`. No tool returns a token.
+- **Plugin users get it by itself.** `.mcp.json` at the plugin root starts the server in Claude Code. `mcp/README.md` shows the setup for Gemini CLI and Codex CLI (TO CONFIRM).
+- **One wake for both.** The doorbell's find, start, and wake steps are now one function, `wake_worker` in `scripts/doorbell.py`. The doorbell and the `wake` tool both call it. The doorbell's checks are unchanged.
+- **Tests.** `mcp/selftest.py` talks MCP to the server over stdio, against a fake website folder, a fake TV project, and a fake `claude`. `--break` takes out the state cap, the surface lookup, the one-worker rule, and the question limit, and shows that each one's check fails.
+
 ## 0.8.0 (2026-12-06)
 - **The wait pauses while you point.** The 15 s wait did not run while the comment box, the list, or an edit was open. It now also stops while Point is on. The chip shows "⏸ 2". When you stop, the full 15 s starts again. Same in Site Review and in the app template.
 - **One quick call for each batch.** Before, a small model (Haiku) ran once for each note, as you wrote it. Now ONE call runs for the whole batch, right when the wait ends. It marks each note small or large and groups notes that one change can do together. The brief to the worker lists notes by group ("Group A: notes 1 and 3 belong together; make one change."), large groups first, and a large group still gets one question first. If the call fails, gives a wrong answer, or takes more than 8 s, the batch goes ungrouped with no sizes, as before. It never blocks a send.

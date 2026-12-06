@@ -53,7 +53,7 @@ MUST is a hard rule. SHOULD is the normal rule: break it only for a reason you w
 - The point button MUST show the agent's mark from `agent.mark`.
 
 ## The back half (where the worker runs)
-The back half gives the worker six operations. A later MCP server will offer them as tools with these names.
+The back half gives the worker six operations. The MCP server (`mcp/server.py`) offers them as tools: `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, and `read_state` with `write_state`.
 
 | Operation | MUST do |
 |---|---|
