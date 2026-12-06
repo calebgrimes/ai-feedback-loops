@@ -1,5 +1,5 @@
 {
-  "description": "Once a day, tell the session if a newer artifact-app-kit exists",
+  "description": "Once a day, tell the session if a newer ai-feedback-loops exists",
   "hooks": {
     "SessionStart": [
       {

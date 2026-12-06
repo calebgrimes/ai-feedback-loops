@@ -4,7 +4,7 @@
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement;h.dataset.ks=l.size||"m";h.dataset.kt=l.theme||"blue"}catch{}</script>
 <style>
-/* {{APP_NAME}}: a desktop app made with artifact-app-kit (a Claude artifact or a Mac app).
+/* {{APP_NAME}}: a desktop app made with ai-feedback-loops (a Claude artifact or a Mac app).
    Colors: Okabe-Ito based. Blue means good or working, orange means bad or needs you. Never red with green.
    Every state has a shape and a word first; color is the third signal. */
 :root {
@@ -420,7 +420,7 @@ body.touring .toast { bottom: 84px; }
 <div class="pop" id="gdList" role="dialog" aria-label="What's new" hidden></div>
 <aside id="gdGuide" role="dialog" aria-label="Guide" hidden>
   <div class="top"><h2>Guide</h2><button class="linkbtn" id="gdGuideX" type="button">Close</button></div>
-  <p class="muted" style="margin:4px 12px 8px">Short chapters. Press Show me, and an orange arrow with a Claude tag points at the part. Press ? to open or close this guide.</p>
+  <p class="muted" style="margin:4px 12px 8px">Short chapters. Press Show me, and an orange arrow with a name tag points at the part. Press ? to open or close this guide.</p>
   <div id="gdChaps"></div>
   <div class="gd-ft"><button class="btn" id="gdQuick" type="button">Take the tour</button></div>
 </aside>
@@ -519,8 +519,8 @@ const WHATS_NEW = [
   { v: 1, name: "Change this app from inside it", date: "{{DATE}}", items: [
     { sel: "#pointBtn", title: "Point and comment", text: "Click Point and comment, then click any part of the app, write what should change, and click Send. To comment on more than one part, drag a frame over them, or hold Shift and click each one.",
       demo: [{ move: "#pointBtn" }, { ripple: true }, { say: "Click it, then click or drag over parts" }] },
-    { sel: "#qSend", title: "Notes go by themselves", text: "Your notes wait here for 15 seconds after the last one, then go to one Claude Code worker as one batch. Click to edit a note, delete it, or send now.", hint: "(This shows after you send a note.)" },
-    { sel: "#askBtn", title: "Claude asks", text: "When the worker has a question, a small card opens at the bottom left. Claude's arrow goes to the part it is about, which gets a dashed orange outline. Answer with a button or a few words.", hint: "(This shows when Claude has a question.)" },
+    { sel: "#qSend", title: "Notes go by themselves", text: "Your notes wait here for 15 seconds after the last one, then go to one worker as one batch. Click to edit a note, delete it, or send now.", hint: "(This shows after you send a note.)" },
+    { sel: "#askBtn", title: "The AI asks", text: "When the worker has a question, a small card opens at the bottom left. The arrow goes to the part it is about, which gets a dashed orange outline. Answer with a button or a few words.", hint: "(This shows when the worker has a question.)" },
     { sel: "#reqBtn", title: "Requests", text: "Requests lists every change you asked for and its state, from changes.md in the app's folder." },
     { sel: "#themeSel", title: "Theme and text size", text: "⚙ sets the theme and the text size. It also has What's new, the Guide, and Change this app….", needs: "settings" },
   ] },
@@ -528,10 +528,10 @@ const WHATS_NEW = [
 const GUIDE = [
   { id: "change", title: "Change this app", steps: [
     { sel: "#pointBtn", title: "Point at a part", text: "Click Point and comment, click a part of the app, write what should change, and click Send. Drag a frame, or Shift-click, to pick a group of parts." },
-    { sel: "#qSend", title: "Your notes wait 15 seconds", text: "Notes go to one Claude Code worker 15 seconds after the last one. Click here first to edit or delete a note. A quick check marks each note small or large.", hint: "(This shows after you send a note.)" },
+    { sel: "#qSend", title: "Your notes wait 15 seconds", text: "Notes go to one worker 15 seconds after the last one. Click here first to edit or delete a note. A quick check marks each note small or large.", hint: "(This shows after you send a note.)" },
     { sel: "#reqBtn", title: "Follow your requests", text: "Requests shows each change with a shape and a word: ○ QUEUED, ◐ WORKING, ◆ NEEDS YOU, ✔ DONE." },
   ] },
-  { id: "asks", title: "When Claude asks", steps: [
+  { id: "asks", title: "When the AI asks", steps: [
     { sel: "#askBtn", title: "Answer in the app", text: "The worker asks one short question at a time. Pick a button or type a few words. Q opens and closes the card.", hint: "(This shows when Claude has a question.)" },
   ] },
   { id: "news", title: "What's new and this Guide", steps: [
@@ -756,7 +756,7 @@ function changeBrief(text, where, mac) {
   return [
     `Change request for the ${APP_NAME} app (${mac ? "a Mac app: electron/ runs index.html from this folder" : "a desktop app made from a Claude artifact"})${where ? `. The person pointed at: ${where}` : ""}:`,
     "", text, "",
-    `The app's folder is ${APP_DIR}. ${mac ? "" : "The artifact link is in README.md there. "}If the artifact-app-kit plugin is installed, follow its app-change-worker skill.`,
+    `The app's folder is ${APP_DIR}. ${mac ? "" : "The artifact link is in README.md there. "}If the ai-feedback-loops plugin is installed, follow its app-change-worker skill.`,
     "Steps:",
     "1. Read changes.md and intent.md first. Add or update one row in changes.md for this request. Edit changes.md in the app's folder itself, never a copy inside a git worktree, so the Requests list can read it. If it is outside intent.md, ask one question in the app (see Questions below) and wait.",
     "2. One worker edits the page at a time. Make the change to index.html in a git worktree of the app's folder.",
@@ -960,9 +960,22 @@ const QUICK = {
   codex: null,
 };
 const agentOf = () => { let a = null; try { a = localStorage.getItem("kit.agent"); } catch {} if (!AGENTS.some((x) => x[0] === a)) a = document.documentElement.dataset.agent; return AGENTS.some((x) => x[0] === a) ? a : "claude"; };
+// The display name of the agent in the AI setting. "Other" reads as "the AI". agn starts a sentence; agm sits in a sentence.
+const agm = () => { const a = agentOf(); return a === "other" ? "the AI" : AGENTS.find((x) => x[0] === a)[1]; };
+const agn = () => { const m = agm(); return m[0].toUpperCase() + m.slice(1); };
+function paintAgentText() { // words that name the worker follow the AI setting; the default is Claude
+  const n = agn(), t = (id, f) => { const e = $(id); if (e) f(e); };
+  t("askBtn", (e) => { e.setAttribute("aria-label", `${n} asks`); e.title = `${n} asks: questions from the change worker${e.title.includes("(Q)") ? " (Q)" : ""}`; });
+  t("askPanel", (e) => e.setAttribute("aria-label", `${n} asks`));
+  t("askX", (e) => e.setAttribute("aria-label", `Close ${n} asks`));
+  t("tCopy", (e) => { e.textContent = `Copy for ${agm()}`; });
+  const h = document.querySelector("#askPanel h3, #askPanel .ah > span"); if (h) h.textContent = `◆ ${n} asks`;
+  const c = document.querySelector("#claude-cursor span"); if (c) c.textContent = n;
+}
 function paintMark() {
   const a = agentOf(); $("pointBtn").querySelector(".ic").innerHTML = MARKS[a]; $("pointBtn").dataset.agent = a;
   for (const b of document.querySelectorAll("[data-ag]")) b.setAttribute("aria-pressed", String(b.dataset.ag === a));
+  paintAgentText();
 }
 window.__app.agent = agentOf;
 function setAgent(a) { try { localStorage.setItem("kit.agent", a); } catch {} paintMark(); }
@@ -1167,7 +1180,7 @@ function setupPointing() {
     flashSent(text);
     addNote(text, t.what, t.pins, t.sels);
     $("pop").hidden = true; clearGroup();
-    toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
+    toast(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
   let pinRaf = 0; // the marks follow their parts when the page scrolls or resizes
   const follow = () => { if (pinRaf) return; pinRaf = requestAnimationFrame(() => { pinRaf = 0; drawPins(); if (group.length) drawBoxes(); clampBox(); }); };
@@ -1185,7 +1198,7 @@ function setupChange() {
     const t = $("c-text").value.trim();
     if (!t) { $("c-err").textContent = "Write the change first."; return; }
     addNote(t, $("chgDlg").dataset.where, []); $("c-text").value = ""; $("chgDlg").close();
-    toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
+    toast(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
 }
 
@@ -1267,7 +1280,7 @@ function askTarget(point) {
   try { return [...document.querySelectorAll(askSel(point))].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || null; } catch { return null; }
 }
 // The part a question is about: the orange long-short dash outline, a light orange fill, and a small orange tag. Same as tools/app_drive.py mark.
-function askMark(q, label = "Claude asks about this", ms = 6000) {
+function askMark(q, label = `${agn()} asks about this`, ms = 6000) {
   const e = askTarget(q.point);
   if (!e) { if (!q.quiet) toast("◆ The part this question is about is not on screen now."); return false; }
   e.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -1301,7 +1314,7 @@ async function askRender() {
   const qs = askList(), open = qs.filter((q) => q.answer == null);
   $("askBtn").hidden = !qs.length;
   $("askBadge").hidden = !open.length; $("askBadge").textContent = String(open.length);
-  $("askBtn").setAttribute("aria-label", `Claude asks: ${open.length} open question${open.length === 1 ? "" : "s"}`);
+  $("askBtn").setAttribute("aria-label", `${agn()} asks: ${open.length} open question${open.length === 1 ? "" : "s"}`);
   if (qs.some((q) => Number.isInteger(q.request) && !(q.request in askRows))) {
     try { for (const r of parseLedger(await D.fs.readFile(APP_DIR + "/changes.md", "utf8"))) askRows[r.n] = r.text; } catch {}
   }
@@ -1316,7 +1329,7 @@ async function askRender() {
     parts.push(el("h4", "askh", k === "" ? "Other questions" : `Request ${k}${row ? ": " + row.slice(0, 70) + (row.length > 70 ? "…" : "") : ""}`));
     for (const q of list) {
       const box = el("div", "askq"); box.dataset.q = q.id; if (q.answer == null) box.dataset.open = "";
-      const who = el("div", "ask-who"); who.append(el("span", null, "Claude"));
+      const who = el("div", "ask-who"); who.append(el("span", null, agn()));
       if (q.point) { const b = el("button", "askpt", "⌖ Show"); b.type = "button"; b.title = "Show the part this question is about"; b.onclick = () => askMark(q); who.append(b); }
       box.append(who, el("p", "askqt", q.text));
       if (q.answer != null) { const a = el("p", "aska"); a.append(el("span", "ask-who", "You"), el("span", null, String(q.answer))); box.append(a); }
@@ -1333,7 +1346,7 @@ async function askRender() {
       parts.push(box);
     }
   }
-  $("askList").replaceChildren(...(parts.length ? parts : [el("p", "muted", "No questions from Claude yet.")]));
+  $("askList").replaceChildren(...(parts.length ? parts : [el("p", "muted", `No questions from ${agm()} yet.`)]));
   if (foc) $("askList").querySelector(`[data-q="${foc}"] .askt, [data-q="${foc}"] .askc`)?.focus();
   // A new open question: open the card (no focus taken), outline its part, and notify if the Mac app is in the background.
   const fresh = open.filter((q) => !askSeen.has(q.id));
@@ -1342,7 +1355,7 @@ async function askRender() {
     askOpen(true, false);
     const pt = [...fresh].reverse().find((x) => x.point);
     if (pt) askMark(pt);
-    Promise.resolve(window.claude?.notify?.("Claude asks", fresh[fresh.length - 1].text)).catch(() => {});
+    Promise.resolve(window.claude?.notify?.(`${agn()} asks`, fresh[fresh.length - 1].text)).catch(() => {});
   }
 }
 async function askAnswer(id, answer) {
@@ -1354,7 +1367,7 @@ async function askAnswer(id, answer) {
     await D.fs.writeFile(p + ".page.tmp", JSON.stringify(q, null, 1), "utf8"); // a temp file, then a rename: ask.py never reads half a file
     await D.fs.rename(p + ".page.tmp", p);
     askFiles.delete(id + ".json"); await askPoll();
-    toast("✔ Claude has your answer");
+    toast(`✔ ${agn()} has your answer`);
   } catch (e) { toast("✖ The answer was not saved: " + String(e.message || e).split("\n")[0]); }
 }
 function setupAsk() {
@@ -1412,7 +1425,7 @@ const CN = {
   get_requests: async () => ({ rows: parseLedger(await D.fs.readFile(APP_DIR + "/changes.md", "utf8")) }),
   show: (a) => {
     const secs = Math.min(30, Math.max(1, Number(a.seconds) || 5));
-    if (!askMark({ point: String(a.selector || ""), quiet: true }, String(a.label || "Claude points here").slice(0, 60), secs * 1000)) throw new Error(`No part on screen matches ${JSON.stringify(a.selector)}.`);
+    if (!askMark({ point: String(a.selector || ""), quiet: true }, String(a.label || `${agn()} points here`).slice(0, 60), secs * 1000)) throw new Error(`No part on screen matches ${JSON.stringify(a.selector)}.`);
     return { ok: true, shown: a.selector, seconds: secs };
   },
   ask_user: (a) => cnAsk(a),

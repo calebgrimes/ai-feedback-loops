@@ -10,7 +10,7 @@ commit that is ahead, and does not change the state file).
 """
 import argparse, json, os, shutil, subprocess, sys, urllib.request, urllib.error
 
-REPO = "calebgrimes/artifact-app-kit"
+REPO = "calebgrimes/ai-feedback-loops"
 API = "https://api.github.com"
 
 
@@ -111,7 +111,7 @@ def fake(forks, compares):
 
 
 def fork(owner, n=0):
-    return {"full_name": f"{owner}/artifact-app-kit", "owner": {"login": owner}, "default_branch": "main", "forks_count": n}
+    return {"full_name": f"{owner}/ai-feedback-loops", "owner": {"login": owner}, "default_branch": "main", "forks_count": n}
 
 
 def cmp_(ahead, behind, shas):
@@ -121,7 +121,7 @@ def cmp_(ahead, behind, shas):
 
 def selftest(brk):
     import tempfile
-    R = "calebgrimes/artifact-app-kit"
+    R = "calebgrimes/ai-feedback-loops"
     st = os.path.join(tempfile.mkdtemp(), "state.json")
     res = []
 
@@ -134,7 +134,7 @@ def selftest(brk):
     api = fake({R: [fork("ann"), fork("bob")]}, {"ann:main": cmp_(2, 1, ["a", "b"]), "bob:main": cmp_(0, 3, [])})
     t, n = run(api, R, st, False, brk)
     check("1 fork ahead: 2 new commits, cherry-pick + fetch lines", n == 2 and f"git cherry-pick {'a'*40}" in t
-          and "git fetch https://github.com/ann/artifact-app-kit.git main" in t)
+          and "git fetch https://github.com/ann/ai-feedback-loops.git main" in t)
     check("1 fork behind only: not in report", "bob" not in t)
     t, n = run(api, R, st, False, brk)
     check("second run, nothing new: 0 commits", n == 0)

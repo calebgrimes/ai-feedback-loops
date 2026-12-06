@@ -35,8 +35,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 warnings.filterwarnings("ignore", "This process", DeprecationWarning)
 
 HERE = pathlib.Path(__file__).resolve().parent
-DEFAULT_CONFIG = pathlib.Path("~/.config/artifact-app-kit/doorbell.json").expanduser()
-DEFAULT_LOG = pathlib.Path("~/Library/Logs/artifact-app-kit/doorbell.log").expanduser()
+# The kit was called artifact-app-kit before. The new path is the first choice; the old one stays as a fallback
+# so a doorbell that is already set up keeps working.
+_NEW_CONFIG = pathlib.Path("~/.config/ai-feedback-loops/doorbell.json").expanduser()
+_OLD_CONFIG = pathlib.Path("~/.config/artifact-app-kit/doorbell.json").expanduser()
+DEFAULT_CONFIG = _OLD_CONFIG if (_OLD_CONFIG.exists() and not _NEW_CONFIG.exists()) else _NEW_CONFIG
+_NEW_LOG = pathlib.Path("~/Library/Logs/ai-feedback-loops/doorbell.log").expanduser()
+_OLD_LOG = pathlib.Path("~/Library/Logs/artifact-app-kit/doorbell.log").expanduser()
+DEFAULT_LOG = _OLD_LOG if (_OLD_LOG.exists() and not _NEW_LOG.exists()) else _NEW_LOG
 WINDOW = 30.0  # seconds: at most one action per surface in this window; rings inside it are merged
 MAX_BODY = 4096
 

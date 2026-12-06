@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Renamed to ai-feedback-loops.** Install again with the new names:
+  `/plugin marketplace add calebgrimes/ai-feedback-loops` then `/plugin install ai-feedback-loops@ai-feedback-loops`. Slash commands are now `/ai-feedback-loops:new`, `/ai-feedback-loops:feedback`, and `/ai-feedback-loops:site-review`. The doorbell keeps its old launchd label and reads `~/.config/ai-feedback-loops/` first, then the old `~/.config/artifact-app-kit/`. The update check variable `ARTIFACT_APP_KIT_NO_UPDATE_CHECK` still works.
+- **Neutral wording.** The kit is described as a feedback loop for any surface and any AI worker. Words in the page that name the worker ("asks", "Copy for ...") follow the AI setting in the gear. Claude artifacts and Claude Code are the first surface and the first agent, not the only ones.
+
 ## 0.8.0 (2026-12-06)
 - **The wait pauses while you point.** The 15 s wait did not run while the comment box, the list, or an edit was open. It now also stops while Point is on. The chip shows "⏸ 2". When you stop, the full 15 s starts again. Same in Site Review and in the app template.
 - **One quick call for each batch.** Before, a small model (Haiku) ran once for each note, as you wrote it. Now ONE call runs for the whole batch, right when the wait ends. It marks each note small or large and groups notes that one change can do together. The brief to the worker lists notes by group ("Group A: notes 1 and 3 belong together; make one change."), large groups first, and a large group still gets one question first. If the call fails, gives a wrong answer, or takes more than 8 s, the batch goes ungrouped with no sizes, as before. It never blocks a send.

@@ -1,22 +1,24 @@
 {
-  "name": "artifact-app-kit",
-  "displayName": "Artifact App Kit",
+  "name": "ai-feedback-loops",
+  "displayName": "AI Feedback Loops",
   "version": "0.8.0",
-  "description": "Build your own desktop app from a Claude artifact, with feedback controls built in: point at any part of the app, write a note, and a Claude Code worker changes the app for you. Also reviews a whole static website the same way.",
+  "description": "An AI feedback loop for any surface (a website, an app, a TV screen): point at a part, leave a note, and an AI worker makes the change, asks on the same screen, and marks it done. Claude Code is the first supported agent; Claude artifacts and Mac apps are the first surfaces.",
   "author": {
     "name": "Caleb Grimes",
     "url": "https://github.com/calebgrimes"
   },
   "license": "MIT",
   "keywords": [
+    "feedback-loop",
+    "ai-agent",
+    "protocol",
+    "point-and-comment",
+    "claude-code",
     "artifact",
     "desktop-app",
-    "feedback",
-    "claude-code",
-    "scaffold",
     "website-review"
   ],
-  "homepage": "https://github.com/calebgrimes/artifact-app-kit",
-  "repository": "https://github.com/calebgrimes/artifact-app-kit",
+  "homepage": "https://github.com/calebgrimes/ai-feedback-loops",
+  "repository": "https://github.com/calebgrimes/ai-feedback-loops",
   "icon": ".claude-plugin/icon.png"
 }

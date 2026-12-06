@@ -1,20 +1,20 @@
 {
-  "name": "artifact-app-kit",
-  "description": "One plugin: build a desktop app from a Claude artifact, with feedback controls built in.",
+  "name": "ai-feedback-loops",
+  "description": "One plugin: an AI feedback loop for any surface (a website, an app, a TV screen).",
   "owner": {
     "name": "Caleb Grimes"
   },
   "plugins": [
     {
-      "name": "artifact-app-kit",
+      "name": "ai-feedback-loops",
       "source": "./",
-      "description": "Build your own desktop app from a Claude artifact, with feedback controls built in.",
+      "description": "Point at a part, leave a note, and an AI worker changes it, asks on the same screen, and marks it done. Builds apps and reviews websites.",
       "version": "0.8.0",
       "category": "productivity",
       "tags": [
-        "artifact",
-        "desktop-app",
-        "feedback"
+        "feedback-loop",
+        "ai-agent",
+        "desktop-app"
       ]
     }
   ]

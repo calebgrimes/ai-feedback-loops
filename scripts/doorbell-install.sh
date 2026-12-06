@@ -5,11 +5,15 @@
 #   sh doorbell-install.sh --uninstall
 # Run it from the kit folder you keep (not from a temporary copy): the agent calls doorbell.py by its full path.
 set -e
+# The kit was called artifact-app-kit before. The launchd label stays com.artifact-app-kit.doorbell on purpose:
+# an agent that is already loaded keeps running. New paths come first; old paths are the fallback.
 LABEL=com.artifact-app-kit.doorbell
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOGS="$HOME/Library/Logs/artifact-app-kit"
+LOGS="$HOME/Library/Logs/ai-feedback-loops"
+[ -d "$HOME/Library/Logs/artifact-app-kit" ] && [ ! -d "$LOGS" ] && LOGS="$HOME/Library/Logs/artifact-app-kit"
 PY=/opt/homebrew/bin/python3.14
-CONFIG="$HOME/.config/artifact-app-kit/doorbell.json"
+CONFIG="$HOME/.config/ai-feedback-loops/doorbell.json"
+[ -f "$CONFIG" ] || { [ -f "$HOME/.config/artifact-app-kit/doorbell.json" ] && CONFIG="$HOME/.config/artifact-app-kit/doorbell.json"; }
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/doorbell.py"
 
 while [ $# -gt 0 ]; do
