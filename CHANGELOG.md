@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 (2026-12-05)
+- **The comment box grows.** It grows with your text up to 130 px, then scrolls. Before, it stayed one line in the desktop app, because that browser does not have the CSS rule the box used. Same fix in the app.
+- **App: an old error clears when you type.** Same fix as Site Review in 0.5.4.
+
 ## 0.5.4 (2026-12-05)
 The rest of the fixes from the test of the Site Review page.
 

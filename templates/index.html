@@ -153,7 +153,7 @@ body.pointing { user-select: none; -webkit-user-select: none; }
 @keyframes pcBox { from { transform: scale(.82); opacity: 0; } 35% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
 .pcbox h3 { margin: 0; padding: 11px 15px 0; font: 600 13px var(--font); color: var(--pc-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcbox h3 b { color: var(--pc-label); font-weight: 700; }
-.pcbox textarea { display: block; width: calc(100% - 26px); margin: 7px 13px 0; padding: 8px 11px; min-height: 46px; resize: none; border: 2px solid var(--pc-blue); border-radius: 9px; background: var(--pc-field); color: var(--ink); caret-color: var(--pc-blue); font: 600 20px/1.16 var(--font); letter-spacing: -.01em; field-sizing: content; max-height: 130px; }
+.pcbox textarea { display: block; width: calc(100% - 26px); margin: 7px 13px 0; padding: 8px 11px; min-height: 46px; resize: none; border: 2px solid var(--pc-blue); border-radius: 9px; background: var(--pc-field); color: var(--ink); caret-color: var(--pc-blue); font: 600 20px/1.16 var(--font); letter-spacing: -.01em; field-sizing: content; max-height: 130px; box-sizing: border-box; }
 .pcbox textarea::placeholder { color: var(--pc-ph); }
 .pcbox .err { padding: 0 15px; }
 .pcbox .acts { gap: 8px; margin: 0; padding: 9px 13px 12px; align-items: center; }
@@ -1001,9 +1001,11 @@ function openPop(x, y) {
   const pop = $("pop"); pop.hidden = false;
   pop.style.left = Math.max(8, Math.min(x, innerWidth - pop.offsetWidth - 8)) + "px";
   pop.style.top = Math.max(8, Math.min(y + 12, innerHeight - pop.offsetHeight - 8)) + "px";
-  clampBox(); $("pop-text").focus();
+  grow($("pop-text")); clampBox(); $("pop-text").focus();
 }
 // Keep the open comment box inside the window: it grows as you type, and the window can change size.
+// The comment box grows with its text; field-sizing is not in every browser.
+function grow(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 4, 130) + "px"; }
 function clampBox() {
   const p = $("pop"); if (p.hidden) return;
   p.style.left = Math.max(8, Math.min(parseFloat(p.style.left) || 0, innerWidth - p.offsetWidth - 8)) + "px";
@@ -1063,7 +1065,7 @@ function setupPointing() {
   document.addEventListener("dragstart", (ev) => { if (pointing) ev.preventDefault(); }, true);
   document.addEventListener("pointercancel", () => { drag = null; $("marq").style.display = "none"; }, true);
   $("pop-cancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
-  $("pop-text").addEventListener("input", clampBox);
+  $("pop-text").addEventListener("input", () => { grow($("pop-text")); $("pop-err").textContent = ""; clampBox(); });
   $("pop-go").onclick = () => {
     const text = $("pop-text").value.trim(), t = popTarget; $("pop-text").value = "";
     if (!text) { $("pop-err").textContent = "Write the comment first."; return; }

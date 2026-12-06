@@ -45,7 +45,7 @@ const BREAKS = [
   ["Always edit this changes.md in the main folder, never a copy inside a git worktree", "Edit changes.md", "the worker is told to keep changes.md in the main folder"],
   // 0.5.3
   ["queue = Array.isArray(queue) ? queue.map(cleanNote).filter(Boolean) : [];", 'queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : [];', "an old or damaged saved note never stops the page"],
-  ['$("popText").addEventListener("input", clampBox);', "", "the comment box stays inside the window as the field grows"],
+  ['grow($("popText")); clampBox(); });', 'clampBox(); });', "the comment field grows with its text"],
   ['!$("pop").hidden && ev.key === "Enter"', 'ev.key === "Enter"', "a fast double Command+Enter sends one note", [['$("popText").value.trim(); $("popText").value = "";', '$("popText").value.trim();']]],
   [".pop{box-sizing:border-box;position:fixed;", ".pop{position:fixed;", "popovers fit a 390 px screen"],
   ['{ $("hl").style.display = "none"; drawPill(); }, true);', '{ $("hl").style.display = "none"; }, true);', "the group pill follows the page copy when it scrolls"],
@@ -100,6 +100,7 @@ const steps = [
   check("the hover box is hidden once the comment box opens", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("Cancel and Send are round 34px icon buttons with an aria-label, a title, and an icon", `["popCancel", "popGo"].every((id) => { const b = document.getElementById(id); return b.offsetWidth >= 34 && b.offsetWidth <= 36 && b.offsetHeight === b.offsetWidth && !!b.querySelector("svg") && !b.querySelector(".lb").offsetWidth && b.getAttribute("aria-label") === (id === "popCancel" ? "Cancel" : "Send") && b.title.length > 5; }) && document.getElementById("popGo").getAttribute("aria-keyshortcuts") === "Meta+Enter Control+Enter"`),
   check("the comment field stays inside the card, with short text", `(() => { const a = document.getElementById("popText").getBoundingClientRect(), b = document.getElementById("pop").getBoundingClientRect(); return a.width > 0 && a.right <= b.right + .5 && a.left >= b.left - .5; })()`),
+  check("the comment field grows with its text and shrinks back", `(() => { const t = document.getElementById("popText"), v = t.value, h0 = t.offsetHeight; t.value = v + "\\nline two\\nline three"; t.dispatchEvent(new Event("input")); const h1 = t.offsetHeight; t.value = v; t.dispatchEvent(new Event("input")); return h1 > h0 + 30 && h1 <= 131 && t.offsetHeight === h0; })()`),
   "click=#popGo",
   check("the hover box stays hidden after Send", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
