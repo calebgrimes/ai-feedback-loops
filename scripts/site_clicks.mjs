@@ -20,6 +20,15 @@ const pages = {
 for (const [rel, body] of Object.entries(pages)) { mkdirSync(dirname(join(site, rel)), { recursive: true }); writeFileSync(join(site, rel), body); }
 execFileSync("python3", [join(here, "site_review.py"), "make", "--site", site, "--name", "Test Site", "--out", out, "--repo", site], { stdio: "ignore" });
 cpSync(site, join(out, "site"), { recursive: true });
+// 0.10: the names of the notes-file checks, shared by the checks and their breaks.
+const NF = {
+  write: "with full access a note writes .kit/notes.json with a valid part box inside its viewport",
+  rewrite: "an edit and a delete rewrite .kit/notes.json",
+  none: "without full access no notes file is written",
+  shown: "a collected note shows ◐ with the worker in the notes list",
+  push: "a collected note is not sent again by the page",
+  git: "a work folder that is a git repo with no .kit/ ignore gets a .gitignore line in the worker brief",
+};
 // Each break damages one feature in a copy of the page; its check (the name on the right) must then fail.
 const BREAKS = [
   ["body.labels .lb{display:inline}", "body.labels .lb{display:none}", "the toggle shows the words"],
@@ -105,6 +114,13 @@ const BREAKS = [
   ["sleep(__review.quickWait).then(() => null)", "new Promise(() => {})", QUICK_NAMES.slow],
   ['try { localStorage.setItem("kit.agent", a); } catch {} paintMark();', "paintMark();", QUICK_NAMES.marks],
   ["(a.model && !model)", "false", QUICK_NAMES.agent],
+  // 0.10 (BREAK_FROM = the index of the first of these six)
+  ["w: Math.max(0, Math.min(vw, r.right) - x),", "w: vw + 1000,", NF.write],
+  ['if (k === "queue" || k === "sent") notesDirty();', 'if ((k === "queue" || k === "sent") && !window.__nw1) { window.__nw1 = 1; notesDirty(); }', NF.rewrite],
+  ["function notesDirty() { if (!nwTimer && ready && D?.fs) nwTimer", "function notesDirty() { if (!nwTimer) nwTimer", NF.none, [["nwTimer = 0; if (!ready || !D?.fs) return;", "nwTimer = 0;"]]],
+  ['(isCollected(x) ? "◐ with the worker · " : "◐ Sent, waiting for DONE · ")', '"◐ Sent, waiting for DONE · "', NF.shown],
+  ["await connect(); await collectTick(); const q = queue.slice();", "await connect(); const q = queue.slice();", NF.push, [["const mv = queue.filter(isCollected);", "const mv = [];"]]],
+  ['if (!(await D.fs.exists(abs(SITE.dir) + "/.git"))) return "";', 'return "";', NF.git],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -136,6 +152,8 @@ const steps = [
   check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".btn:not(.sent)").hidden && document.getElementById("pop").hidden; })()`),
   check("one Send: the note waits while Point is on (the chip says ⏸), and a pin shows in the page", `document.getElementById("qSend").title === "⏸ 1 note wait" && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
+  "wait=700",
+  check(NF.none, `Object.keys(__mem).filter((k) => k.includes("/.kit/")).length === 0`),
   "key=Escape", "wait=300",
   check("when Point ends, the chip counts down", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title)`),
   "wait=2300",
@@ -227,7 +245,7 @@ const steps = [
   `click=[aria-label="Clear sent note 1"]`, "wait=400",
   check("a stuck sent note can be cleared: the ◐ pin, the chip, and the saved note go", `${F}.querySelectorAll(".__rv-pin").length === 0 && document.getElementById("qSend").hidden && document.getElementById("qPop").hidden && localStorage.getItem("site-review-Test Site-sent") === "[]"`),
   // 0.5.3: an old or damaged saved note, note numbers, the comment box, marks that follow the layout, Escape, a narrow screen, reduced motion.
-  `eval=(localStorage.setItem("site-review-Test Site-queue", JSON.stringify([{ text: "old note" }, { text: "b", where: 5, sels: "#title", pins: "nope", page: "" }, { text: 7 }, null])), localStorage.setItem("site-review-Test Site-sent", JSON.stringify([{ text: "s1", no: 1, where: "/ · <h1#title> Example", page: "", sels: ["#title"], b: Date.now() - 700000, done0: 0 }, { text: "s2" }])), localStorage.setItem("site-review-Test Site-page", '""'), "ok")`,
+  `eval=(localStorage.setItem("site-review-Test Site-seq", "0"), localStorage.setItem("site-review-Test Site-queue", JSON.stringify([{ text: "old note" }, { text: "b", where: 5, sels: "#title", pins: "nope", page: "" }, { text: 7 }, null])), localStorage.setItem("site-review-Test Site-sent", JSON.stringify([{ text: "s1", no: 1, where: "/ · <h1#title> Example", page: "", sels: ["#title"], b: Date.now() - 700000, done0: 0 }, { text: "s2" }])), localStorage.setItem("site-review-Test Site-page", '""'), "ok")`,
   "reload", "wait=900", `eval=__review.sendWait = 600000, "ok"`,
   check("an old or damaged saved note never stops the page: it loads and the usable notes stay", `!!${F}.getElementById("title") && __review.queue().length === 2 && __review.sent().length === 2 && __review.queue().every((x) => typeof x.where === "string" && Array.isArray(x.sels) && Array.isArray(x.pins)) && __review.sent().every((x) => typeof x.where === "string")`),
   "click=#qSend",
@@ -304,12 +322,12 @@ const steps = [
   check("tool mode picks a kit part and names it: the Tool note box says Point button", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent === "Point button" && document.getElementById("popLead").textContent === "Tool note on" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false" && document.getElementById("toolBtn").getAttribute("aria-pressed") === "true"`),
   "type=#popText::The point button is too small", "click=#popGo", "wait=200",
   check("a tool note is saved in its own list and does not enter the site queue or start a send", `(() => { const t = __review.tools(); return t.length === 1 && t[0].part === "Point button" && t[0].text === "The point button is too small" && JSON.parse(localStorage.getItem("site-review-Test Site-tools")).length === 1 && __review.queue().length === __q0 && JSON.parse(localStorage.getItem("site-review-Test Site-queue")).length === __q0 && __runs.length === __r0 && __bg.length === __b0 && document.getElementById("pop").hidden && !document.querySelector(".pcsent"); })()`),
-  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.9.0"`),
+  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.10.0"`),
   "key=Escape",
   check("Escape leaves tool mode", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "false" && getComputedStyle(document.getElementById("thl")).display === "none"`),
   `eval=(window.__clip = "", navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`,
   "click=#tChip", "click=#tCopy", "wait=300",
-  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.9.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.9.0] The point button is too small"`),
+  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.10.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.10.0] The point button is too small"`),
   check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").getAttribute("aria-label") === "Tool notes (1)" && document.getElementById("tChip").textContent.trim() === "1" && !!document.getElementById("tChip").querySelector("svg")`),
   "click=#tClear",
   check("✕ Clear empties the tool notes", `__review.tools().length === 0 && document.getElementById("tChip").hidden && localStorage.getItem("site-review-Test Site-tools") === "[]"`),
@@ -351,6 +369,29 @@ const visit3 = [
   check(QUICK_NAMES.pause, `__p1 === "0|⏸ 1 note wait|true" && __p2 === 0 && __bg.length === 1`),
   ...quickSteps(check, { ns: "__review", q: "__review.queue()", sendNow: "__review.sendNow()", gear: "gearBtn" }),
 ];
+// 0.10: the notes file (full access from an earlier visit).
+const kf = (n) => `__review.SITE.dir.replace(/^~/, "/Users/example") + "/.kit/${n}"`;
+const visit4 = [
+  `eval=__review.sendWait = 600000, "ok"`, "wait=400",
+  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Notes file test", "click=#popGo", "key=Escape", "wait=900",
+  check(NF.write, `(() => { const f = JSON.parse(__mem[${kf("notes.json")}]), n = f.notes[0], p = n.parts[0], b = p.box, v = b.viewport; return f.notes.length === 1 && f.surface === "test-site" && !isNaN(Date.parse(f.updated)) && n.id === String(__review.queue()[0].no) && n.status === "waiting" && n.text === "Notes file test" && p.kind === "heading" && p.selector === "#title" && p.location === "/" && p.surface === "test-site" && !/[<#]/.test(p.name) && p.text === "Example" && b.unit === "css-px" && b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= v.w && b.y + b.h <= v.h && !Object.keys(__mem).some((k) => k.endsWith(".page.tmp")); })()`),
+  `eval=(window.__w0 = __mt[${kf("notes.json")}], "ok")`,
+  "click=#qSend", `click=[aria-label="Edit note 1"]`, `eval=(document.querySelector("#qList textarea").value = "Notes file edited", "ok")`, `click=[aria-label="Edit note 1"]`, "wait=900",
+  `eval=(window.__e = JSON.parse(__mem[${kf("notes.json")}]).notes, "ok")`,
+  `click=[aria-label="Delete note 1"]`, "wait=900",
+  check(NF.rewrite, `__e.length === 1 && __e[0].text === "Notes file edited" && JSON.parse(__mem[${kf("notes.json")}]).notes.length === 0 && __mt[${kf("notes.json")}] > __w0`),
+  "key=Escape",
+  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Collected note", "click=#popGo", "key=Escape", "wait=900",
+  `eval=(__put(${kf("collected.json")}, JSON.stringify({ ids: [String(__review.queue()[0].no)], updated: "2026-12-06T10:00:00Z" })), "ok")`, "wait=1600",
+  "click=#qSend",
+  check(NF.shown, `document.getElementById("qList").textContent.includes("◐ with the worker") && __review.queue().length === 0 && __review.sent().length === 1`),
+  `eval=(__review.sendNow(), "ok")`, "wait=800",
+  check(NF.push, `__bg.length === 0 && __runs.filter((r) => r.includes("--bg")).length === 0 && JSON.parse(__mem[${kf("notes.json")}]).notes[0].status === "sent"`),
+  `eval=(__put(__review.SITE.dir.replace(/^~/, "/Users/example") + "/.git", "x"), "ok")`,
+  `eval=(__review.gitNote().then((a) => { window.__g1 = a; }), "ok")`, "wait=200",
+  `eval=(__put(__review.SITE.dir.replace(/^~/, "/Users/example") + "/.gitignore", "node_modules\\n.kit/\\n"), __review.gitNote().then((a) => { window.__g2 = a; }), "ok")`, "wait=200",
+  check(NF.git, `__g1.includes(".gitignore") && __g1.includes(".kit/") && __g2 === ""`),
+];
 function runOnce(brk, granted = false, list = steps) { // the result lines of one run: only the step and check lines, never the echoed command
   preview(brk, granted);
   let txt = "";
@@ -362,13 +403,13 @@ let code = 0;
 try {
   if (BREAK) {
     for (const brk of BREAKS.slice(+process.env.BREAK_FROM || 0, +process.env.BREAK_TO || undefined)) { // BREAK_FROM and BREAK_TO pick a slice of the breaks, to run slices in parallel
-      const fails = [...runOnce(brk), ...runOnce(brk, true, visit2), ...runOnce(brk, true, visit3)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+      const fails = [...runOnce(brk), ...runOnce(brk, true, visit2), ...runOnce(brk, true, visit3), ...runOnce(brk, true, visit4)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
       const ok = fails.some((f) => f.startsWith(brk[2]));
       console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${brk[0].slice(0, 50)}" makes "${brk[2]}" fail`);
       code ||= ok ? 0 : 1;
     }
   } else {
-    const lines = [...runOnce(null), ...runOnce(null, true, visit2), ...runOnce(null, true, visit3)], failed = lines.filter((l) => l.startsWith("✖"));
+    const lines = [...runOnce(null), ...runOnce(null, true, visit2), ...runOnce(null, true, visit3), ...runOnce(null, true, visit4)], failed = lines.filter((l) => l.startsWith("✖"));
     console.log(lines.join("\n"));
     console.log(`${failed.length ? "✖" : "✔"} ${lines.length - failed.length} PASS, ${failed.length} FAIL`);
     code = failed.length ? 1 : 0;

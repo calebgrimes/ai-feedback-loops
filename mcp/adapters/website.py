@@ -2,9 +2,10 @@
 
 Config fields: project (the work folder, where changes.md lives) and review (the review folder with ask.py and
 ask/; default: project).
-The review page keeps its notes in the browser and pushes them in the worker's brief, so the server cannot read
-them. collect returns the OPEN rows of changes.md (every row that is not DONE or DROPPED) as notes, and changes
-nothing. The question files use the ask.py form, and answers shares ask.py's ask/.seen list, so both tools agree.
+With full access the review page saves its notes to <project>/.kit/notes.json (the page is the only writer).
+collect returns the notes there that are waiting or sent and not yet in .kit/collected.json (the server is the
+only writer), then adds their ids to it. If notes.json does not exist, collect returns the OPEN rows of
+changes.md (every row that is not DONE or DROPPED), and changes nothing. The question files use the ask.py form, and answers shares ask.py's ask/.seen list, so both tools agree.
 """
 import json
 import pathlib
@@ -55,7 +56,29 @@ class Website(Adapter):
             rows.append((i, c))
         return rows, lines
 
+    @property
+    def kit(self):
+        return pathlib.Path(self.s["project"]) / ".kit"
+
     def collect(self):
+        """Notes the review page saved in <project>/.kit/notes.json (with their real boxes), once each. Without that file: the ledger rows."""
+        f = self.kit / "notes.json"
+        if not f.is_file():
+            return self.collect_rows()
+        try:
+            saved = json.loads(f.read_text())["notes"]
+            seen = set(json.loads((self.kit / "collected.json").read_text())["ids"]) if (self.kit / "collected.json").is_file() else set()
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ToolError(f"{f} or collected.json is damaged. Ask the person to open the review page again.")
+        new = [n for n in saved if isinstance(n, dict) and n.get("status") in ("waiting", "sent") and n.get("id") not in seen]
+        for n in new:
+            for p in n.get("parts", []):
+                p["surface"] = self.s["id"]  # the config id is the surface id; the page only knows a slug of the site name
+        if new:
+            write_atomic(self.kit / "collected.json", json.dumps({"ids": sorted(seen | {n["id"] for n in new}), "updated": now_iso()}))
+        return {"notes": new, "delivery": "pull: .kit/notes.json, written by the review page; each note is returned once"}
+
+    def collect_rows(self):
         notes = []
         for _, c in self.rows()[0]:
             status = c[2].upper()
@@ -68,7 +91,7 @@ class Website(Adapter):
                            "box": unknown_box(*VIEWPORT, "css-px"), "selector": "body",
                            "state": {"from": "changes.md row", "box_stored": False, "created_stored": False}}],
             })
-        return {"notes": notes, "delivery": "push: the review page sent these notes in the brief; this is the ledger's open rows"}
+        return {"notes": notes, "delivery": "push: no .kit/notes.json yet; this is the ledger's open rows"}
 
     def ask(self, question, choices, part, wait):
         q = {"id": datetime.now().strftime("q-%Y%m%d-%H%M%S-") + secrets.token_hex(2), "text": question}

@@ -1,132 +1,168 @@
-[
- {
-  "id": "3",
-  "text": "Make this heading say who we are, not just 'Team'.",
-  "created": "2026-12-05T18:02:11Z",
-  "channel": "work",
-  "size": "small",
-  "status": "done",
-  "commit": "4be91c0",
-  "parts": [
-   {
-    "id": "about/ #team",
-    "name": "Our team heading",
-    "kind": "heading",
-    "surface": "example-org-site",
-    "location": "/about/",
-    "box": {
-     "x": 96,
-     "y": 180,
-     "w": 420,
-     "h": 44,
-     "unit": "css-px",
-     "viewport": {
-      "w": 1280,
-      "h": 720
+{
+ "surface": "example-org-site",
+ "updated": "2026-12-05T18:08:00Z",
+ "notes": [
+  {
+   "id": "3",
+   "text": "Make this heading say who we are, not just 'Team'.",
+   "created": "2026-12-05T18:02:11Z",
+   "channel": "work",
+   "size": "small",
+   "status": "done",
+   "commit": "4be91c0",
+   "parts": [
+    {
+     "id": "about/ #team",
+     "name": "Our team heading",
+     "kind": "heading",
+     "surface": "example-org-site",
+     "location": "/about/",
+     "box": {
+      "x": 96,
+      "y": 180,
+      "w": 420,
+      "h": 44,
+      "unit": "css-px",
+      "viewport": {
+       "w": 1280,
+       "h": 720
+      }
+     },
+     "selector": "#team",
+     "text": "Team",
+     "state": {
+      "pointing": true
      }
-    },
-    "selector": "#team",
-    "text": "Team",
-    "state": {
-     "pointing": true
     }
-   }
-  ]
- },
- {
-  "id": "4",
-  "text": "These three cards feel crowded. Give them room.",
-  "created": "2026-12-05T18:02:40Z",
-  "channel": "work",
-  "size": "large",
-  "status": "done",
-  "assumed": "More space between the cards, same card size",
-  "parts": [
-   {
-    "id": "about/ main>section:nth-child(3)>div:nth-child(1)",
-    "name": "First team card",
-    "kind": "card",
-    "surface": "example-org-site",
-    "location": "/about/",
-    "box": {
-     "x": 96,
-     "y": 260,
-     "w": 360,
-     "h": 300,
-     "unit": "css-px",
-     "viewport": {
-      "w": 1280,
-      "h": 720
-     }
+   ]
+  },
+  {
+   "id": "4",
+   "text": "These three cards feel crowded. Give them room.",
+   "created": "2026-12-05T18:02:40Z",
+   "channel": "work",
+   "size": "large",
+   "status": "done",
+   "assumed": "More space between the cards, same card size",
+   "parts": [
+    {
+     "id": "about/ main>section:nth-child(3)>div:nth-child(1)",
+     "name": "First team card",
+     "kind": "card",
+     "surface": "example-org-site",
+     "location": "/about/",
+     "box": {
+      "x": 96,
+      "y": 260,
+      "w": 360,
+      "h": 300,
+      "unit": "css-px",
+      "viewport": {
+       "w": 1280,
+       "h": 720
+      }
+     },
+     "selector": "main>section:nth-child(3)>div:nth-child(1)"
     },
-    "selector": "main>section:nth-child(3)>div:nth-child(1)"
-   },
-   {
-    "id": "about/ main>section:nth-child(3)>div:nth-child(2)",
-    "name": "Second team card",
-    "kind": "card",
-    "surface": "example-org-site",
-    "location": "/about/",
-    "box": {
-     "x": 472,
-     "y": 260,
-     "w": 360,
-     "h": 300,
-     "unit": "css-px",
-     "viewport": {
-      "w": 1280,
-      "h": 720
-     }
+    {
+     "id": "about/ main>section:nth-child(3)>div:nth-child(2)",
+     "name": "Second team card",
+     "kind": "card",
+     "surface": "example-org-site",
+     "location": "/about/",
+     "box": {
+      "x": 472,
+      "y": 260,
+      "w": 360,
+      "h": 300,
+      "unit": "css-px",
+      "viewport": {
+       "w": 1280,
+       "h": 720
+      }
+     },
+     "selector": "main>section:nth-child(3)>div:nth-child(2)"
     },
-    "selector": "main>section:nth-child(3)>div:nth-child(2)"
-   },
-   {
-    "id": "about/ main>section:nth-child(3)>div:nth-child(3)",
-    "name": "Third team card",
-    "kind": "card",
-    "surface": "example-org-site",
-    "location": "/about/",
-    "box": {
-     "x": 848,
-     "y": 260,
-     "w": 360,
-     "h": 300,
-     "unit": "css-px",
-     "viewport": {
+    {
+     "id": "about/ main>section:nth-child(3)>div:nth-child(3)",
+     "name": "Third team card",
+     "kind": "card",
+     "surface": "example-org-site",
+     "location": "/about/",
+     "box": {
+      "x": 848,
+      "y": 260,
+      "w": 360,
+      "h": 300,
+      "unit": "css-px",
+      "viewport": {
+       "w": 1280,
+       "h": 720
+      }
+     },
+     "selector": "main>section:nth-child(3)>div:nth-child(3)"
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "text": "Add a link to the contact page here.",
+   "created": "2026-12-05T18:05:02Z",
+   "channel": "work",
+   "status": "waiting",
+   "parts": [
+    {
+     "id": "home footer",
+     "name": "Footer",
+     "kind": "region",
+     "surface": "example-org-site",
+     "location": "/",
+     "box": {
+      "x": 0,
+      "y": 620,
       "w": 1280,
-      "h": 720
+      "h": 100,
+      "unit": "css-px",
+      "viewport": {
+       "w": 1280,
+       "h": 720
+      }
+     },
+     "selector": "footer"
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "text": "Make the footer text a little bigger.",
+   "created": "2026-12-05T18:07:30Z",
+   "channel": "work",
+   "status": "sent",
+   "parts": [
+    {
+     "id": "home footer p",
+     "name": "Footer text",
+     "kind": "text",
+     "surface": "example-org-site",
+     "location": "/",
+     "box": {
+      "x": 24,
+      "y": 640,
+      "w": 300,
+      "h": 24,
+      "unit": "css-px",
+      "viewport": {
+       "w": 1280,
+       "h": 720
+      }
+     },
+     "selector": "footer>p",
+     "text": "Made with care",
+     "state": {
+      "scrollY": 0
      }
-    },
-    "selector": "main>section:nth-child(3)>div:nth-child(3)"
-   }
-  ]
- },
- {
-  "id": "5",
-  "text": "Add a link to the contact page here.",
-  "created": "2026-12-05T18:05:02Z",
-  "channel": "work",
-  "status": "working",
-  "parts": [
-   {
-    "id": "home footer",
-    "name": "Footer",
-    "kind": "region",
-    "surface": "example-org-site",
-    "location": "/",
-    "box": {
-     "x": 0,
-     "y": 620,
-     "w": 1280,
-     "h": 100,
-     "unit": "css-px",
-     "viewport": {
-      "w": 1280,
-      "h": 720
-     }
-    },
-    "selector": "footer"
-   }
-  ]
- }
-]
+    }
+   ]
+  }
+ ]
+}

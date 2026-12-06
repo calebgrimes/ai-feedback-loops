@@ -6,7 +6,7 @@
   conformance.py --selftest          good and bad samples; each bad sample must fail
   conformance.py --selftest --break  take each rule out and show that its bad sample then passes
 
-The folder holds surface.json (one manifest), notes.json (a list of notes), asks.json (a list of asks).
+The folder holds surface.json (one manifest), notes.json (a list of notes, or {surface, updated, notes} as the Site Review page saves it), asks.json (a list of asks).
 Each file is checked against its schema, then against the rules R1 to R6 below.
 Python 3 standard library only. The validator knows only the schema keywords that the schemas use;
 an unknown keyword is an error, so the schemas and this checker cannot drift apart without a sign.
@@ -164,7 +164,10 @@ def check(s, notes, asks, rules=None):
 
 def load(folder):
     f = pathlib.Path(folder)
-    return [json.loads((f / n).read_text()) for n in ("surface.json", "notes.json", "asks.json")]
+    s, n, a = [json.loads((f / x).read_text()) for x in ("surface.json", "notes.json", "asks.json")]
+    if isinstance(n, dict) and "notes" in n:  # the file a review page saves: {"surface", "updated", "notes": [...]}
+        n = n["notes"]
+    return [s, n, a]
 
 
 def report(folder):
