@@ -30,6 +30,7 @@ main{position:relative;flex:1;min-height:0}
 #hl{box-sizing:border-box;position:absolute;pointer-events:none;border:2px dashed var(--pc-blue);border-radius:6px;background:#0A84FF0f;display:none;z-index:5}
 /* Kit feedback (0.6): the tool's own parts get a dashed orange outline and the word "Tool note"; page mode stays blue. */
 #thl{box-sizing:border-box;position:fixed;pointer-events:none;border:2px dashed var(--bad);border-radius:6px;background:#B84F000f;display:none;z-index:35}
+#thl.low::after{top:auto;bottom:-22px}
 #thl::after{content:"Tool note";position:absolute;left:-2px;top:-22px;font:700 11px/16px var(--sans);background:var(--bad);color:#fff;border-radius:8px;padding:0 7px;white-space:nowrap}
 #toolBtn[aria-pressed="true"],#toolBtn[aria-pressed="true"]:hover{background:var(--bad);border-color:var(--bad);color:#fff}
 .pop.pcbox.tool{outline:2px dashed var(--bad);outline-offset:2px}.pop.pcbox.tool .hd b{color:var(--bad)}
@@ -814,6 +815,7 @@ document.addEventListener("pointermove", (ev) => {
   const k = toolMode && $("pop").hidden ? kitPart(ev.target) : null, h = $("thl");
   if (!k) { h.style.display = "none"; return; }
   const r = k[0].getBoundingClientRect(); Object.assign(h.style, { display: "block", left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + 6 + "px", height: r.height + 6 + "px" });
+  h.classList.toggle("low", r.top < 26); // near the top edge the label goes below, so it is not cut off
 }, true);
 document.addEventListener("click", (ev) => {
   if (!toolMode || !$("pop").hidden || ev.target.closest?.("#toolBtn")) return; // the tool button itself still turns the mode off
