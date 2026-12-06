@@ -43,15 +43,31 @@ const BREAKS = [
   [".pop.pcbox .btn.rnd{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:34px;height:34px;padding:0}", ".pop.pcbox .btn.rnd{width:auto;height:auto}", "Cancel and Send are round 34px icon buttons"],
   ['const t = (e.getAttribute?.("aria-label") || textOf(e) ||', 'const t = (e.getAttribute?.("aria-label") || e.textContent ||', "a picked page keeps its style text out of its name"],
   ["Always edit this changes.md in the main folder, never a copy inside a git worktree", "Edit changes.md", "the worker is told to keep changes.md in the main folder"],
+  // 0.5.3
+  ["queue = Array.isArray(queue) ? queue.map(cleanNote).filter(Boolean) : [];", 'queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : [];', "an old or damaged saved note never stops the page"],
+  ['$("popText").addEventListener("input", clampBox);', "", "the comment box stays inside the window as the field grows"],
+  ['!$("pop").hidden && ev.key === "Enter"', 'ev.key === "Enter"', "a fast double Command+Enter sends one note", [['$("popText").value.trim(); $("popText").value = "";', '$("popText").value.trim();']]],
+  [".pop{box-sizing:border-box;position:fixed;", ".pop{position:fixed;", "popovers fit a 390 px screen"],
+  ['{ $("hl").style.display = "none"; drawPill(); }, true);', '{ $("hl").style.display = "none"; }, true);', "the group pill follows the page copy when it scrolls"],
+  ["ro = new d.defaultView.ResizeObserver(follow); ro.observe(d.documentElement);", "", "the marks follow their parts when the page copy changes layout"],
+  ['addEventListener("resize", follow);', "", "the open comment box and the marks follow a window resize", [["ro = new d.defaultView.ResizeObserver(follow); ro.observe(d.documentElement);", ""]]],
+  ["\nnumberAll();", "", "every note has one number"],
+  [".pop.pcbox,#askPanel,.bump{animation:none}}", ".pcbox,#askPanel,.bump{animation:none}}", "the comment box stops its pop with reduced motion"],
+  ['d.addEventListener("keydown", (ev) => { if (ev.key === "Escape") escapeAll(); });', "", "Escape from inside the page copy closes the popover and resets its button"],
+  ['function syncAria() { for (const [p, b] of POPS) $(b).setAttribute("aria-expanded", String(!$(p).hidden)); }', "function syncAria() {}", "Escape from inside the page copy closes the popover and resets its button"],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
 function preview(brk, granted) { // the fake desktop layer and a stand-in for window.claude.use, then the page itself
   let page = base;
-  if (brk) { if (!page.includes(brk[0])) throw new Error("break not found: " + brk[0]); page = page.replace(brk[0], brk[1]); }
+  if (brk) for (const [a, b] of [[brk[0], brk[1]], ...(brk[3] || [])]) { if (!page.includes(a)) throw new Error("break not found: " + a); page = page.replace(a, b); } // brk[3]: more damage for the same break
   writeFileSync(join(out, "preview.html"), page.replace('<html lang="en">', '<html lang="en"><script>' + (granted ? "" : "window.__granted = false;\n") + fake.replace(/<\//g, "<\\/") + "</script>"));
 }
 
+const fits = (id) => `(() => { const e = document.getElementById("${id}"), r = e.getBoundingClientRect(); return !e.hidden && r.width > 0 && r.left >= 0 && r.right <= innerWidth + .5; })()`;
+// Open a popover, click inside the page copy (so the keys go there), press Escape: the popover must close and its button must say so.
+const escCheck = (btn, pop, label) => [`click=#${btn}`, "wait=500", "click=frame:#title", `eval=(window.__o = !document.getElementById("${pop}").hidden && document.getElementById("${btn}").getAttribute("aria-expanded") === "true", "ok")`, "key=Escape",
+  `eval=(() => { try { return (window.__o && document.getElementById("${pop}").hidden && document.getElementById("${btn}").getAttribute("aria-expanded") === "false") ? "✔ PASS Escape from inside the page copy closes the popover and resets its button: ${label}" : "✖ FAIL Escape from inside the page copy closes the popover and resets its button: ${label}"; } catch (e) { return "✖ FAIL Escape from inside the page copy closes the popover and resets its button: ${label} (" + e.message + ")"; } })()`];
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
 const F = 'document.querySelector("iframe").contentDocument';
 const steps = [
@@ -147,6 +163,44 @@ const steps = [
   check("the notes list shows it as ◐ Sent, waiting for DONE, with a ✕ Clear button", `document.getElementById("qList").textContent.includes("◐ Sent, waiting for DONE") && !!document.querySelector('[aria-label="Clear sent note 1"]')`),
   `click=[aria-label="Clear sent note 1"]`, "wait=400",
   check("a stuck sent note can be cleared: the ◐ pin, the chip, and the saved note go", `${F}.querySelectorAll(".__rv-pin").length === 0 && document.getElementById("qSend").hidden && document.getElementById("qPop").hidden && localStorage.getItem("site-review-Test Site-sent") === "[]"`),
+  // 0.5.3: an old or damaged saved note, note numbers, the comment box, marks that follow the layout, Escape, a narrow screen, reduced motion.
+  `eval=(localStorage.setItem("site-review-Test Site-queue", JSON.stringify([{ text: "old note" }, { text: "b", where: 5, sels: "#title", pins: "nope", page: "" }, { text: 7 }, null])), localStorage.setItem("site-review-Test Site-sent", JSON.stringify([{ text: "s1", no: 1, where: "/ · <h1#title> Example", page: "", sels: ["#title"], b: Date.now() - 700000, done0: 0 }, { text: "s2" }])), localStorage.setItem("site-review-Test Site-page", '""'), "ok")`,
+  "reload", "wait=900", `eval=__review.sendWait = 600000, "ok"`,
+  check("an old or damaged saved note never stops the page: it loads and the usable notes stay", `!!${F}.getElementById("title") && __review.queue().length === 2 && __review.sent().length === 2 && __review.queue().every((x) => typeof x.where === "string" && Array.isArray(x.sels) && Array.isArray(x.pins)) && __review.sent().every((x) => typeof x.where === "string")`),
+  "click=#qSend",
+  check("every note has one number: no two are the same", `(() => { const n = [...__review.sent(), ...__review.queue()].map((x) => x.no); return n.length === 4 && new Set(n).size === 4 && n.every(Number.isInteger); })()`),
+  check("every note has one number: the list shows it for waiting and sent notes", `(() => { const t = document.getElementById("qList").textContent; return /3\\. old note/.test(t) && /1\\. s1/.test(t) && /2\\. s2/.test(t); })()`),
+  "click=#qSend",
+  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Numbered", "click=#popGo",
+  check("every note has one number: a new note continues after the highest", `__review.queue().at(-1).no === 5`),
+  "click=frame:p.lead", "type=#popText::Box test", "wait=400",
+  `eval=(() => { const p = document.getElementById("pop"), t = document.getElementById("popText"); p.style.top = innerHeight - 130 + "px"; t.value = "line\\n".repeat(10); t.dispatchEvent(new Event("input")); return "ok"; })()`,
+  check("the comment box stays inside the window as the field grows: Cancel and Send stay visible", `["pop", "popCancel", "popGo"].every((id) => document.getElementById(id).getBoundingClientRect().bottom <= innerHeight)`),
+  `eval=(window.__n1 = __review.queue().length, (() => { const t = document.getElementById("popText"); for (let i = 0; i < 2; i++) t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); })(), "ok")`,
+  check("a fast double Command+Enter sends one note", `__review.queue().length === __n1 + 1`),
+  // The marks follow the page copy: scroll (the pill is fixed), a layout change, and a window resize with the comment box open.
+  `eval=(${F}.body.style.cssText += ";padding-top:200px;min-height:3000px", "ok")`, "shiftclick=frame:#title", "wait=300",
+  `eval=(${F}.defaultView.scrollTo(0, 100), "ok")`, "wait=300",
+  check("the group pill follows the page copy when it scrolls", `Math.abs(document.querySelector(".gpill").getBoundingClientRect().top - (document.querySelector("iframe").getBoundingClientRect().top + ${F}.querySelector("#title").getBoundingClientRect().top - 34)) < 2`),
+  `eval=(${F}.body.style.paddingTop = "100px", "ok")`, "wait=300",
+  check("the marks follow their parts when the page copy changes layout", `Math.abs(${F}.querySelector(".__rv-out.__rv-pick").getBoundingClientRect().top - (${F}.querySelector("#title").getBoundingClientRect().top - 6)) < 2`),
+  "click=frame:p.lead", "wait=400", "size=500x300", "wait=300",
+  check("the open comment box and the marks follow a window resize", `(() => { const p = document.getElementById("pop"), r = p.getBoundingClientRect(); return !p.hidden && r.right <= innerWidth && r.bottom <= innerHeight && Math.abs(${F}.querySelector(".__rv-out.__rv-pick").getBoundingClientRect().top - (${F}.querySelector("#title").getBoundingClientRect().top - 6)) < 2; })()`),
+  "click=#popCancel", "size=1000x700", "click=#pointBtn",
+  ...escCheck("gearBtn", "gearPop", "Settings"),
+  ...escCheck("reqBtn", "reqPop", "Requests"),
+  ...escCheck("qSend", "qPop", "Notes"),
+  `eval=__put(__review.askDir() + "/q-2.json", JSON.stringify({ id: "q-2", text: "Second question?", choices: ["Yes", "No"], created: "2026-01-02T00:00:00Z" })), "ok"`, "wait=1800",
+  "click=frame:#title", `eval=(window.__o = !document.getElementById("askPanel").hidden && document.getElementById("askBtn").getAttribute("aria-expanded") === "true", "ok")`, "key=Escape",
+  check("Escape from inside the page copy closes the popover and resets its button: Claude asks", `window.__o && document.getElementById("askPanel").hidden && document.getElementById("askBtn").getAttribute("aria-expanded") === "false"`),
+  "size=390x800", "wait=300",
+  "click=#gearBtn", check("popovers fit a 390 px screen: Settings", fits("gearPop")),
+  "click=#reqBtn", "wait=400", check("popovers fit a 390 px screen: Requests", fits("reqPop")),
+  "click=#qSend", check("popovers fit a 390 px screen: Notes", fits("qPop")),
+  `eval=__put(__review.askDir() + "/q-3.json", JSON.stringify({ id: "q-3", text: "Third question, a long one about the heading on this page, to see that the card fits?", choices: ["Yes", "No"], created: "2026-01-03T00:00:00Z" })), "ok"`, "wait=1800",
+  check("popovers fit a 390 px screen: Claude asks", fits("askPanel")),
+  "size=1000x700", "click=#pointBtn", "click=frame:p.lead", "wait=400", "reduce=on", "wait=200",
+  check("the comment box stops its pop with reduced motion", `!document.getElementById("pop").hidden && getComputedStyle(document.getElementById("pop")).animationName === "none"`),
 ];
 
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });

@@ -173,6 +173,12 @@ const steps = [
   check("plain Enter in the Change dialog does not send", `document.getElementById("chgDlg").open && __app.notes.list().length === __n0 + 2`),
   "key=Meta+Enter",
   check("Command+Enter in the Change dialog sends the note", `!document.getElementById("chgDlg").open && __app.notes.list().length === __n0 + 3`),
+  // 0.5.3: the comment box stays inside the window as the field grows, and a fast double Command+Enter sends one note.
+  "click=#starter h2", "type=#pop-text::Box test", "wait=400",
+  `eval=(() => { const p = document.getElementById("pop"), t = document.getElementById("pop-text"); p.style.top = innerHeight - 130 + "px"; t.value = "line\\n".repeat(10); t.dispatchEvent(new Event("input")); return "ok"; })()`,
+  check("the comment box stays inside the window as the field grows: Cancel and Send stay visible", `["pop", "pop-cancel", "pop-go"].every((id) => document.getElementById(id).getBoundingClientRect().bottom <= innerHeight)`),
+  `eval=(window.__n2 = __app.notes.list().length, (() => { const t = document.getElementById("pop-text"); for (let i = 0; i < 2; i++) t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); })(), "ok")`,
+  check("a fast double Command+Enter sends one note", `__app.notes.list().length === __n2 + 1`),
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
@@ -185,21 +191,24 @@ const BREAKS = [
   ["setTimeout(() => c.remove(), 1000);", "setTimeout(() => {}, 1000);", "the ◐ SENT picture closes"],
   ['style="fill: var(--pc-or)"', 'style="fill: var(--accent)"', "Claude's arrow is ORANGE"],
   ["st.done > x.done0 && st.open === 0", "st.done > 999", "when the change is DONE, a tilted"],
-  ['(ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $(go).click(); }', '(ev.metaKey || ev.ctrlKey) && !ev.isComposing) { }', "Command+Enter in the comment box sends the note"],
+  ['(ev.metaKey || ev.ctrlKey) && !ev.isComposing && !ev.target.closest("[hidden]")) { ev.preventDefault(); $(go).click(); }', '(ev.metaKey || ev.ctrlKey) && !ev.isComposing && !ev.target.closest("[hidden]")) { }', "Command+Enter in the comment box sends the note"],
   ['ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)', 'ev.key === "Enter"', "plain Enter does not send"],
   ['function openPop(x, y) {\n  $("hl").style.display = "none";\n', "function openPop(x, y) {\n", "the hover box is hidden once the comment box opens"],
   ['document.documentElement.addEventListener("mouseleave", () => { $("hl").style.display = "none"; });', "", "the hover box hides when the pointer leaves the page"],
   [".pcbox .btn.rnd { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 34px; height: 34px; padding: 0;", ".pcbox .btn.rnd { width: auto; height: auto;", "Cancel and Send are round 34px icon buttons"],
   ['const t = (e.getAttribute?.("aria-label") || textOf(e) ||', 'const t = (e.getAttribute?.("aria-label") || e.textContent ||', "a picked page keeps its style text out of its name"],
   ["Edit changes.md in the app's folder itself, never a copy inside a git worktree", "Edit changes.md", "the brief says to edit changes.md in the app's folder"],
+  ['  $("pop-text").addEventListener("input", clampBox);\n', "", "the comment box stays inside the window as the field grows"],
+  ['&& !ev.target.closest("[hidden]")) {', ") {", "a fast double Command+Enter sends one note", [['$("pop-text").value.trim(), t = popTarget; $("pop-text").value = "";', '$("pop-text").value.trim(), t = popTarget;']]],
 ];
 const desk = (extra) => { try { return execFileSync("node", [join(here, "desk.mjs"), ...extra, "--hash", "qa", ...steps], { encoding: "utf8" }); } catch (e) { return String(e.stdout || "") + String(e.message || e); } };
 if (process.argv.includes("--break")) {
   const base = execFileSync("python3", ["-c", `import sys; sys.path.insert(0, ${JSON.stringify(here)}); import build_preview as b; sys.stdout.write(b.build())`], { encoding: "utf8", maxBuffer: 1 << 26 });
   const dir = mkdtempSync(join(tmpdir(), "clicks-break-")); let code = 0;
-  for (const [a, b, name] of BREAKS) {
-    if (!base.includes(a)) { console.log(`✖ FAIL break not found: ${a}`); code = 1; continue; }
-    writeFileSync(join(dir, "p.html"), base.replace(a, b));
+  for (const [a, b, name, more] of BREAKS) {
+    if (![a, ...(more || []).map((m) => m[0])].every((x) => base.includes(x))) { console.log(`✖ FAIL break not found: ${a}`); code = 1; continue; }
+    let broken = base.replace(a, b); for (const [x, y] of more || []) broken = broken.replace(x, y);
+    writeFileSync(join(dir, "p.html"), broken);
     const fails = desk(["--url", "file://" + join(dir, "p.html")]).split("\n").filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
     const ok = fails.some((f) => f.startsWith(name));
     console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${a.slice(0, 50)}" makes "${name}" fail`); code ||= ok ? 0 : 1;

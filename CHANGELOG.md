@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.3 (2026-12-05)
+More fixes from a second test of the Site Review page.
+
+- **The page always loads.** A saved note from an older kit, or a damaged one, no longer breaks the page for good. The page fixes each note when it loads, or drops it if it has no text.
+- **The comment box stays on screen.** When the text field grows, the box moves up so Cancel and Send stay in view. It does the same when the window changes size. Same fix in the app.
+- **One Send for a fast double press.** Pressing Command+Enter twice very fast sends one note, not two. The field also clears after Send. Same fix in the app.
+- **Popovers fit a narrow screen.** Settings, Notes, Requests, and the Claude asks card are no longer wider than a 390 px screen.
+- **Marks follow the page.** The group pill moves when the page copy scrolls. The select boxes, pill, pins, outlines, and the open comment box follow the page when the window or the page layout changes.
+- **One number for each note.** A note keeps its number from the first send until DONE. A new note takes the next free number. The notes list shows the number for waiting and sent notes.
+- **Reduced motion.** The comment box now stops its pop-in when the person asks for less motion.
+- **Escape closes every popover.** This includes Settings, Notes, Requests, and Claude asks, also when the cursor is inside the page copy. Each bar button resets its open state. Requests now has this state too.
+- **Tests.** One new check for each fix in `scripts/site_clicks.mjs`, and for the two app fixes in `qa/clicks.mjs`, each with a break. `qa/desk.mjs` has two new steps: `size=WxH` and `reduce=on`.
+
 ## 0.5.2 (2026-12-05)
 Fixes from a test of the Site Review page.
 

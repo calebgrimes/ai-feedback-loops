@@ -1000,7 +1000,13 @@ function openPop(x, y) {
   const pop = $("pop"); pop.hidden = false;
   pop.style.left = Math.max(8, Math.min(x, innerWidth - pop.offsetWidth - 8)) + "px";
   pop.style.top = Math.max(8, Math.min(y + 12, innerHeight - pop.offsetHeight - 8)) + "px";
-  $("pop-text").focus();
+  clampBox(); $("pop-text").focus();
+}
+// Keep the open comment box inside the window: it grows as you type, and the window can change size.
+function clampBox() {
+  const p = $("pop"); if (p.hidden) return;
+  p.style.left = Math.max(8, Math.min(parseFloat(p.style.left) || 0, innerWidth - p.offsetWidth - 8)) + "px";
+  p.style.top = Math.max(8, Math.min(parseFloat(p.style.top) || 0, innerHeight - p.offsetHeight - 8)) + "px";
 }
 // Send: the box shows ◐ SENT for about 1 s, then closes. The note is already in the list; this copy of the box is only a picture.
 function flashSent(text) {
@@ -1050,14 +1056,15 @@ function setupPointing() {
   }, true);
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && pointing) setPointing(false); });
   // ⌘↩ or Ctrl+Enter in a comment box clicks its Send button. Plain Enter keeps its new line.
-  document.addEventListener("keydown", (ev) => { const go = { "pop-text": "pop-go", "c-text": "c-go" }[ev.target.id]; if (go && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $(go).click(); } });
+  document.addEventListener("keydown", (ev) => { const go = { "pop-text": "pop-go", "c-text": "c-go" }[ev.target.id]; if (go && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing && !ev.target.closest("[hidden]")) { ev.preventDefault(); $(go).click(); } });
   // A drag that starts on a link or an image must draw the frame, not drag the link.
   document.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0 && !mine(ev.target)) ev.preventDefault(); }, true); // no native drag, no text selection
   document.addEventListener("dragstart", (ev) => { if (pointing) ev.preventDefault(); }, true);
   document.addEventListener("pointercancel", () => { drag = null; $("marq").style.display = "none"; }, true);
   $("pop-cancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
+  $("pop-text").addEventListener("input", clampBox);
   $("pop-go").onclick = () => {
-    const text = $("pop-text").value.trim(), t = popTarget;
+    const text = $("pop-text").value.trim(), t = popTarget; $("pop-text").value = "";
     if (!text) { $("pop-err").textContent = "Write the comment first."; return; }
     flashSent(text);
     addNote(text, t.what, t.pins, t.sels);
@@ -1065,7 +1072,7 @@ function setupPointing() {
     toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
   let pinRaf = 0; // the marks follow their parts when the page scrolls or resizes
-  const follow = () => { if (pinRaf) return; pinRaf = requestAnimationFrame(() => { pinRaf = 0; drawPins(); if (group.length) drawBoxes(); }); };
+  const follow = () => { if (pinRaf) return; pinRaf = requestAnimationFrame(() => { pinRaf = 0; drawPins(); if (group.length) drawBoxes(); clampBox(); }); };
   addEventListener("resize", follow); addEventListener("scroll", follow, true);
 }
 
