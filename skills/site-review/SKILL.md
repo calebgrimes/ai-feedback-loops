@@ -1,11 +1,11 @@
 ---
 name: site-review
-description: Review a whole static website with the point-and-comment loop. Makes a private Site Review artifact that shows copies of every page of the site in one frame, with Point and comment (click, drag a frame, or Shift-click a group), one Send button, notes that go by themselves 15 s after the last one to ONE Claude Code change worker in the site's folder, Claude asks questions in the page, and a Requests list that reads changes.md. Covers make, check, the first publish, the hand-over to the person, and the republish after each site change. Use when someone says "review my website", "point and comment on my site", "comment on my site's pages", "a review page for my site", or runs /artifact-app-kit:site-review. NOT for a desktop app made from one page (use new-artifact-app), NOT for a site that needs a server to render its pages (the copy is static), and NOT for a public preview link for other people (full access works only for the person who publishes it).
+description: Review a whole static website with the feedback loop. Makes a private Site Review page (a Claude artifact today) that shows copies of every page of the site in one frame, with Point and comment (click, drag a frame, or Shift-click a group), one Send button, notes that go by themselves 15 s after the last one to ONE AI worker in the site's folder, questions in the page, and a Requests list that reads changes.md. Covers make, check, the first publish, the hand-over to the person, and the republish after each site change. Use when someone says "review my website", "point and comment on my site", "comment on my site's pages", "a review page for my site", "add a feedback loop to my site", or runs /ai-feedback-loops:site-review. NOT for a desktop app made from one page (use new-artifact-app), NOT for a site that needs a server to render its pages (the copy is static), and NOT for a public preview link for other people (full access works only for the person who publishes it).
 ---
 
 # Site review
 
-You make one private artifact page for a static website. The page shows copies of the site's pages. The person points at any part of any page, writes a note, and sends the notes to one Claude Code worker. The worker changes the site, makes it live, and refreshes the review copy.
+You make one private artifact page for a static website. The page shows copies of the site's pages. The person points at any part of any page, writes a note, and sends the notes to one AI worker (Claude Code today). The worker changes the site, makes it live, and refreshes the review copy.
 
 Template: `${CLAUDE_PLUGIN_ROOT}/templates/site-review/review.html`. Script: `${CLAUDE_PLUGIN_ROOT}/scripts/site_review.py`.
 

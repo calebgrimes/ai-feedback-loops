@@ -7,6 +7,9 @@
 - **Plugin users get it by itself.** `.mcp.json` at the plugin root starts the server in Claude Code. `mcp/README.md` shows the setup for Gemini CLI and Codex CLI (TO CONFIRM).
 - **One wake for both.** The doorbell's find, start, and wake steps are now one function, `wake_worker` in `scripts/doorbell.py`. The doorbell and the `wake` tool both call it. The doorbell's checks are unchanged.
 - **Tests.** `mcp/selftest.py` talks MCP to the server over stdio, against a fake website folder, a fake TV project, and a fake `claude`. `--break` takes out the state cap, the surface lookup, the one-worker rule, and the question limit, and shows that each one's check fails.
+- **Renamed to ai-feedback-loops.** Install again with the new names:
+  `/plugin marketplace add calebgrimes/ai-feedback-loops` then `/plugin install ai-feedback-loops@ai-feedback-loops`. Slash commands are now `/ai-feedback-loops:new`, `/ai-feedback-loops:feedback`, and `/ai-feedback-loops:site-review`. The doorbell keeps its old launchd label and reads `~/.config/ai-feedback-loops/` first, then the old `~/.config/artifact-app-kit/`. The update check variable `ARTIFACT_APP_KIT_NO_UPDATE_CHECK` still works.
+- **Neutral wording.** The kit is described as a feedback loop for any surface and any AI worker. Words in the page that name the worker ("asks", "Copy for ...") follow the AI setting in the gear. Claude artifacts and Claude Code are the first surface and the first agent, not the only ones.
 
 ## 0.8.0 (2026-12-06)
 - **The wait pauses while you point.** The 15 s wait did not run while the comment box, the list, or an edit was open. It now also stops while Point is on. The chip shows "⏸ 2". When you stop, the full 15 s starts again. Same in Site Review and in the app template.

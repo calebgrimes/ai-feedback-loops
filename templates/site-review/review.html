@@ -162,7 +162,7 @@ main{position:relative;flex:1;min-height:0}
 <div id="claude-cursor" aria-hidden="true"><svg width="30" height="43" viewBox="0 0 28 40"><path d="M2 2 L2 31 L9.4 24.2 L14.6 36.6 L19.4 34.5 L14.3 22.4 L24.5 22.4 Z" fill="#FF9F0A" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg><span>Claude</span></div>
 
 <script>
-// Site Review (artifact-app-kit): copies of a static site's pages, published beside this page under site/,
+// Site Review (ai-feedback-loops): copies of a static site's pages, published beside this page under site/,
 // shown in a same-origin frame so Point and comment can reach every part. Send puts a note in a waiting list;
 // 15 s after the last note the list goes to ONE Claude Code worker in the site's folder. Requests reads changes.md there.
 // The worker asks questions through files in the review folder (ask.py); the Claude asks card answers them.
@@ -619,9 +619,22 @@ const QUICK = {
   codex: null,
 };
 const agentOf = () => { let a = null; try { a = localStorage.getItem("kit.agent"); } catch {} if (!AGENTS.some((x) => x[0] === a)) a = document.documentElement.dataset.agent; return AGENTS.some((x) => x[0] === a) ? a : "claude"; };
+// The display name of the agent in the AI setting. "Other" reads as "the AI". agn starts a sentence; agm sits in a sentence.
+const agm = () => { const a = agentOf(); return a === "other" ? "the AI" : AGENTS.find((x) => x[0] === a)[1]; };
+const agn = () => { const m = agm(); return m[0].toUpperCase() + m.slice(1); };
+function paintAgentText() { // words that name the worker follow the AI setting; the default is Claude
+  const n = agn(), t = (id, f) => { const e = $(id); if (e) f(e); };
+  t("askBtn", (e) => { e.setAttribute("aria-label", `${n} asks`); e.title = `${n} asks: questions from the change worker${e.title.includes("(Q)") ? " (Q)" : ""}`; });
+  t("askPanel", (e) => e.setAttribute("aria-label", `${n} asks`));
+  t("askX", (e) => e.setAttribute("aria-label", `Close ${n} asks`));
+  t("tCopy", (e) => { e.textContent = `Copy for ${agm()}`; });
+  const h = document.querySelector("#askPanel h3, #askPanel .ah > span"); if (h) h.textContent = `◆ ${n} asks`;
+  const c = document.querySelector("#claude-cursor span"); if (c) c.textContent = n;
+}
 function paintMark() {
   const a = agentOf(); $("pointBtn").querySelector(".ic").innerHTML = MARKS[a]; $("pointBtn").dataset.agent = a;
   for (const b of document.querySelectorAll("[data-ag]")) b.setAttribute("aria-pressed", String(b.dataset.ag === a));
+  paintAgentText();
 }
 window.__review.agent = agentOf;
 function setAgent(a) { try { localStorage.setItem("kit.agent", a); } catch {} paintMark(); }
@@ -727,8 +740,8 @@ async function connect() {
   if (!D?.fs) {
     const st = D?.install ? await D.install.state().catch(() => "unavailable") : "unavailable";
     if (st === "available") { D.install.request().catch(() => {}); throw new Error("Install this page as an app, open it from the Dock, then click Send now again."); }
-    if (st === "installed") throw new Error("Open the installed Site Review app from the Dock to send. Here, use Copy all and paste the notes to Claude.");
-    throw new Error("Sending needs the Claude desktop app. Use Copy all and paste the notes to Claude.");
+    if (st === "installed") throw new Error(`Open the installed Site Review app from the Dock to send. Here, use Copy all and paste the notes to ${agm()}.`);
+    throw new Error(`Sending needs the Claude desktop app. Use Copy all and paste the notes to ${agm()}.`);
   }
   let st = (await D.permissions.state().catch(() => ({})))["full-access"];
   if (st !== "granted") st = (await D.permissions.request(["full-access"]).catch(() => ({})))["full-access"];
@@ -784,7 +797,7 @@ async function askAnswer(id, answer) {
     const q = JSON.parse(await D.fs.readFile(p, "utf8"));
     q.answer = answer; q.answeredAt = new Date().toISOString();
     await D.fs.writeFile(p + ".page.tmp", JSON.stringify(q, null, 1), "utf8"); await D.fs.rename(p + ".page.tmp", p); // ask.py never reads half a file
-    askFiles.delete(id + ".json"); await askPoll(); toast("✔ Claude has your answer");
+    askFiles.delete(id + ".json"); await askPoll(); toast(`✔ ${agn()} has your answer`);
   } catch (e) { toast("✖ The answer was not saved: " + String(e.message || e).split("\n")[0]); }
 }
 // A point is the "Pointed at" text ("/about/ · <h2#team.big> ...") or a CSS selector. Other pages open first.
@@ -803,7 +816,7 @@ function askMark(q) {
   e.scrollIntoView({ block: "center" });
   const r = e.getBoundingClientRect();
   const box = inDoc("div", "__rv-mark", { left: r.left - 6, top: r.top - 6, width: r.width + 12, height: r.height + 12 }, ""), lab = doc.createElement("div");
-  box.append(outlineIn(e, "claude", true)); lab.className = "__rv-tag"; lab.textContent = "◆ Claude asks about this"; lab.style.cssText = r.top > 36 ? "left:0;top:-26px" : "left:0;top:calc(100% + 6px)"; box.append(lab);
+  box.append(outlineIn(e, "claude", true)); lab.className = "__rv-tag"; lab.textContent = `◆ ${agn()} asks about this`; lab.style.cssText = r.top > 36 ? "left:0;top:-26px" : "left:0;top:calc(100% + 6px)"; box.append(lab);
   if (!calm()) box.animate([{ filter: "none" }, { filter: "drop-shadow(0 0 6px #FF9F0A)" }, { filter: "none" }], { duration: 1000, iterations: 3 });
   setTimeout(() => box.remove(), 8000);
   // Claude's arrow glides from the card to the part and clicks it.
@@ -914,7 +927,7 @@ $("tChip").onclick = () => { const on = $("tPop").hidden; show($("tPop"), on, $(
 $("tClear").onclick = () => { tools = []; renderTools(); };
 $("tCopy").onclick = () => {
   const t = toolText();
-  navigator.clipboard.writeText(t).then(() => { toast("✔ Copied. Paste it to Claude."); saveToolFile(); }).catch(() => { toast("Copy did not work here. Select the list and copy it."); saveToolFile(); });
+  navigator.clipboard.writeText(t).then(() => { toast(`✔ Copied. Paste it to ${agm()}.`); saveToolFile(); }).catch(() => { toast("Copy did not work here. Select the list and copy it."); saveToolFile(); });
 };
 
 // ---- start --------------------------------------------------------------------
@@ -966,14 +979,14 @@ $("popGo").onclick = () => {
   flashSent(text);
   queue.push(x); held = false; $("qErr").textContent = ""; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
   $("pop").hidden = true; clearGroup();
-  toast(`◐ Note ${queue.length} waits. Notes go to Claude ${Math.round(window.__review.sendWait / 1000)} s after the last one.`);
+  toast(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(window.__review.sendWait / 1000)} s after the last one.`);
 };
 $("qSend").onclick = () => { const on = $("qPop").hidden; show($("qPop"), on, $("qSend")); paintChip(); if (on) focusIn($("qPop")); }; // also with "● Click to send": the list opens, and Send now is its button
 $("qNow").onclick = () => { held = false; sendAll(); };
 $("qClear").onclick = () => { queue = []; held = false; needClick = false; $("qErr").textContent = ""; saveQueue(); };
 $("qCopy").onclick = () => {
   const t = queueText(queue);
-  navigator.clipboard.writeText(t).then(() => toast("✔ Copied. Paste it to Claude.")).catch(() => { $("qErr").textContent = "Copy did not work here. Select the list and copy it."; });
+  navigator.clipboard.writeText(t).then(() => toast(`✔ Copied. Paste it to ${agm()}.`)).catch(() => { $("qErr").textContent = "Copy did not work here. Select the list and copy it."; });
 };
 $("reqBtn").onclick = () => { const on = $("reqPop").hidden; show($("reqPop"), on, $("reqBtn")); if (on) { showRequests(); focusIn($("reqPop")); } };
 $("askBtn").onclick = () => { const on = $("askPanel").hidden; show($("askPanel"), on); if (on) focusIn($("askPanel")); };
