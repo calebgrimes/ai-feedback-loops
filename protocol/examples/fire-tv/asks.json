@@ -1,0 +1,35 @@
+[
+ {
+  "id": "482113",
+  "text": "What comes after the current conditions?",
+  "note": "10",
+  "choices": [
+   "Forecast",
+   "Hourly",
+   "High and low"
+  ],
+  "created": "2026-12-05T20:12:30Z",
+  "timeout": 300,
+  "answer": "Forecast",
+  "answered_at": "2026-12-05T20:13:05Z",
+  "part": {
+   "id": "weather",
+   "name": "Big weather",
+   "kind": "region",
+   "surface": "living-room-tv",
+   "location": "home",
+   "box": {
+    "x": 120,
+    "y": 260,
+    "w": 760,
+    "h": 180,
+    "unit": "surface-px",
+    "viewport": {
+     "w": 1920,
+     "h": 1080
+    }
+   },
+   "selector": "weather"
+  }
+ }
+]

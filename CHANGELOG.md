@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **The protocol.** `protocol/` writes down the loop that the website, the app, and the TV already run: seven stages, two channels, JSON Schemas for parts, notes, asks, and the surface manifest (with the agent it uses), a surface contract, and `conformance.py` (`--selftest`, `--break`) with one passing example for each surface.
 - **Fork watch and update check.** A weekly workflow (`scripts/forks.py`) lists forks that are ahead of the kit and opens one issue with their new commits. A SessionStart hook (`scripts/update_check.py`) says once a day if a newer version exists. Both have `--selftest` and `--break`.
 - **Doorbell, for screens without Claude.** A TV or a kiosk can now start or wake its change worker on your Mac by itself. `scripts/doorbell.py` listens for a short ring (a token and an IP allow list for each screen). It types one line into the running worker, or it starts one with `claude --bg`. Each worker reads and rewrites a state file, so the next one knows what happened. At most one action per screen in 30 s. One log line for each ring, with no note text.
 - **Install with launchd.** `scripts/doorbell-install.sh` writes the agent file and prints the `launchctl` command for you to run. `--uninstall` removes it.

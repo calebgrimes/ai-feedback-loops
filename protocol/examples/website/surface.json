@@ -1,0 +1,45 @@
+{
+ "protocol": "0.1",
+ "id": "example-org-site",
+ "name": "example.org",
+ "kind": "website",
+ "worker": "example.org change",
+ "project": "~/code/example-site",
+ "agent": {
+  "id": "claude",
+  "cli": "claude",
+  "start": "claude --bg -n {worker} {brief}",
+  "wake": "claude attach {session}  (then a bracketed paste of {line} and Enter)",
+  "mark": "claude-spark",
+  "confirmed": true
+ },
+ "debounce_seconds": 20,
+ "pause_while": [
+  "notes list",
+  "comment box",
+  "a note in edit"
+ ],
+ "notes": {
+  "store": "browser localStorage of the review page (key site-review-<name>-queue)",
+  "collect": "push: the page puts the batch text in the worker's brief (claude --bg, or claude attach for a running worker)"
+ },
+ "asks": {
+  "store": "<review folder>/ask/<id>.json, one file per question (ask.py writes it)",
+  "show": "Claude asks card; the page opens the right page, outlines the part, glides the arrow, plays the demo ghost",
+  "answers": "the page writes answer and answeredAt into the same file (temp file, then rename)"
+ },
+ "done": {
+  "ledger": "changes.md in the project folder, table under '## Rows'",
+  "show": "a tilted DONE stamp on the changed part when changes.md has more DONE rows than at the send",
+  "whats_new": "none today"
+ },
+ "wake": {
+  "method": "push",
+  "detail": "the page starts or wakes the worker itself, after one click gives full access"
+ },
+ "meta": {
+  "store": "<review folder>/kit-notes.md (tool notes)"
+ },
+ "checks": "the site's own checks, then screenshots at desktop and phone width",
+ "state_file": "none today (the worker stays in one session); protocol form: <project>/.kit/worker-state.md"
+}
