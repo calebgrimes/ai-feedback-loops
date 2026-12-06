@@ -155,6 +155,8 @@ def check(s, notes, asks, rules=None):
         errs += [f"notes.json[{i}] {e}" for e in validate(n, schema("note.schema.json"))]
     for i, a in enumerate(asks):
         errs += [f"asks.json[{i}] {e}" for e in validate(a, schema("ask.schema.json"))]
+    if errs:
+        return errs  # the rules expect valid shapes; fix the schema errors first
     for name, rule in (rules or RULES).items():
         errs += rule(s, notes, asks)
     return errs
@@ -166,8 +168,11 @@ def load(folder):
 
 
 def report(folder):
-    errs = check(*load(folder))
     name = pathlib.Path(folder).name
+    try:
+        errs = check(*load(folder))
+    except (OSError, ValueError) as e:
+        errs = [f"cannot read the sample files: {e}"]
     for e in errs:
         print(f"✖ FAIL {name}: {e}")
     print(f"✔ PASS {name}" if not errs else f"✖ FAIL {name}: {len(errs)} problems")
