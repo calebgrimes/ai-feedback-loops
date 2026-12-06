@@ -157,7 +157,7 @@ def text_arg(a, key, required=True, limit=4000):
 def call_tool(config, name, a):
     surfaces = load_surfaces(config)
     if name == "list_surfaces":
-        return {"surfaces": [{"id": s["id"], "name": s["name"], "adapter": s["adapter"], "agent": s.get("agent") or "claude",
+        return {"surfaces": [{"id": s["id"], "name": s["name"], "adapter": s["adapter"], "agent": doorbell.agent_id(s),
                               "worker": s["worker"]} for s in surfaces]}
     s = find_surface(surfaces, text_arg(a, "surface"))
     ad = ADAPTERS[s["adapter"]](s)
@@ -199,15 +199,16 @@ def call_tool(config, name, a):
         if msg.lstrip().startswith("-"):
             raise ToolError("message must not start with '-': the claude command would read it as an option.")
         claude = doorbell.find_claude()
-        if not claude:
+        if not claude and doorbell.agent_id(s) == "claude":
             raise ToolError("The claude command was not found on this computer.")
         action, detail = doorbell.wake_worker(claude, s, msg, doorbell.brief(s, 0, first=msg))
         if action == "error":
             raise ToolError(f"{s['name']}: {detail}")
         if action == "unreached":
             raise ToolError(f"{s['name']}: worker {detail} runs, but the message did not reach it.")
-        return {"action": action, "worker_session": detail,
-                **({"message": "The worker waits on a question, so nothing was typed. Try again later."} if action == "held" else {})}
+        note = {"held": "The worker waits on a question, so nothing was typed. Try again later.",
+                "running": "The agent runs and has no attach, so no line was sent. It reads new notes with collect_notes."}
+        return {"action": action, "worker_session": detail, **({"message": note[action]} if action in note else {})}
     raise ToolError(f"No tool named {name}.")
 
 

@@ -7,7 +7,7 @@
   conformance.py --selftest --break  take each rule out and show that its bad sample then passes
 
 The folder holds surface.json (one manifest), notes.json (a list of notes, or {surface, updated, notes} as the Site Review page saves it), asks.json (a list of asks).
-Each file is checked against its schema, then against the rules R1 to R6 below.
+Each file is checked against its schema, then against the rules R1 to R7 below.
 Python 3 standard library only. The validator knows only the schema keywords that the schemas use;
 an unknown keyword is an error, so the schemas and this checker cannot drift apart without a sign.
 """
@@ -144,7 +144,14 @@ def r6_ask_shape(s, notes, asks):
     return out
 
 
-RULES = {"R1": r1_debounce, "R2": r2_worker, "R3": r3_done_proof, "R4": r4_box_in_view, "R5": r5_same_surface, "R6": r6_ask_shape}
+def r7_whats_new(s, notes, asks):
+    """R7: a website or app surface says where its What's new entries go: the file .kit/whats-new.json (the server writes it)."""
+    if s.get("kind") in ("website", "app") and "whats-new.json" not in str(s.get("done", {}).get("whats_new", "")):
+        return ["R7 done.whats_new does not name .kit/whats-new.json"]
+    return []
+
+
+RULES = {"R1": r1_debounce, "R2": r2_worker, "R3": r3_done_proof, "R4": r4_box_in_view, "R5": r5_same_surface, "R6": r6_ask_shape, "R7": r7_whats_new}
 
 
 def check(s, notes, asks, rules=None):
@@ -198,6 +205,7 @@ def bad_samples():
     def m_box(s, n, a): n[0]["parts"][0]["box"]["x"] = n[0]["parts"][0]["box"]["viewport"]["w"]
     def m_surface(s, n, a): n[0]["parts"][0]["surface"] = "another-surface"
     def m_words(s, n, a): a[0]["text"] = " ".join(["word"] * 26) + "?"
+    def m_whatsnew(s, n, a): s["done"]["whats_new"] = "none today"
     def m_status(s, n, a): n[0]["status"] = "finished"
     def m_noparts(s, n, a): n[0]["parts"] = []
     def m_choices(s, n, a): a[0]["choices"] = ["Only one"]
@@ -210,6 +218,7 @@ def bad_samples():
         ("a part box outside its viewport", "R4", m_box),
         ("a part that names another surface", "R5", m_surface),
         ("a question of 26 words", "R6", m_words),
+        ("a website that says no What's new store", "R7", m_whatsnew),
         ("a status word the protocol does not know", None, m_status),
         ("a note with no parts", None, m_noparts),
         ("a question with one choice", None, m_choices),
@@ -238,7 +247,7 @@ def selftest(brk=False):
             caught = bool(check(s, n, a, rest))
             print(("✖ FAIL " if not caught else "✔ PASS ") + f"(break {rule}) {label} is rejected")
             broke += not caught
-        print(f"◆ {broke} checks fail when their rule is taken out" + (" (expected: 6)" if broke != 6 else ""))
+        print(f"◆ {broke} checks fail when their rule is taken out" + (" (expected: 7)" if broke != 7 else ""))
         return 0 if broke >= 2 else 1
 
     s, n, a = good()

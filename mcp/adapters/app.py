@@ -1,13 +1,13 @@
-"""The artifact desktop app surface: a stub. Every surface operation says supported: false.
+"""The artifact desktop app surface: the website surface, with the app folder as the project.
 
-TODO: the app keeps its notes in the page's localStorage and asks through <app folder>/ask/ (templates/tools/ask.py),
-the same files as the website. When the app writes its notes to a file, read them here, and reuse website.py for
-ask, answers, and the changes.md rows. read_state, write_state, and wake work already: the server owns them.
+The app folder holds changes.md, ask/ (templates/tools/ask.py), and .kit/. The app saves its notes to
+<app folder>/.kit/notes.json in the same form as Site Review, so collect, ask, answers, mark_done, and whats_new
+all work as in website.py.
 """
-from . import Adapter
+from .website import Website
 
 
-class App(Adapter):
+class App(Website):
     name = "app"
 
 

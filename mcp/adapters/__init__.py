@@ -8,9 +8,13 @@ the state file and the wake, so an adapter does only the surface's own I/O.
 """
 import datetime
 import importlib
+import json
 import os
 import pathlib
 import pkgutil
+import re
+
+WHATS_NEW_KEEP = 50  # entries kept in .kit/whats-new.json
 
 
 class ToolError(Exception):
@@ -60,7 +64,20 @@ class Adapter:
         return self.unsupported("DONE channel")
 
     def whats_new(self, title, text):
-        return self.unsupported("What's new store")
+        """Add one entry to <project>/.kit/whats-new.json. The server is the only writer; the surface's page reads it."""
+        f = pathlib.Path(self.s["project"]) / ".kit" / "whats-new.json"
+        try:
+            entries = json.loads(f.read_text())["entries"] if f.is_file() else []
+            if not isinstance(entries, list):
+                raise TypeError
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ToolError(f"{f} is damaged. Fix or delete it, then try again. Nothing was written.")
+        ids = [int(e["id"][1:]) for e in entries if isinstance(e, dict) and re.fullmatch(r"w\d+", str(e.get("id")))]
+        new = {"id": f"w{max(ids, default=0) + 1}", "title": title.strip(), "text": text.strip(), "at": now_iso()}
+        f.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(f, json.dumps({"entries": (entries + [new])[-WHATS_NEW_KEEP:]}, ensure_ascii=False, indent=1))
+        return {"id": new["id"], "path": str(f),
+                "shown": "the page reads .kit/whats-new.json and shows the entry in its What's new list"}
 
 
 def registry():

@@ -74,6 +74,13 @@ else:
     sys.exit("✖ unknown command")
 '''
 
+AGENT_STUB = """#!/usr/bin/env python3
+import json, pathlib, sys, time
+with open(pathlib.Path(__file__).resolve().parent / "agent-calls.jsonl", "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+time.sleep(6)
+"""
+
 TV_READY = [
     {"id": 5, "text": "Make these | two tiles bigger", "key": "tile:com.example.video + tile:com.example.music",
      "name": "Video tile + Music tile", "state": "wait", "at": 1764900000000},
@@ -91,6 +98,10 @@ BREAKS = {
                    "a second wake messages the running worker, with no second start"),
     "collected marks": ("import adapters.website as w; o = w.write_atomic; w.write_atomic = lambda p, t: None if str(p).endswith('collected.json') else o(p, t)",
                         "website collect from notes.json gives the waiting and sent notes as valid protocol notes, with their boxes, and a second call gives none"),
+    "agent pid check": ("server.doorbell.agent_running = lambda pidfile: False",
+                        "a second wake of a non-claude agent starts no second copy"),
+    "whats_new cap": ("import adapters; adapters.WHATS_NEW_KEEP = 10 ** 9",
+                      "whats_new keeps the last 50 entries, ids still increasing"),
     "question length": ("server.question_ok = lambda text, choices: None",
                         "a question of 26 words is refused and writes no file"),
 }
@@ -161,12 +172,22 @@ def setup(tmp):
     (tv / "tools" / "tv_notes.py").write_text(TV_STUB)
     (tv / "ready.json").write_text(json.dumps(TV_READY))
     (tv / "tv_answer.txt").write_text("Bigger\n")
+    app = tmp / "app"
+    (app / ".kit").mkdir(parents=True)
+    (app / "changes.md").write_text(LEDGER)
+    for d in ("codex", "gemini"):
+        (tmp / d).mkdir()
+    (tmp / "fake-agent.py").write_text(AGENT_STUB)
     cfg = {"surfaces": [
         {"id": "test-site", "name": "Test site", "adapter": "website", "worker": "Test site change",
          "project": str(web), "review": str(web / "review"), "token": TOKEN, "allow": ["127.0.0.1"]},
         {"name": "Test TV", "worker": "Test TV change", "project": str(tv), "token": TOKEN,
          "brief": "Handle the test notes."},
-        {"name": "Test app", "adapter": "app", "worker": "Test app change", "project": str(tmp / "app")},
+        {"name": "Test app", "adapter": "app", "worker": "Test app change", "project": str(app)},
+        {"name": "Test codex", "adapter": "website", "worker": "Test codex change", "project": str(tmp / "codex"),
+         "agent": {"id": "codex", "start": [sys.executable, str(tmp / "fake-agent.py"), "{brief}"], "confirmed": False}},
+        {"name": "Test gemini", "adapter": "website", "worker": "Test gemini change", "project": str(tmp / "gemini"),
+         "agent": {"id": "gemini", "confirmed": False}},
     ]}
     (tmp / "surfaces.json").write_text(json.dumps(cfg))
     env = dict(os.environ, HOME=str(tmp), DOORBELL_STUB=str(tmp),
@@ -213,8 +234,9 @@ def run(patch=None):
         check("ping answers", lambda: c.rpc("ping")["result"] == {})
 
         surf, bad = c.call("list_surfaces")
-        check("list_surfaces gives 3 surfaces with id, name, adapter, agent, worker; the TV adapter comes from its folder",
-              lambda: not bad and [s["id"] for s in surf["surfaces"]] == ["test-site", "test-tv", "test-app"]
+        check("list_surfaces gives 5 surfaces with id, name, adapter, agent, worker; the TV adapter comes from its folder",
+              lambda: not bad and [s["id"] for s in surf["surfaces"]] == ["test-site", "test-tv", "test-app", "test-codex", "test-gemini"]
+              and surf["surfaces"][3]["agent"] == "codex"
               and surf["surfaces"][1]["adapter"] == "fire-tv"
               and all(set(s) == {"id", "name", "adapter", "agent", "worker"} for s in surf["surfaces"]))
 
@@ -318,11 +340,35 @@ def run(patch=None):
               lambda: bad and not any(x[:1] == ["done"] and "5x" in x[1] for x in
                                       [json.loads(y) for y in (tv / "calls.jsonl").read_text().splitlines()]))
 
-        wn2, bad = c.call("whats_new", {"surface": "test-site", "title": "New heading", "text": "It says who we are."})
-        check("whats_new on a surface with no What's new store says supported: false",
-              lambda: not bad and wn2.get("supported") is False)
+        wk = web / ".kit" / "whats-new.json"
+        w1n, bad = c.call("whats_new", {"surface": "test-site", "title": "New heading", "text": "It says who we are."})
+        w2n, _ = c.call("whats_new", {"surface": "test-site", "title": "Roomier cards", "text": "The cards have more space."})
+        ents = json.loads(wk.read_text())["entries"] if wk.is_file() else []
+        check("whats_new writes <project>/.kit/whats-new.json: entries with id, title, text, at; ids increase; shown says how",
+              lambda: not bad and [e["id"] for e in ents] == ["w1", "w2"] and ents[0]["title"] == "New heading"
+              and ents[1]["text"] == "The cards have more space." and ents[0]["at"].endswith("Z")
+              and w1n["id"] == "w1" and w2n["id"] == "w2" and w1n["path"] == str(wk) and "whats-new.json" in w1n["shown"])
+        for i in range(3, 56):
+            c.call("whats_new", {"surface": "test-site", "title": f"T{i}", "text": f"entry {i}"})
+        ents = json.loads(wk.read_text())["entries"]
+        check(BREAKS["whats_new cap"][1],
+              lambda: len(ents) == 50 and ents[0]["id"] == "w6" and ents[-1]["id"] == "w55")
+        wk.write_text("{not json")
+        _, bad = c.call("whats_new", {"surface": "test-site", "title": "x", "text": "y"})
+        check("a damaged whats-new.json is a tool error and is not overwritten", lambda: bad and wk.read_text() == "{not json")
+        wtv, bad = c.call("whats_new", {"surface": "test-tv", "title": "x", "text": "y"})
+        check("the TV whats_new still says supported: false and points to News.java",
+              lambda: not bad and wtv.get("supported") is False and "News.java" in wtv["message"])
+        appk = tmp / "app" / ".kit"
+        (appk / "notes.json").write_text(json.dumps(saved))
         ap, bad = c.call("collect_notes", {"surface": "test-app"})
-        check("the app adapter stub says supported: false", lambda: not bad and ap.get("supported") is False)
+        check("app collect gives the waiting and sent notes of <app folder>/.kit/notes.json as valid protocol notes",
+              lambda: not bad and [n["id"] for n in ap["notes"]] == ["5", "6", "7"] and valid(ap["notes"], "test-app"))
+        aw, bad = c.call("whats_new", {"surface": "test-app", "title": "A", "text": "B"})
+        ad, bad2 = c.call("mark_done", {"surface": "test-app", "note_ids": ["2"], "commit": "4be91c0"})
+        check("app whats_new writes the app's .kit/whats-new.json, and app mark_done sets the changes.md row",
+              lambda: not bad and not bad2 and (appk / "whats-new.json").is_file()
+              and "| 2 | Make the team heading say who we are | DONE 4be91c0 |" in (tmp / "app" / "changes.md").read_text())
 
         state = web / ".kit" / "worker-state.md"
         ok30, bad = c.call("write_state", {"surface": "test-site", "text": "\n".join(f"line {i}" for i in range(30))})
@@ -348,6 +394,22 @@ def run(patch=None):
               lambda: not bad and w2.get("action") == "sent" and len(stub_calls("--bg")) == 1
               and "1 new note is waiting on Test TV." in rec.read_bytes().decode(errors="replace"))
 
+        agent_calls = tmp / "agent-calls.jsonl"
+        x1, bad = c.call("wake", {"surface": "test-codex", "message": "2 new notes are waiting on Test codex."})
+        x2, bad2 = c.call("wake", {"surface": "test-codex", "message": "1 new note is waiting on Test codex."})
+        for _ in range(50):  # the fake agent needs a moment to start and write its line
+            if agent_calls.exists():
+                break
+            time.sleep(0.1)
+        rows = [json.loads(x) for x in agent_calls.read_text().splitlines()] if agent_calls.exists() else []
+        check(BREAKS["agent pid check"][1],
+              lambda: not bad and not bad2 and x1.get("action") == "started" and x2.get("action") == "running"
+              and len(rows) == 1 and "worker-state.md" in rows[0][0] and (tmp / "codex" / ".kit" / "agent.pid").is_file()
+              and len(stub_calls("--bg")) == 1)
+        gm, bad = c.call("wake", {"surface": "test-gemini", "message": "1 new note is waiting."})
+        check("a wake for an agent with no start command is a tool error that names docs/help-wanted-agents.md, and starts nothing",
+              lambda: bad and "docs/help-wanted-agents.md" in json.dumps(gm) and len(stub_calls("--bg")) == 1
+              and len(rows) == 1)
         _, bad = c.call("wake", {"surface": "test-tv", "message": "--dangerously-skip-permissions"})
         check("a wake message that starts with '-' is refused, with no start",
               lambda: bad and len(stub_calls("--bg")) == 1)
