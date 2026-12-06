@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 (2026-12-06)
+- **Text size is a number.** Both pages show the kit's text size in px, with − and + steppers and a field to type a value from 10 to 24. The four buttons stay as presets (13, 15, 18, 21 px). The default is now Small (13 px). A saved choice is kept.
+- **Themes no longer recolor the app.** In the app template, a Look theme changes only the kit's own bar, popovers, and lists. The app's content keeps its own colors. The old app-wide size row is now named "App zoom".
+- **The app saves its notes to a file.** With full access, the app template writes `<app folder>/.kit/notes.json` in the same form as Site Review, and shows notes the worker collected as "◐ with the worker".
+- **What's new from the worker.** `whats_new` now writes `<project>/.kit/whats-new.json` (the last 50 entries) for websites and apps. Both pages read it and show new entries: the app in its What's new list, Site Review in a small card.
+- **The app adapter works.** It uses the website adapter on the app folder: collect, ask, answers, mark_done, and whats_new.
+- **Wake for other agents.** A surface's `agent.start` (an argv list with `{brief}`) starts a non-Claude agent in the project folder, one copy at a time. Codex and Gemini stay unconfirmed: see `docs/help-wanted-agents.md`, the note for the first person who runs them.
+- **Doorbell fix.** A background worker that ended its turn shows "blocked", the same as one that waits on a question, so every ring after the first was held. The doorbell now reads the end of the worker's transcript: a pending tool request waits, an ended turn gets the ring.
+
 ## 0.10.0 (2026-12-06)
 - **Site Review saves its notes to a file.** With full access, the page writes `<work folder>/.kit/notes.json` each time the notes change (add, edit, delete, sent, size or group). It writes a temp file and renames it, at most once in 500 ms. Without full access nothing is written. The page is the only writer of that file.
 - **Each part has its real box.** When you point, the page measures the part in the frame (its box and the frame size), and keeps its plain name, kind, page path, selector, and a short text excerpt. Old notes without a box get a zero box.
