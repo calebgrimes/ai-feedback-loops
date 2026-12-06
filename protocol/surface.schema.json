@@ -23,7 +23,19 @@
         "start": {"type": "string", "minLength": 1, "description": "Command template that starts the worker. Fields: {worker}, {brief}, {project}."},
         "wake": {"type": "string", "minLength": 1, "description": "Command template that gives a running worker one more line. Fields: {worker}, {session}, {line}."},
         "mark": {"type": "string", "enum": ["claude-spark", "codex", "gemini", "generic"], "description": "The icon the surface shows on its point button."},
-        "confirmed": {"type": "boolean", "description": "false while the templates are TO CONFIRM (not yet run end to end on this agent)."}
+        "confirmed": {"type": "boolean", "description": "false while the templates are TO CONFIRM (not yet run end to end on this agent)."},
+        "quick": {
+          "type": "object",
+          "required": ["cli", "args", "model", "confirmed"],
+          "additionalProperties": false,
+          "description": "The optional quick step: ONE small-model call for each batch that returns each note's size and the groups of notes that belong together. It never blocks a send.",
+          "properties": {
+            "cli": {"type": "string", "minLength": 1, "description": "The command name, for example claude or gemini."},
+            "args": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "The argument template. {prompt} and {model} fill in."},
+            "model": {"type": "string", "description": "The small model name. An empty string means the surface has none, and it skips the quick step."},
+            "confirmed": {"type": "boolean", "description": "false while the command is TO CONFIRM (not yet run end to end on this agent)."}
+          }
+        }
       }
     },
     "debounce_seconds": {"type": "integer", "minimum": 1, "maximum": 600, "description": "The wait after the last note. The protocol value is 20."},

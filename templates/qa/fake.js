@@ -6,7 +6,7 @@
 //   window.__bg     each brief given to `claude --bg`
 //   window.__pty    every write to a fake terminal; window.__ptySpawns counts them
 //   window.__menu   the last right-click menu (an item's click() can be called)
-//   window.__sizeAsks / __haiku  the prompts of the Haiku size check, and the answer it gets
+//   window.__sizeAsks / __haiku  the prompts of the quick step (ONE per batch; claude or gemini), and the answer it gets; __quickDelay = ms the answer takes
 //   window.__agents the fake `claude agents --json` list (set it to test worker reuse)
 //   window.__ledger the text of changes.md (build_preview.py fills it from the real file)
 //   window.__files  invented sample files by name, from qa/sample/ (build_preview.py fills it). Never put real data there.
@@ -15,16 +15,16 @@
   const HOME = "/Users/example";
   window.__runs = []; window.__argv = []; window.__bg = []; window.__pty = []; window.__ptySpawns = 0;
   window.__agents = window.__agents || [];
-  window.__sizeAsks = []; // each prompt of the Haiku size check; set window.__haiku to its answer, for example '{"size":"large"}'
+  window.__sizeAsks = []; // each prompt of the quick step; set window.__haiku to its answer, for example '{"notes":[{"n":1,"size":"large"}],"groups":[[1]]}'
   window.__waiting = window.__waiting || false; // true: the change worker waits on a question
   window.__mem = window.__mem || {}; window.__mt = {}; window.__tick = 0;
   // A test writes a question as tools/ask.py would, with a new mtime so the page sees it.
   window.__put = (p, text) => { window.__mem[p] = text; window.__mt[p] = ++window.__tick; };
-  const proc = (out, code = 0) => {
+  const proc = (out, code = 0, delay = 5) => {
     const h = {};
     const p = { stdout: { on: (e, f) => (h.out = f) }, stderr: { on: (e, f) => (h.err = f) }, stdin: { write: async () => {}, end: async () => {} },
       on: (e, f) => (h[e] = f), kill: async () => {}, pid: Promise.resolve(4242) };
-    setTimeout(() => { h.out && h.out(out); h.close && h.close(code, null); }, 5);
+    setTimeout(() => { h.out && h.out(out); h.close && h.close(code, null); }, delay);
     return p;
   };
   window.__deskFake = {
@@ -62,7 +62,7 @@
         const a = args.slice(2).map((x) => x.replace(HOME + "/.local/bin/claude", "claude")); // drop "-lc" and the exec line
         window.__runs.push(a.join(" ")); window.__argv.push(a);
         if (a.includes("agents")) return proc(JSON.stringify(window.__agents));
-        if (a[0] === "claude" && a[1] === "-p") { window.__sizeAsks.push(a.at(-1)); return proc(window.__haiku || ""); } // the Haiku size check
+        if ((a[0] === "claude" || a[0] === "gemini") && a.includes("-p")) { window.__sizeAsks.push(a[0] === "gemini" ? a[a.indexOf("-p") + 1] : a.at(-1)); return proc(window.__haiku || "", 0, window.__quickDelay || 5); } // the quick step
         if (a.includes("--bg")) { window.__bg.push(a.at(-1)); return proc("Started in the background. claude attach f0f0f0f0\n"); }
         return proc("");
       },

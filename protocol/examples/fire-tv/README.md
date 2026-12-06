@@ -27,5 +27,5 @@ A sample set in protocol form for a home screen app on a TV, changed with a remo
 
 ## Where it differs from the protocol
 - The wait stops only while point mode is open, not while the notes list is open.
-- No size hint (left out on purpose for the TV).
+- No size hint (left out on purpose for the TV). `agent.quick` has an empty `model`, so the TV skips the quick step.
 - No meta channel (no tool notes).

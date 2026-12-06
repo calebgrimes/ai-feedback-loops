@@ -1,7 +1,7 @@
 // site_clicks.mjs: click tests for the Site Review page, in real headless Chrome with the fake desktop layer. No real worker starts.
 // It builds a fake site, runs site_review.py make, serves the review folder on 127.0.0.1, and drives it with templates/qa/desk.mjs.
 //   node scripts/site_clicks.mjs           Done means 0 FAIL. SHOTS=<folder> also saves two screenshots there.
-//   node scripts/site_clicks.mjs --break   One run per break (auto-send, Delete, drag select, Edit, size before send, read from this Mac, eight handles, plain name, ◐ SENT, orange arrow, DONE stamp, Command+Enter, hover box, stuck note, field width, worker brief, and 0.6 kit feedback); each run must fail its check.
+//   node scripts/site_clicks.mjs --break   One run per break (auto-send, Delete, drag select, Edit, size before send, read from this Mac, eight handles, plain name, ◐ SENT, orange arrow, DONE stamp, Command+Enter, hover box, stuck note, field width, worker brief, 0.6 kit feedback, and the 0.8 pause, quick step, and agent mark); each run must fail its check.
 // Limit: headless Chrome starts no native drag from test events, so the guard against a link drag is not proven here.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } from "node:fs";
@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lookSteps, LOOK_NAMES } from "../templates/qa/look_steps.mjs";
+import { quickSteps, QUICK_NAMES } from "../templates/qa/quick_steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), kit = join(here, ".."), BREAK = process.argv.includes("--break");
 const t = mkdtempSync(join(tmpdir(), "site-clicks-")), site = join(t, "site"), out = join(t, "review");
@@ -28,7 +29,7 @@ const BREAKS = [
   ["rm.onclick = () => { queue.splice(i, 1); saveQueue(); };", "rm.onclick = () => {};", "✕ Delete removes the note and its pin"],
   [".filter((e) => !inside.has(e.parentElement))", "", "a part inside a picked part is not picked again"],
   ["if (v && v !== x.text) { x.text = v;", "if (v && v !== x.text) {", "Edit saves the new text"],
-  ["await Promise.all(q.map(sizeOf)); ", "", "notes added before full access are sized before they go"],
+  ["const plan = await quickStep(q); if (plan) q.forEach", "const plan = null; if (plan) q.forEach", "notes added before full access are sized before they go"],
   ["const live = () => ready && !!D?.fs;", "const live = () => false;", "with full access the page reads the site from this Mac"],
   ["for (const [x, y] of [[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]]) {", "for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {", "drag select inside the page puts a select box with EIGHT handles"],
   ["? humanName(es[0]) :", "? nameOf(es[0]) :", "the comment box names the part in plain words"],
@@ -96,6 +97,14 @@ const BREAKS = [
   [':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;', ':root[data-kt="dark"]{--bg:#14181E;--ink:#5A6470;', LOOK_NAMES.contrast],
   ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
   ['$("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
+  // 0.8 (BREAK_FROM = the index of the first of these seven)
+  ['const waitStops = () => pointing || !$("qPop").hidden', 'const waitStops = () => !$("qPop").hidden', QUICK_NAMES.pause],
+  ["const plan = await quickStep(q); if (plan) q.forEach", "const plan = (await Promise.all(q.map((x) => quickStep([x]))))[0]; if (plan) q.forEach", QUICK_NAMES.one],
+  ["startChange(queueText(q, plan))", "startChange(queueText(q))", QUICK_NAMES.group],
+  ["l.length === n && new Set(l).size === n && ", "", QUICK_NAMES.bad],
+  ["sleep(__review.quickWait).then(() => null)", "new Promise(() => {})", QUICK_NAMES.slow],
+  ['try { localStorage.setItem("kit.agent", a); } catch {} paintMark();', "paintMark();", QUICK_NAMES.marks],
+  ["(a.model && !model)", "false", QUICK_NAMES.agent],
 ];
 const base = readFileSync(join(out, "review.html"), "utf8");
 const fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8") + '\nwindow.claude = { use: async (n) => (n === "desktop" ? window.__deskFake : null) };\n';
@@ -113,7 +122,7 @@ const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${na
 const F = 'document.querySelector("iframe").contentDocument';
 const steps = [
   check("the bar shows no words by default: only icons, counts, and numbers", `["pointBtn", "reqBtn", "gearBtn"].every((id) => !/[A-Za-z]{3,}/.test(document.getElementById(id).innerText))`),
-  `eval=__review.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`, "wait=400",
+  `eval=__review.sendWait = 1500, window.__haiku = '{"notes":[{"n":1,"size":"large"}],"groups":[[1]]}', "ok"`, "wait=400",
   "clicktext=Point and comment",
   `eval=(${F}.querySelector("#title").dispatchEvent(new PointerEvent("pointermove", { bubbles: true })), "ok")`, // the pointer is over the part, so the hover box shows
   "click=frame:#title", "type=#popText::Make the title bigger",
@@ -126,7 +135,9 @@ const steps = [
   check("the hover box stays hidden after Send", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".btn:not(.sent)").hidden && document.getElementById("pop").hidden; })()`),
-  check("one Send: the note waits, the chip counts down, and a pin shows in the page", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
+  check("one Send: the note waits while Point is on (the chip says ⏸), and a pin shows in the page", `document.getElementById("qSend").title === "⏸ 1 note wait" && ${F}.querySelectorAll(".__rv-pin").length === 1 && !document.getElementById("qBtn")`),
+  "key=Escape", "wait=300",
+  check("when Point ends, the chip counts down", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title)`),
   "wait=2300",
   check("without full access the timer asks for one click, and starts nothing", `document.getElementById("qSend").title === "● Click to send 1 note" && __bg.length === 0`),
   "click=#qSend",
@@ -143,9 +154,9 @@ const steps = [
   check("when the change is DONE, a tilted ✔ DONE stamp lands on the changed part", `(() => { const s = ${F}.querySelector(".__rv-stamp"); return !!s && s.textContent === "✔ DONE" && getComputedStyle(s).borderTopColor === "rgb(255, 255, 255)" && s.getBoundingClientRect().height > 0; })()`),
   "wait=2400",
   check("then the stamp and the ◐ pin are gone", `!${F}.querySelector(".__rv-stamp") && ${F}.querySelectorAll(".__rv-pin i").length === 0`),
-  "click=frame:p.lead", "type=#popText::Delete me", "click=#popGo",
+  "clicktext=Point and comment", "click=frame:p.lead", "type=#popText::Delete me", "click=#popGo",
   "click=frame:#title", "type=#popText::Edit me", "click=#popGo", "wait=400",
-  check("after full access the Haiku size check marks each note", `__sizeAsks.length >= 2 && __review.queue().every((x) => x.size === "large")`),
+  check("a note that only waits runs no quick call: the call is made once, when the wait ends", `__sizeAsks.length === 1 && __review.queue().every((x) => x.size === null)`),
   "click=#qSend", "wait=2300",
   check("the wait stops while the list is open", `__ptySpawns === 0 && __runs.filter((r) => r.includes("--bg")).length === 1 && document.getElementById("qSend").title === "⏸ 2 notes wait"`),
   `click=[aria-label="Delete note 1"]`,
@@ -226,8 +237,10 @@ const steps = [
   "clicktext=Point and comment", "click=frame:#title", "type=#popText::Numbered", `eval=(document.getElementById("qErr").textContent = "✖ Not sent: old", "ok")`, "click=#popGo",
   check("every note has one number: a new note continues after the highest", `__review.queue().at(-1).no === 5`),
   check("a new note clears the old Not sent error", `document.getElementById("qErr").textContent === ""`),
+  "key=Escape", "wait=300",
   `eval=(window.__a1 = document.getElementById("qSend").getAttribute("aria-label"), window.__t1 = document.getElementById("qSend").title, "ok")`, "wait=1300",
   check("the Notes chip keeps one aria-label while the countdown runs", `__t1 !== document.getElementById("qSend").title && /^Notes, \\d+ waiting$/.test(__a1) && __a1 === document.getElementById("qSend").getAttribute("aria-label")`),
+  "clicktext=Point and comment",
   check("the Requests and Settings buttons name the popover they open", `["reqBtn:reqPop", "gearBtn:gearPop"].every((s) => { const [b, p] = s.split(":"); return document.getElementById(b).getAttribute("aria-controls") === p; })`),
   check("the Settings button is an icon button with a sliders drawing", `(() => { const g = document.getElementById("gearBtn"), d = (g.querySelector("svg.ic path") || {}).getAttribute?.("d") || ""; return g.classList.contains("ibtn") && d.split("M").length > 8 && !g.textContent.includes("⚙"); })()`),
   "click=frame:p.lead", "type=#popText::Box test", "wait=400",
@@ -291,12 +304,12 @@ const steps = [
   check("tool mode picks a kit part and names it: the Tool note box says Point button", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent === "Point button" && document.getElementById("popLead").textContent === "Tool note on" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false" && document.getElementById("toolBtn").getAttribute("aria-pressed") === "true"`),
   "type=#popText::The point button is too small", "click=#popGo", "wait=200",
   check("a tool note is saved in its own list and does not enter the site queue or start a send", `(() => { const t = __review.tools(); return t.length === 1 && t[0].part === "Point button" && t[0].text === "The point button is too small" && JSON.parse(localStorage.getItem("site-review-Test Site-tools")).length === 1 && __review.queue().length === __q0 && JSON.parse(localStorage.getItem("site-review-Test Site-queue")).length === __q0 && __runs.length === __r0 && __bg.length === __b0 && document.getElementById("pop").hidden && !document.querySelector(".pcsent"); })()`),
-  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.6.0"`),
+  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.8.0"`),
   "key=Escape",
   check("Escape leaves tool mode", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "false" && getComputedStyle(document.getElementById("thl")).display === "none"`),
   `eval=(window.__clip = "", navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`,
   "click=#tChip", "click=#tCopy", "wait=300",
-  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.6.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.6.0] The point button is too small"`),
+  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.8.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.8.0] The point button is too small"`),
   check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").getAttribute("aria-label") === "Tool notes (1)" && document.getElementById("tChip").textContent.trim() === "1" && !!document.getElementById("tChip").querySelector("svg")`),
   "click=#tClear",
   check("✕ Clear empties the tool notes", `__review.tools().length === 0 && document.getElementById("tChip").hidden && localStorage.getItem("site-review-Test Site-tools") === "[]"`),
@@ -312,11 +325,11 @@ const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.
 const port = await new Promise((res, rej) => { let s = ""; const on = (c) => { s += c; const m = s.match(/port (\d+)/); if (m) res(m[1]); }; server.stdout.on("data", on); server.stderr.on("data", on); setTimeout(() => rej(new Error("the test server did not start")), 8000); });
 // A second visit: full access was given before, so the page connects at load. Notes then go with no click, sized.
 const visit2 = [
-  `eval=__review.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`, "wait=400",
+  `eval=__review.sendWait = 1500, window.__haiku = '{"notes":[{"n":1,"size":"large"}],"groups":[[1]]}', "ok"`, "wait=400",
   "clicktext=Point and comment", "click=frame:#title", "type=#popText::Make the title bigger", "click=#popGo", "wait=400",
-  check("with full access from an earlier visit, the size check runs at once", `__sizeAsks.length === 1 && __review.queue()[0].size === "large"`),
+  check("with full access from an earlier visit, a note that only waits runs no quick call", `__sizeAsks.length === 0 && __review.queue()[0].size === null`),
   "key=Escape", "wait=2300",
-  check("and the notes go by themselves, large first, with no click", `__bg.length === 1 && __bg[0].includes("(large)") && document.getElementById("qSend").hidden`),
+  check("and the notes go by themselves, after ONE quick call, large first, with no click", `__bg.length === 1 && __sizeAsks.length === 1 && __bg[0].includes("(large)") && document.getElementById("qSend").hidden`),
   "click=#toolBtn", "click=#pointBtn", "type=#popText::File note", "click=#popGo", "key=Escape",
   `eval=(navigator.clipboard.writeText = async () => {}, "ok")`, "click=#tChip", "click=#tCopy", "wait=500",
   check("with full access, Copy for Claude also saves the notes to kit-notes.md, with an atomic write", `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"; return (__mem[f] || "").includes("[Part: Point button]") && (__mem[f] || "").includes("File note") && !(f + ".page.tmp" in __mem); })()`),
@@ -326,6 +339,17 @@ const visit2 = [
   `eval=(() => { const s = __review.SITE.site.replace(/^~/, "/Users/example"); __put(s + "/index.html", '<!doctype html><title>Home</title><link rel="stylesheet" href="/s.css"><body><h1 id="title">From this Mac</h1></body>'); __put(s + "/s.css", "h1{color:rgb(1, 2, 3)}"); return "ok"; })()`,
   "wait=4500",
   check("with full access the page reads the site from this Mac", `${F}.getElementById("title").textContent === "From this Mac" && getComputedStyle(${F}.getElementById("title")).color === "rgb(1, 2, 3)"`),
+];
+// 0.8: the wait pauses while Point is on, then the quick step and the agent mark (full access, a fresh page).
+const visit3 = [
+  `eval=__review.sendWait = 3000, "ok"`, "wait=400",
+  "clicktext=Point and comment", "click=frame:#title", "type=#popText::Pause test", "click=#popGo", "wait=3600",
+  `eval=window.__p1 = __bg.length + "|" + document.getElementById("qSend").title + "|" + document.getElementById("pointBtn").getAttribute("aria-pressed"), "ok"`,
+  "key=Escape", "wait=1400",
+  `eval=window.__p2 = __bg.length, "ok"`,
+  "wait=2400",
+  check(QUICK_NAMES.pause, `__p1 === "0|⏸ 1 note wait|true" && __p2 === 0 && __bg.length === 1`),
+  ...quickSteps(check, { ns: "__review", q: "__review.queue()", sendNow: "__review.sendNow()", gear: "gearBtn" }),
 ];
 function runOnce(brk, granted = false, list = steps) { // the result lines of one run: only the step and check lines, never the echoed command
   preview(brk, granted);
@@ -338,13 +362,13 @@ let code = 0;
 try {
   if (BREAK) {
     for (const brk of BREAKS.slice(+process.env.BREAK_FROM || 0, +process.env.BREAK_TO || undefined)) { // BREAK_FROM and BREAK_TO pick a slice of the breaks, to run slices in parallel
-      const fails = [...runOnce(brk), ...runOnce(brk, true, visit2)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+      const fails = [...runOnce(brk), ...runOnce(brk, true, visit2), ...runOnce(brk, true, visit3)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
       const ok = fails.some((f) => f.startsWith(brk[2]));
       console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${brk[0].slice(0, 50)}" makes "${brk[2]}" fail`);
       code ||= ok ? 0 : 1;
     }
   } else {
-    const lines = [...runOnce(null), ...runOnce(null, true, visit2)], failed = lines.filter((l) => l.startsWith("✖"));
+    const lines = [...runOnce(null), ...runOnce(null, true, visit2), ...runOnce(null, true, visit3)], failed = lines.filter((l) => l.startsWith("✖"));
     console.log(lines.join("\n"));
     console.log(`${failed.length ? "✖" : "✔"} ${lines.length - failed.length} PASS, ${failed.length} FAIL`);
     code = failed.length ? 1 : 0;

@@ -11,7 +11,18 @@
   "start": "claude --bg -n {worker} {brief}",
   "wake": "claude attach {session}  (then a bracketed paste of {line} and Enter)",
   "mark": "claude-spark",
-  "confirmed": true
+  "confirmed": true,
+  "quick": {
+   "cli": "claude",
+   "args": [
+    "-p",
+    "--model",
+    "haiku",
+    "{prompt}"
+   ],
+   "model": "",
+   "confirmed": false
+  }
  },
  "debounce_seconds": 20,
  "pause_while": [

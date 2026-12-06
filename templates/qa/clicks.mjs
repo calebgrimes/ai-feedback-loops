@@ -6,13 +6,14 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lookSteps, LOOK_NAMES } from "./look_steps.mjs";
+import { quickSteps, QUICK_NAMES } from "./quick_steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
 const steps = [
   check("the app starts inside the fake desktop app", `!document.getElementById("app").hidden && !document.getElementById("pointBtn").hidden`),
   check("the bar shows no words by default: only icons, counts, and numbers", `["pointBtn", "reqBtn", "gearBtn"].every((id) => !/[A-Za-z]{3,}/.test(document.getElementById(id).innerText))`),
-  `eval=__app.sendWait = 1500, window.__haiku = '{"size":"large"}', "ok"`,
+  `eval=__app.sendWait = 1500, window.__haiku = '{"notes":[{"n":1,"size":"large"}],"groups":[[1]]}', "ok"`,
   "clicktext=Point and comment",
   "click=#starter h2",
   "type=#pop-text::Make the title bigger",
@@ -24,11 +25,14 @@ const steps = [
   "click=#pop-go",
   check("the hover box stays hidden after Send", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".ghost").hidden && document.getElementById("pop").hidden; })()`),
-  check("one Send: the note waits, the chip counts down, and a pin shows", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && document.querySelectorAll(".pin").length === 1 && __bg.length === 0 && !document.getElementById("c-queue")`),
+  check("one Send: the note waits while Point is on (the chip says ⏸), and a pin shows", `document.getElementById("qSend").title === "⏸ 1 note wait" && document.querySelectorAll(".pin").length === 1 && __bg.length === 0 && !document.getElementById("c-queue")`),
+  "wait=1800",
+  check("Point is on, so the wait is over its 1.5 s and still nothing starts, and no quick call runs while notes only wait", `__bg.length === 0 && __sizeAsks.length === 0 && document.getElementById("qSend").title === "⏸ 1 note wait"`),
+  "key=Escape", "wait=300",
+  check("when Point ends, the chip counts down again", `/^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && __bg.length === 0`),
   check("the notes chip is an icon with the count, no countdown and no words", `/^◐ 1$/.test(document.getElementById("qSend").innerText.trim()) && !/[A-Za-z]{3,}/.test(document.getElementById("qSend").innerText)`),
   check("each icon button has an aria-label and a title with the full words", `["pointBtn", "reqBtn", "askBtn", "qSend", "gearBtn"].every((id) => { const b = document.getElementById(id); return (b.getAttribute("aria-label") || "").length > 2 && (b.title || "").length > 2; })`),
-  "wait=300",
-  check("the Haiku size check runs with no tools and marks the note", `__runs.some((r) => r.startsWith("claude -p --model haiku --tools  --no-session-persistence")) && __app.notes.list()[0].size === "large"`),
+  "clicktext=Point and comment",
   // a second note, then the list: edit one, delete one. The wait stops while the list is open.
   "click=#starter p", "type=#pop-text::Delete me", "click=#pop-go",
   "click=#qSend", "wait=2500",
@@ -38,9 +42,9 @@ const steps = [
   `click=[aria-label="Edit note 1"]`,
   `eval=document.querySelector("#qList textarea").value = "Make the title much bigger", "ok"`,
   `click=[aria-label="Edit note 1"]`, "wait=300",
-  check("Edit saves the new text and sizes it again", `__app.notes.list()[0].text === "Make the title much bigger" && __sizeAsks.length === 3`),
+  check("Edit saves the new text", `__app.notes.list()[0].text === "Make the title much bigger" && __sizeAsks.length === 0`),
   "key=Escape", "wait=2300",
-  check("20 s after the last note (here 1.5 s) the notes go by themselves to ONE new worker", `__runs.filter((r) => r.startsWith("claude --bg -n " + document.title + " change")).length === 1`),
+  check("20 s after the last note (here 1.5 s) the notes go by themselves to ONE new worker, after ONE quick call", `__runs.filter((r) => r.startsWith("claude --bg -n " + document.title + " change")).length === 1 && __sizeAsks.length === 1 && __runs.filter((r) => r.startsWith("claude -p --model haiku --tools  --no-session-persistence")).length === 1`),
   check("the brief carries the ledger rules", `["One worker edits the page at a time", "Merge main into your branch and read the live artifact", "WHATS_NEW", "Batch changes into one publish", "verify.py --selftest"].every((t) => __bg[0].includes(t))`),
   check("the brief says to edit changes.md in the app's folder, not in a worktree", `__bg[0].includes("Edit changes.md in the app's folder itself, never a copy inside a git worktree")`),
   check("the brief holds the note, what it pointed at, and the large-change rule", `__bg[0].includes("(large) Pointed at: <h2") && __bg[0].includes("Make the title much bigger") && __bg[0].includes("ask the person one question in the app") && !__bg[0].includes("Delete me")`),
@@ -183,6 +187,15 @@ const steps = [
   `eval=(window.__n2 = __app.notes.list().length, (() => { const t = document.getElementById("pop-text"); for (let i = 0; i < 2; i++) t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); })(), "ok")`,
   check("a fast double Command+Enter sends one note", `__app.notes.list().length === __n2 + 1`),
   ...lookSteps(check, { gear: "gearBtn", pop: "gearPop", ta: "pop-text", boxId: "pop", open: ["clicktext=Point and comment", "click=#starter h2"] }),
+  // 0.8: the wait pauses while Point is on, the quick step, and the agent mark.
+  "reload", "wait=900", "click=#qSend", "click=#qClear", "key=Escape", `eval=__app.sendWait = 3000, "ok"`,
+  "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Pause test", "click=#pop-go", "wait=3600",
+  `eval=window.__p1 = __bg.length + "|" + document.getElementById("qSend").title + "|" + document.body.classList.contains("pointing"), "ok"`,
+  "key=Escape", "wait=1400",
+  `eval=window.__p2 = __bg.length, "ok"`,
+  "wait=2400",
+  check(QUICK_NAMES.pause, `__p1 === "0|⏸ 1 note wait|true" && __p2 === 0 && __bg.length === 1`),
+  ...quickSteps(check, { ns: "__app", q: "__app.notes.list()", sendNow: "__app.notes.sendNow()", gear: "gearBtn" }),
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
@@ -213,6 +226,14 @@ const BREAKS = [
   [':root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0;', ':root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #5A6470;', LOOK_NAMES.contrast],
   ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
   ['$("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
+  // 0.8
+  ['const waitStops = () => pointing || !$("qPop").hidden', 'const waitStops = () => !$("qPop").hidden', QUICK_NAMES.pause],
+  ["const plan = await quickStep(q); if (plan) q.forEach", "const plan = (await Promise.all(q.map((x) => quickStep([x]))))[0]; if (plan) q.forEach", QUICK_NAMES.one],
+  ["startChange(queueBrief(q, plan), \"\")", "startChange(queueBrief(q), \"\")", QUICK_NAMES.group],
+  ["l.length === n && new Set(l).size === n && ", "", QUICK_NAMES.bad],
+  ["sleep(__app.quickWait).then(() => null)", "new Promise(() => {})", QUICK_NAMES.slow],
+  ['try { localStorage.setItem("kit.agent", a); } catch {} paintMark();', "paintMark();", QUICK_NAMES.marks],
+  ["(a.model && !model)", "false", QUICK_NAMES.agent],
 ];
 const desk = (extra) => { try { return execFileSync("node", [join(here, "desk.mjs"), ...extra, "--hash", "qa", ...steps], { encoding: "utf8" }); } catch (e) { return String(e.stdout || "") + String(e.message || e); } };
 if (process.argv.includes("--break")) {

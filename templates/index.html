@@ -112,7 +112,7 @@ body.pointing, body.pointing * { cursor: crosshair !important; }
 body.pointing .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
 body.pointing { user-select: none; -webkit-user-select: none; }
 #pointBtn, #reqBtn, #gearBtn, #toolBtn { background: var(--pc-surf, var(--bg)); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(16 24 40 / .06), 0 2px 8px rgb(16 24 40 / .08); justify-content: center; min-width: calc(38px * var(--ks)); min-height: calc(38px * var(--ks)); }
-#pointBtn[aria-pressed="true"] .ic path { stroke: #fff; }
+#pointBtn[aria-pressed="true"] .ic path { stroke: #fff; } #pointBtn .ic path.f { stroke: none; } #pointBtn[aria-pressed="true"] .ic path.f { fill: #fff; }
 #pointBtn[aria-pressed="true"] { background: var(--pc-label); border-color: var(--pc-label); color: var(--pc-on-blue); font-weight: 700; }
 /* the hover hint */
 #hl { position: fixed; z-index: 25; pointer-events: none; border: 2px dashed var(--pc-blue); border-radius: 6px; background: rgb(var(--pc-blue-rgb) / .06); display: none; }
@@ -267,7 +267,7 @@ body.touring .toast { bottom: 84px; }
 :root[data-ks="s"] { --ks: .88; } :root[data-ks="l"] { --ks: 1.2; } :root[data-ks="xl"] { --ks: 1.4; }
 .look { border: 0; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; } .look legend { padding: 0; font-weight: 700; }
 .look .grp { display: flex; flex-wrap: wrap; gap: 6px; } .look .btn { padding: 4px 10px; }
-.look .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; margin-right: 6px; vertical-align: -2px; }
+.look .agl { font-weight: 700; align-self: center; margin-right: 2px; } .look .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; margin-right: 6px; vertical-align: -2px; }
 /* the light themes stand alone: they set their own light base, so a dark system theme cannot mix in */
 :root[data-kt="teal"], :root[data-kt="graphite"], :root[data-kt="hc"] { --bg: #F7F7F5; --panel: #FFFFFF; --ink: #1C2430; --muted: #556070; --line: #D5D9DE; --bad: #B35900; --bad-bg: #F8E6D2; --calm: #5A6470; --calm-bg: #E8EAED; color-scheme: light;
   --pc-or: #FF9F0A; --pc-wait: #B25000; --pc-waitb: #E08A2E; --pc-on-ink: #FFFFFF; --pc-on-blue: #FFFFFF; --pc-quiet: #5B6577; --pc-ph: #636E82; --pc-field: #F6F9FF; --pc-gb: #CFD6E2; --pc-gt: #39424F; --pc-hi: #FFF1D9; --pc-surf: #FFFFFF; --pc-or-rgb: 255 159 10; }
@@ -330,6 +330,7 @@ body.touring .toast { bottom: 84px; }
   <fieldset class="look"><legend>Look</legend>
     <div class="grp" role="group" aria-label="Text size" id="lookSize"></div>
     <div class="grp" role="group" aria-label="Colors" id="lookTheme"></div>
+    <div class="grp" role="group" aria-label="AI" id="lookAgent"><span class="agl">AI</span></div>
     <button class="linkbtn" id="lookReset" type="button">Reset look</button>
   </fieldset>
   <div class="row"><label for="themeSel">Theme</label>
@@ -496,6 +497,8 @@ function setupSettings() {
   for (const [k, name, c] of LOOK_THEMES) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.dataset.lt = k; const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = c; sw.style.color = c === "#14181E" ? "#E8ECF0" : c; b.append(sw, name); $("lookTheme").append(b); b.onclick = () => { look.theme = k; applyLook(); }; }
   $("lookReset").onclick = () => { look = { size: "m", theme: "blue" }; applyLook(); };
   applyLook();
+  for (const [k, name] of AGENTS) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = name; b.dataset.ag = k; $("lookAgent").append(b); b.onclick = () => setAgent(k); }
+  paintMark();
   $("tourBtn").onclick = gdListOpen;
   $("guideBtn").onclick = () => { popToggle($("gearPop"), $("gearBtn"), false); gdGuideOpen(true); };
   if (location.hash.includes("dark")) theme = "dark"; // for preview screenshots
@@ -817,25 +820,33 @@ function sentNote(id) { toast(`✔ Sent to the change worker ${id}. Watch it wit
 
 // The waiting notes (saved). There is no queue button: Send adds a note here and starts a 20-second wait.
 // Each new note starts the wait again. When it ends, every note goes to the worker as ONE batch.
-// The wait stops while the list, the comment box, or the Change dialog is open. Click the chip to edit, delete, or send now.
+// The wait stops while Point is on, the list, the comment box, or the Change dialog is open; the full wait starts again when the person stops. Click the chip to edit, delete, or send now.
 window.__app.sendWait = 15000; // tests make it shorter
+window.__app.quickWait = 8000;
 let queue = load("queue", []);
 queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : [];
 let due = 0, sending = false, held = false;
 // The one rule for a note marked large. Change it here only.
-function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note marked (large) is a large change. Before you build it, ask the person one question in the app (tools/ask.py, with --point) that names your plan, and wait for the answer." : ""; }
-function queueBrief(q) {
-  const list = q.slice().sort((a, b) => (b.size === "large") - (a.size === "large")); // large first; the sort keeps the order of the rest
-  return `Batch of ${q.length} change request${q.length > 1 ? "s" : ""}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n`
-    + list.map((x, i) => `${i + 1}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`).join("\n\n") + largeRule(list);
+function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note or group marked (large) is a large change. Before you build it, ask the person one question in the app (tools/ask.py, with --point) that names your plan, and wait for the answer." : ""; }
+const noteLine = (x, n) => `${n}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`;
+function queueBrief(q, plan) { // plan (from the quick step) groups the notes; with no plan the list goes as it is, large first
+  const head = `Batch of ${q.length} change request${q.length > 1 ? "s" : ""}`;
+  if (!plan) {
+    const list = q.slice().sort((a, b) => (b.size === "large") - (a.size === "large"));
+    return `${head}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n` + list.map((x, i) => noteLine(x, i + 1)).join("\n\n") + largeRule(list);
+  }
+  const big = (g) => g.some((n) => q[n - 1].size === "large");
+  const gs = plan.groups.map((g, i) => [g, i]).sort((a, b) => big(b[0]) - big(a[0]) || a[1] - b[1]).map((e) => e[0]);
+  return `${head}, in groups, large groups first:\n\n` + gs.map((g, i) => `Group ${i < 26 ? String.fromCharCode(65 + i) : i + 1}${big(g) ? " (large)" : ""}: `
+    + (g.length > 1 ? `notes ${g.slice(0, -1).join(", ")} and ${g.at(-1)} belong together; make one change.` : `note ${g[0]}.`) + "\n\n" + g.map((n) => noteLine(q[n - 1], n)).join("\n\n")).join("\n\n") + largeRule(q);
 }
 function addNote(text, where, pins, sels) {
   const x = { text, where, pins: pins || [], sels: sels || [], size: null, at: new Date().toISOString() };
-  queue.push(x); held = false; saveQueue(); arm(); sizeOf(x); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
+  queue.push(x); held = false; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
 }
 function saveQueue() { save("queue", queue); renderQueue(); }
 const arm = () => { due = queue.length ? Date.now() + window.__app.sendWait : 0; paintChip(); };
-const waitStops = () => !$("qPop").hidden || !$("pop").hidden || $("chgDlg").open;
+const waitStops = () => pointing || !$("qPop").hidden || !$("pop").hidden || $("chgDlg").open;
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`;
   c.hidden = !n; if (!n) return;
@@ -850,12 +861,13 @@ function sendTick() {
   paintChip();
 }
 // One send at a time: the timer and a click can never start two workers. A failed send holds the notes and does not try again by itself.
-async function sendAll() { // 0.4.1: every note is sized before it goes, even one added before full access
+async function sendAll() { // 0.8: one quick call sizes and groups the batch just before it goes
   if (sending || !queue.length) return;
   const q = queue.slice(); sending = true; due = 0; $("qErr").textContent = ""; paintChip();
   try {
-    await Promise.all(q.map(sizeOf)); const st = await ledgerStat().catch(() => ({ done: 0 }));
-    sentNote(await startChange(queueBrief(q), ""));
+    const plan = await quickStep(q); if (plan) q.forEach((x, i) => { x.size = plan.size[i]; });
+    const st = await ledgerStat().catch(() => ({ done: 0 }));
+    sentNote(await startChange(queueBrief(q, plan), ""));
     const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done, no: queue.indexOf(x) + 1 }))); save("sent", sent); // the pins keep ◐ until DONE
     queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue();
   } // clear only what went, only after it went
@@ -871,7 +883,7 @@ function renderQueue() {
     rm.onclick = () => { queue.splice(i, 1); saveQueue(); };
     ed.onclick = () => {
       const ta = li.querySelector("textarea");
-      if (ta) { const v = ta.value.trim(); if (v && v !== x.text) { x.text = v; x.size = null; sizeOf(x); } saveQueue(); return; }
+      if (ta) { const v = ta.value.trim(); if (v && v !== x.text) { x.text = v; x.size = null; } saveQueue(); return; }
       const box = el("textarea"); box.value = x.text; box.setAttribute("aria-label", `Note ${i + 1}`); box.autocomplete = "off";
       txt.firstChild.replaceWith(box); ed.textContent = "Save"; box.focus();
     };
@@ -929,15 +941,55 @@ async function sentTick() { // true when a DONE stamp landed
     return batches.length > 0;
   } catch { return false; } finally { sentBusy = false; }
 }
-// A quick model (Haiku) marks each note small or large, so the worker gets the large ones first. It runs with no tools,
-// no settings and no MCP servers. If it fails or is slow, the note goes with no mark: the send never waits for it.
-// shortcut: no time limit on the call; upgrade if a slow call holds a process open for long.
-async function sizeOf(x) {
-  if (!CLAUDE || x.size) return;
-  const prompt = `You sort change requests for a desktop app. Answer with JSON only: {"size":"small"} or {"size":"large"}.\nsmall: one tweak to one part (text, size, color, place, or one small behavior).\nlarge: a new screen or feature, a change to many parts, to saved data, or to how the app works.\n\nPointed at: ${String(x.where || "(nothing)").slice(0, 400)}\nRequest: ${x.text.slice(0, 1500)}`;
-  const r = await run(CLAUDE, ["-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "", prompt]).catch(() => null);
-  const m = (r?.out || "").match(/"size"\s*:\s*"(small|large)"/);
-  if (m && queue.includes(x)) { x.size = m[1]; if ($("qList").querySelector("textarea")) save("queue", queue); else saveQueue(); } // never redraw the list under an open edit
+// ---- the agent mark and the quick step (0.8) ---------------------------------------------------------------------
+// The AI setting picks the point button's mark and the quick step. The person's choice (saved) wins; the page maker may set
+// data-agent on <html> for the first choice; the default is claude. The worker start command is still Claude only.
+const AGENTS = [["claude", "Claude"], ["codex", "Codex"], ["gemini", "Gemini"], ["other", "Other"]];
+const f20 = (p, fill, k = .8333) => `<g transform="translate(${12 - 12 * k} ${12 - 12 * k}) scale(${k})"><path class="f" fill="${fill}" d="${p}"/></g>`; // the brand files fill all 24 units; Lucide strokes fill about 20, so k shrinks them; the thin Gemini star keeps k = 1
+const MARKS = { // Simple Icons (CC0) for openai and googlegemini; the Claude spark and the neutral sparkle are drawn here
+  claude: `<path d="M12 12L12.00 1.80 M12 12L16.04 4.41 M12 12L20.72 6.34 M12 12L20.99 11.69 M12 12L21.36 16.98 M12 12L16.57 19.04 M12 12L12.35 21.99 M12 12L7.54 20.05 M12 12L3.10 17.56 M12 12L3.21 12.31 M12 12L3.00 7.41 M12 12L7.02 4.03" fill="none" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/>`,
+  codex: f20("M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z", "currentColor"),
+  gemini: f20("M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81", "#4285F4", 1),
+  other: `<path d="M12 3C12 8.5 14 10 21 12C14 14 12 15.5 12 21C12 15.5 10 14 3 12C10 10 12 8.5 12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`,
+};
+// One row for each agent. {prompt} and {model} fill in. null = TO CONFIRM: that agent skips the quick step.
+// gemini needs a model name: the page maker sets data-quick-model on <html>. With no name, the quick step is skipped.
+const QUICK = {
+  claude: { cmd: "claude", args: ["-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "", "{prompt}"] },
+  gemini: { cmd: "gemini", args: ["-p", "{prompt}", "-m", "{model}", "-o", "json"], model: true },
+  codex: null,
+};
+const agentOf = () => { let a = null; try { a = localStorage.getItem("kit.agent"); } catch {} if (!AGENTS.some((x) => x[0] === a)) a = document.documentElement.dataset.agent; return AGENTS.some((x) => x[0] === a) ? a : "claude"; };
+function paintMark() {
+  const a = agentOf(); $("pointBtn").querySelector(".ic").innerHTML = MARKS[a]; $("pointBtn").dataset.agent = a;
+  for (const b of document.querySelectorAll("[data-ag]")) b.setAttribute("aria-pressed", String(b.dataset.ag === a));
+}
+window.__app.agent = agentOf;
+function setAgent(a) { try { localStorage.setItem("kit.agent", a); } catch {} paintMark(); }
+// Wrong or partial answers return null. A valid answer lists every note once in notes (size small or large) and once in groups.
+function parseQuick(out, n) {
+  try {
+    let s = String(out || ""); try { const w = JSON.parse(s); if (typeof w?.response === "string") s = w.response; } catch {} // gemini -o json wraps the answer
+    const j = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1));
+    const once = (l) => Array.isArray(l) && l.length === n && new Set(l).size === n && l.every((v) => Number.isInteger(v) && v >= 1 && v <= n);
+    if (!Array.isArray(j.notes) || !once(j.notes.map((x) => x?.n)) || !j.notes.every((x) => x.size === "small" || x.size === "large")) return null;
+    if (!Array.isArray(j.groups) || !j.groups.every((g) => Array.isArray(g) && g.length) || !once(j.groups.flat())) return null;
+    const size = []; j.notes.forEach((x) => { size[x.n - 1] = x.size; });
+    return { size, groups: j.groups.map((g) => g.slice().sort((a, b) => a - b)) };
+  } catch { return null; }
+}
+const plainParts = (x) => String(x.where || "").split(" + ").map((p) => (p.match(/"([^"]+)"/) || [])[1] || p.replace(/^.*?<(\w+)[^>]*>.*$/, "$1")).join(", ").slice(0, 200) || "(nothing)";
+// One small-model call for the whole batch, when the wait ends. It never blocks a send: on an error, a wrong answer, no quick
+// model, or more than quickWait ms, the batch goes ungrouped with no sizes. shortcut: a slow call keeps running after we stop
+// waiting for it; upgrade if that holds a process open.
+async function quickStep(q) {
+  const a = QUICK[agentOf()], model = document.documentElement.dataset.quickModel || "";
+  if (!a || !CLAUDE || (a.model && !model)) return null;
+  const prompt = `You sort change requests for a desktop app. Answer with JSON only, no other words: {"notes":[{"n":1,"size":"small"},{"n":2,"size":"large"}],"groups":[[1],[2]]}.\nsmall: one tweak to one part (text, size, color, place, or one small behavior).\nlarge: a new screen or feature, a change to many parts, to saved data, or to how the app works.\nList every note once in notes. Put notes in one group only when ONE change can do them all (the same part or the same idea). Every note is in exactly one group.\n\n`
+    + q.map((x, i) => `Note ${i + 1}\nParts: ${plainParts(x)}\nRequest: ${x.text.slice(0, 1000)}`).join("\n\n");
+  const args = a.args.map((s) => s.replace("{prompt}", () => prompt).replace("{model}", () => model));
+  const r = await Promise.race([run(a.cmd === "claude" ? CLAUDE : a.cmd, args), sleep(__app.quickWait).then(() => null)]).catch(() => null);
+  return parseQuick(r?.out, q.length);
 }
 function setupQueue() {
   $("qClear").onclick = () => { queue = []; held = false; saveQueue(); };

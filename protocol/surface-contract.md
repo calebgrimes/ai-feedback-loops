@@ -30,7 +30,8 @@ MUST is a hard rule. SHOULD is the normal rule: break it only for a reason you w
 ### The wait
 - The sensor MUST wait `debounce_seconds` (20) after the last note before the batch goes.
 - Each new note MUST start the wait again.
-- The wait MUST stop while point mode, the comment box, the notes list, or a note in edit is open.
+- The wait MUST stop while point mode, the comment box, the notes list, or a note in edit is open. The full wait starts again when the person leaves that view.
+- The sensor MAY make ONE quick small-model call for the batch when the wait ends (sizes and groups). It MUST NOT block a send: on any error it sends ungrouped with no sizes.
 - The sensor MUST show the wait: a chip with the count and the seconds left.
 - One send at a time. A failed send MUST keep the notes and MUST NOT try again by itself.
 
