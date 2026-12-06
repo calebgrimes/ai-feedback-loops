@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 (2026-12-06)
+- **Two cues in the loop.** If the person goes back and forth on one part (bigger, smaller, bigger), the worker adds a control for it (a slider, steppers, a toggle, or a picker) and stops guessing. If the person asks for "more X" on one part 2 or more times, the worker asks ONE question in the app: should it research X?
+- **The worker grows a local library.** On yes, the worker researches, then saves what it learns in the project: `.kit/library/<topic>.md` (terms, tools, sources, what to try next), a line in `.kit/library/INDEX.md`, and a project skill when a procedure repeats. Later workers read the index first. A download, an install, or a paid tool needs the person's yes first.
+- **Protocol 0.2.** New Stage 8, Grow, in `protocol/README.md`. The surface contract and the `app-change-worker` and `site-review` skills follow it.
+- **`history` on each collected note.** `collect_notes` on a website or app adds the earlier notes on the same part (same part id or selector), newest first, at most 5, as `{id, text, status}`. A `changes.md` row sets the status. `note.schema.json` has the new optional field.
+- **Briefs.** Both pages, the doorbell, and the MCP server instructions name the two cues and point at `.kit/library/INDEX.md`.
+- **Tests.** `mcp/selftest.py` has a history check with a break (two earlier notes come back newest first with the ledger status) and a check that a new part has an empty history.
+
 ## 0.11.0 (2026-12-06)
 - **Text size is a number.** Both pages show the kit's text size in px, with − and + steppers and a field to type a value from 10 to 24. The four buttons stay as presets (13, 15, 18, 21 px). The default is now Small (13 px). A saved choice is kept.
 - **Themes no longer recolor the app.** In the app template, a Look theme changes only the kit's own bar, popovers, and lists. The app's content keeps its own colors. The old app-wide size row is now named "App zoom".

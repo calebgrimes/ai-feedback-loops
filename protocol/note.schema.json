@@ -15,6 +15,9 @@
     "size": {"type": "string", "enum": ["small", "large"], "description": "Optional size hint. A large note makes the worker ask about its plan first."},
     "status": {"type": "string", "enum": ["waiting", "sent", "working", "done", "dropped"]},
     "commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$", "description": "The commit that made the change. Set when status is done."},
+    "history": {"type": "array", "maxItems": 5, "description": "Optional. Added by the adapter when it hands the note to the worker: the earlier notes on the same part, newest first. Many repeats on one part mean the worker should follow the Grow rules.",
+      "items": {"type": "object", "required": ["id", "text", "status"], "additionalProperties": false,
+        "properties": {"id": {"type": "string"}, "text": {"type": "string"}, "status": {"type": "string", "enum": ["waiting", "sent", "working", "done", "dropped"]}}}},
     "assumed": {"type": "string", "minLength": 1, "maxLength": 300, "description": "The answer the worker assumed when a question timed out."}
   }
 }
