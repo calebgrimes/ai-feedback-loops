@@ -349,6 +349,8 @@ function escapeAll() {
   setPointing(false); for (const [p] of POPS) shut($(p)); syncAria(); paintChip();
 }
 // Keep the open comment box inside the window (it grows as you type, and the window can change size).
+// The comment box grows with its text; field-sizing is not in every browser.
+function grow(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 4, 130) + "px"; }
 function clampBox() {
   const p = $("pop"); if (p.hidden) return;
   p.style.left = Math.max(16, Math.min(parseFloat(p.style.left) || 0, innerWidth - p.offsetWidth - 16)) + "px";
@@ -415,7 +417,7 @@ function openPop(ev) {
   const pop = $("pop"); pop.hidden = false;
   pop.style.left = Math.max(16, Math.min(f.left + ev.clientX, innerWidth - pop.offsetWidth - 16)) + "px";
   pop.style.top = Math.max(16, Math.min(f.top + ev.clientY + 14, innerHeight - pop.offsetHeight - 16)) + "px";
-  clampBox(); $("popText").focus();
+  grow($("popText")); clampBox(); $("popText").focus();
 }
 // Send: the box shows ◐ SENT for about 1 s, then closes. The note is already in the list; this copy of the box is only a picture.
 function flashSent(text) {
@@ -767,7 +769,7 @@ $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.bod
 $("gearBtn").onclick = () => { const on = $("gearPop").hidden; show($("gearPop"), on, $("gearBtn")); if (on) focusIn($("gearPop")); };
 const reqCount = async () => { if (!D?.fs || !ready) return; const st = await ledgerStat().catch(() => null); if (!st) return; $("reqBadge").hidden = !st.open; $("reqBadge").textContent = String(st.open); $("reqBtn").title = $("reqBtn").ariaLabel = st.open ? `Requests: ${st.open} open` : "Requests"; };
 setInterval(reqCount, 3000);
-$("popText").addEventListener("input", clampBox);
+$("popText").addEventListener("input", () => { grow($("popText")); clampBox(); });
 $("popText").addEventListener("input", () => { $("popErr").textContent = ""; });
 $("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
 // ⌘↩ or Ctrl+Enter in the comment box clicks Send. Plain Enter keeps its new line.

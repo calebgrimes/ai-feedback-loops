@@ -19,6 +19,7 @@ const steps = [
   check("the hover box is hidden once the comment box opens", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("Cancel and Send are round 34px icon buttons with an aria-label, a title, and an icon", `["pop-cancel", "pop-go"].every((id) => { const b = document.getElementById(id); return b.offsetWidth >= 34 && b.offsetWidth <= 36 && b.offsetHeight === b.offsetWidth && !!b.querySelector("svg") && !b.querySelector(".lb").offsetWidth && b.getAttribute("aria-label") === (id === "pop-cancel" ? "Cancel" : "Send") && b.title.length > 5; }) && document.getElementById("pop-go").getAttribute("aria-keyshortcuts") === "Meta+Enter Control+Enter"`),
   check("the comment field stays inside the card, with short text", `(() => { const a = document.getElementById("pop-text").getBoundingClientRect(), b = document.getElementById("pop").getBoundingClientRect(); return a.width > 0 && a.right <= b.right + .5 && a.left >= b.left - .5; })()`),
+  check("the comment field grows with its text and shrinks back", `(() => { const t = document.getElementById("pop-text"), v = t.value, h0 = t.offsetHeight; t.value = v + "\\nline two\\nline three"; t.dispatchEvent(new Event("input")); const h1 = t.offsetHeight; t.value = v; t.dispatchEvent(new Event("input")); return h1 > h0 + 30 && h1 <= 131 && t.offsetHeight === h0; })()`),
   "click=#pop-go",
   check("the hover box stays hidden after Send", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".ghost").hidden && document.getElementById("pop").hidden; })()`),
@@ -183,6 +184,7 @@ const steps = [
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
+  ['grow($("pop-text")); $("pop-err")', '$("pop-err")', "the comment field grows with its text"],
   ["body.labels .lb { display: inline; }", "body.labels .lb { display: none; }", "the toggle shows the words"],
   [".lb { display: none; }", ".lb { display: inline; }", "the bar shows no words by default"],
   ['aria-label="Point and comment" title="Point and comment" hidden>', 'title="Point and comment" hidden>', "each icon button has an aria-label"],
