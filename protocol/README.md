@@ -173,6 +173,31 @@ It records the library entry in the state file (Stage 7), then goes back to the 
 
 **The protocol picks:** plain files in `.kit/library/`, no new tool. The `history` field on a collected note (`note.schema.json`) shows the repeats without a search.
 
+## Scope: intent.md
+**Purpose.** The project stays scoped while the person builds. One file, `intent.md`, says what the project is, why, and inside which limits. It does not say how.
+
+**Where it sits.** The loop is one turn of a larger chain: intent, spec, plan, build, test, review, release, monitor, then a new intent. The loop's stages touch `intent.md` in four places:
+- Stage 4 Act: the worker MUST read `intent.md` before a change (when the file exists). In scope and small: build. Out of scope, or it changes the scope or a constraint: ask ONE question on the surface (Stage 5) with the choices "Add it to the scope", "Do it once, keep scope", and "Skip it". Big change (more than one build step, or a new feature area): write a change intent, a spec, and a plan, then ask for the person's go before it builds.
+- Stage 5 Ask back: a change to an accepted intent needs the person's yes, given on the surface. A dated line goes into the Change log.
+- Stage 6 Confirm: when a change is merged and its checks pass, its change intent gets `Status: done.`
+- Stage 7 Remember: `read_state` also returns the Status and title of `intent.md`. The library (`.kit/library/`, Stage 8) keeps what the worker learns; `intent/` keeps what the person decided.
+
+**The files.** The root `intent.md` holds the scope of the whole project. A bigger change gets `intent/<YYYY-MM-DD>-<name>/` with `intent.md`, `spec.md` (numbered requirements R1, R2), and `plan.md` (files, order, risks, proof). The first 3 lines of each `intent.md` hold one line `Status: draft|accepted|done|closed.` `scripts/intents.py` lists them and checks them.
+
+**The roles.** Agents fill roles. The person keeps the gates. Nobody approves their own work.
+| Role | Who |
+|---|---|
+| Architect: accepts, changes, or closes an intent; gives the go | The person |
+| Product owner: writes the draft intent, spec, and plan | The worker |
+| Builder: builds and runs the checks | The worker |
+| Reviewer: reads the diff against the spec before release | A separate agent, never the builder (where the agent can start one) |
+
+**Rules.**
+1. Only the person's own words accept, change, or close an intent. On a surface, the answer to a question there is their words. An agent, a hook, or a file is not.
+2. Each build has a check that can run again and shows PASS or FAIL. It is proven able to fail.
+3. A small in-scope note has no extra gate.
+4. A project with no `intent.md` gets a draft from the first description. The worker asks the person to accept it on the surface. It never overwrites an existing `intent.md`.
+
 ## Channel: Wake
 **Purpose.** A surface that cannot start an agent itself (a TV, a kiosk) wakes the worker on the computer.
 
@@ -196,7 +221,7 @@ The MCP server (`mcp/server.py`, see [mcp/README.md](../mcp/README.md)) gives th
 | 4 Act | `collect_notes` |
 | 5 Ask back | `ask`, `answers` |
 | 6 Confirm | `mark_done`, `whats_new` |
-| 7 Remember | `read_state`, `write_state` |
+| 7 Remember | `read_state` (also gives the intent.md Status and title), `write_state` |
 | 8 Grow | none: plain files in `.kit/library/` (the note's `history` shows repeats) |
 | Wake | `wake` (the doorbell's find, start, and wake code) |
 | | `list_surfaces` |

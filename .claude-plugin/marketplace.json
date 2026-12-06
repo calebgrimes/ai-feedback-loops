@@ -9,7 +9,7 @@
       "name": "ai-feedback-loops",
       "source": "./",
       "description": "Point at a part, leave a note, and an AI worker changes it, asks on the same screen, and marks it done. Builds apps and reviews websites.",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "category": "productivity",
       "tags": [
         "feedback-loop",

@@ -104,6 +104,8 @@ BREAKS = {
                         "a second wake of a non-claude agent starts no second copy"),
     "whats_new cap": ("import adapters; adapters.WHATS_NEW_KEEP = 10 ** 9",
                       "whats_new keeps the last 50 entries, ids still increasing"),
+    "intent status": ("server.intent_info = lambda s: {}",
+                      "read_state returns the Status and title of intent.md when the project has one, and no intent key when it has none"),
     "question length": ("server.question_ok = lambda text, choices: None",
                         "a question of 26 words is refused and writes no file"),
 }
@@ -392,6 +394,14 @@ def run(patch=None):
               lambda: not bad and state.is_file() and rs["text"].splitlines()[-1] == "line 29")
         _, bad = c.call("write_state", {"surface": "test-site", "text": "\n".join(f"line {i}" for i in range(31))})
         check(BREAKS["state cap"][1], lambda: bad and state.read_text().splitlines()[-1] == "line 29")
+
+        rs0, _ = c.call("read_state", {"surface": "test-app"})
+        (tmp / "app" / "intent.md").write_text("# Intent: Test app\nStatus: accepted.\n")
+        rs1, bad = c.call("read_state", {"surface": "test-app"})
+        check(BREAKS["intent status"][1],
+              lambda: "intent" not in rs0 and not bad and rs1.get("intent") == {"title": "Test app", "status": "accepted"})
+        check("the server instructions tell the worker to read intent.md first",
+              lambda: "Read intent.md first" in init["result"]["instructions"])
 
         w1, bad = c.call("wake", {"surface": "test-tv", "message": "2 new notes are waiting on Test TV."})
 

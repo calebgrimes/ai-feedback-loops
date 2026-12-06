@@ -18,6 +18,17 @@ Two surfaces are ready to use today:
 ## The protocol
 The website, the app, and a TV home screen all run the same loop in eight stages: Sense, Note, Wait, Act, Ask back, Confirm, Remember, and Grow. [protocol/README.md](protocol/README.md) names each stage, the data it needs, and the one form the protocol picks where the surfaces differ today. The loop does not depend on one AI: the surface's manifest names its agent (Claude Code, Codex CLI, Gemini CLI, or another). [protocol/surface-contract.md](protocol/surface-contract.md) says what an adapter for a new kind of surface must do. Run `python3 protocol/conformance.py --selftest` to check the schemas, and `python3 protocol/conformance.py <folder>` to check an adapter's sample files.
 
+## Scope (intent.md)
+Each project that uses the loop keeps an `intent.md`. It says what the project is, why, and what is out of scope. The worker reads it before each change.
+- A small note that is in scope: the worker builds it at once. There is no extra gate.
+- A note that is out of scope: the worker asks ONE question in the app. You pick "Add it to the scope", "Do it once, keep scope", or "Skip it".
+- A big change (more than one build step, or a new feature area): the worker writes a short intent, spec, and plan in `intent/<date>-<name>/`, asks for your go in the app, then builds. A separate reviewer agent reads the diff against the spec before it goes live.
+- Only your answer in the app accepts or changes an intent. The worker never approves its own work.
+- A new app or a new Site Review gets a draft `intent.md` from your first description. The worker asks you to accept it the first time. It never overwrites an existing one.
+- `python3 scripts/intents.py` lists the open intents. `--all` adds done and closed. `--check` fails on a missing status or an intent that has not changed for 14 days.
+
+The skill is `intent`. The protocol part is in [protocol/README.md](protocol/README.md), section Scope.
+
 ## The MCP server
 `mcp/server.py` gives any AI worker the same tools for the worker's half of the loop: `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, `read_state`, `write_state`, and `wake`. Each tool works on any surface through a one-file adapter (website, TV, and an app stub today). It is a local stdio server with no network listener and no dependencies. The plugin starts it for Claude Code by itself (`.mcp.json`). [mcp/README.md](mcp/README.md) lists the tools, the config (`~/.config/ai-feedback-loops/surfaces.json`), the adapter interface, and the setup for Gemini CLI and Codex CLI (TO CONFIRM). Run `python3 mcp/selftest.py` to check it.
 
@@ -103,10 +114,12 @@ Limits: the app template still publishes a new version for each change, and a ne
 | `scripts/site_clicks.mjs` | Click tests for the Site Review page in headless Google Chrome, and `--break` to prove they can fail |
 | `scripts/doorbell.py`, `scripts/doorbell-install.sh` | The doorbell for screens that cannot run an AI worker (see Doorbell), its `--selftest` and `--break`, and its launchd install |
 | `mcp/server.py`, `mcp/adapters/`, `.mcp.json` | The MCP server: the worker's tools for any AI and any surface (see The MCP server), its `selftest.py` and `--break` |
+| Skill `intent` | The scope system: the root `intent.md`, and `intent/<date>-<name>/` with `intent.md`, `spec.md`, and `plan.md` for a big change. The worker's scope check follows it |
+| `scripts/intents.py` | The intent board: lists and checks the `intent.md` files of a project; `--selftest` |
 | `scripts/scaffold.py` | Copies the templates into a new folder: `--target artifact` or `--target mac`, and `--connect` for Connect Claude |
 
 Each app you make has:
-- `intent.md`: why the app exists, what it is, what is out of scope, decisions, and how it is checked.
+- `intent.md`: the app's scope: purpose, audience, in scope, out of scope, constraints, how we will know it works, and a change log.
 - `changes.md`: the change ledger. Every request is a row. The app's Requests button shows it.
 - `verify.py --selftest`: page checks, each proven to fail on a broken page. Done means 0 FAIL.
 - `qa/`: a fake desktop layer, so the app runs in headless Chrome for screenshots and click tests.
@@ -249,5 +262,6 @@ If you fork the kit and change it, the owner's weekly fork watch (`scripts/forks
 - Check for personal data before you publish: search the files for your own names, paths, and links.
 - Test the templates with a dry run: `python3 scripts/scaffold.py --name "Test App" --dir /tmp/test-app`, then `python3 /tmp/test-app/verify.py --selftest` and `node /tmp/test-app/qa/clicks.mjs`.
 - Test the fork watch and the update check: `python3 scripts/forks.py --selftest` and `python3 scripts/update_check.py --selftest` (each also with `--break`).
+- Test the intent board: `python3 scripts/intents.py --selftest`.
 - Test the Site Review: `python3 scripts/site_review.py --selftest`. It builds a fake site, checks it, then breaks it and expects each check to fail. Then `node scripts/site_clicks.mjs` (click tests in headless Google Chrome, 0 FAIL) and `node scripts/site_clicks.mjs --break` (one run for each feature, with that feature broken; each must fail its check; set `BREAK_FROM` and `BREAK_TO` to run a slice). The same look checks have a `node templates/qa/clicks.mjs --break` for the app (six runs).
 - Test the Mac target: `python3 scripts/scaffold.py --name "Test Mac" --dir /tmp/test-mac --target mac --connect`, then `npm install --prefix /tmp/test-mac/electron`, `node /tmp/test-mac/electron/node_modules/electron/install.js`, and `python3 /tmp/test-mac/qa/mac_app.py`.

@@ -79,6 +79,8 @@ The back half gives the worker six operations. The MCP server (`mcp/server.py`) 
   5. Ask questions only on the surface, one at a time, 10 to 20 words. When a question times out, take the most likely reading and record it in `assumed`.
   6. Report `done` by note id, and add a What's new entry for each visible change.
   7. Write the state file again before it stops.
+- The brief SHOULD also say: read `intent.md` first; out-of-scope or big changes ask on the surface before building (protocol README, Scope).
+- The worker MUST read `intent.md` before a change when the project has one. It MUST NOT change the scope, or accept or close an intent, without the person's answer on the surface.
 - The worker MUST NOT click a permission dialog for the person.
 
 ## Meta notes
