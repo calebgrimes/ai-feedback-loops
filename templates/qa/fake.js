@@ -3,7 +3,7 @@
 // It records what the page asks for, so tests can check it:
 //   window.__runs   every command the page runs, as one string ("claude --bg -n ...")
 //   window.__argv   the same, as the raw argument lists
-//   window.__bg     each brief given to `claude --bg`
+//   window.__bg     each brief given to `claude --bg`; window.__cwds the folder of each; window.__bgFail = true makes the start fail
 //   window.__pty    every write to a fake terminal; window.__ptySpawns counts them
 //   window.__menu   the last right-click menu (an item's click() can be called)
 //   window.__sizeAsks / __haiku  the prompts of the quick step (ONE per batch; claude or gemini), and the answer it gets; __quickDelay = ms the answer takes
@@ -13,7 +13,7 @@
 //   window.__mem    files the page writes (full path -> text), for example the Claude asks folder. Tests put questions here.
 (() => {
   const HOME = "/Users/example";
-  window.__runs = []; window.__argv = []; window.__bg = []; window.__pty = []; window.__ptySpawns = 0;
+  window.__runs = []; window.__argv = []; window.__bg = []; window.__cwds = []; window.__pty = []; window.__ptySpawns = 0;
   window.__agents = window.__agents || [];
   window.__sizeAsks = []; // each prompt of the quick step; set window.__haiku to its answer, for example '{"notes":[{"n":1,"size":"large"}],"groups":[[1]]}'
   window.__waiting = window.__waiting || false; // true: the change worker waits on a question
@@ -58,12 +58,13 @@
     },
     childProcess: {
       exec: async (cmd) => ({ stdout: cmd.includes("command -v claude") ? HOME + "/.local/bin/claude\n" : "", stderr: "", code: 0, signal: null, truncated: false }),
-      spawn: (sh, args) => {
+      spawn: (sh, args, opts) => {
         const a = args.slice(2).map((x) => x.replace(HOME + "/.local/bin/claude", "claude")); // drop "-lc" and the exec line
         window.__runs.push(a.join(" ")); window.__argv.push(a);
         if (a.includes("agents")) return proc(JSON.stringify(window.__agents));
         if ((a[0] === "claude" || a[0] === "gemini") && a.includes("-p")) { window.__sizeAsks.push(a[0] === "gemini" ? a[a.indexOf("-p") + 1] : a.at(-1)); return proc(window.__haiku || "", 0, window.__quickDelay || 5); } // the quick step
-        if (a.includes("--bg")) { window.__bg.push(a.at(-1)); return proc("Started in the background. claude attach f0f0f0f0\n"); }
+        if (a.includes("--bg") && window.__bgFail) return proc("Workspace not trusted", 1); // a test sets window.__bgFail: the start fails
+        if (a.includes("--bg")) { window.__bg.push(a.at(-1)); window.__cwds.push(opts && opts.cwd); return proc("Started in the background. claude attach f0f0f0f0\n"); }
         return proc("");
       },
     },

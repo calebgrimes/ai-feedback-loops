@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE.parent / "templates" / "site-review" / "review.html"
 ASK_TOOL = HERE.parent / "templates" / "tools" / "ask.py"
+KIT_ROOT = HERE.parent if (HERE.parent / ".claude-plugin" / "plugin.json").is_file() else None  # the plugin root; None when run from a copy
 LEDGER = "changes.md"  # the worker's ledger: never part of the published copy
 LINE = re.compile(r"/\* SITE START \*/.*?/\* SITE END \*/", re.S)
 SKIP_DIRS = {".git", "node_modules", "__pycache__"}
@@ -112,7 +113,7 @@ def make(o):
     files = site_files(site, o.exclude, out)
     top = sorted({f.split("/")[0] for f in files})
     data = {"name": name, "dir": tilde(repo), "site": tilde(site), "review": tilde(out), "exclude": o.exclude,
-            "pages": pages_of(site, files), "top": "|".join(re.escape(t) for t in top)}
+            "kitDir": tilde(KIT_ROOT) if KIT_ROOT else "", "pages": pages_of(site, files), "top": "|".join(re.escape(t) for t in top)}
     js = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")  # a page title must not close the script tag
     text = TEMPLATE.read_text()
     if not LINE.search(text):
@@ -211,6 +212,7 @@ def selftest():
             main(["make", "--site", str(site), "--name", "Two", "--out", str(out2), "--repo", str(site), "--purpose", "A test site."])
         expect("--purpose lands in the draft", "A test site." in (out2 / "intent.md").read_text())
         shutil.rmtree(out2)
+        expect("the page embeds KIT_DIR, the plugin root (the folder with .claude-plugin/plugin.json)", KIT_ROOT is not None and data["kitDir"] == tilde(KIT_ROOT) and (KIT_ROOT / ".claude-plugin" / "plugin.json").is_file())
         expect("review.html has no template sample left", "Example Site" not in (out / "review.html").read_text())
         expect("README.md and the script copy exist", (out / "README.md").is_file() and (out / "site_review.py").is_file())
         expect("check passes on the fake site", check(out) == 0)

@@ -225,6 +225,7 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 <div class="pop" id="tPop" hidden role="dialog" aria-label="Tool notes">
   <ul id="tList"></ul>
   <p class="err" id="tErr" role="status"></p>
+  <div id="tIssue" hidden><p class="muted">Open an issue here: <span id="tIssueUrl"></span></p><button class="btn" id="tIssueCopy" type="button">Copy as issue</button></div>
   <div class="row"><button class="btn primary" id="tSend" type="button">Send to Claude</button><button class="btn" id="tCopy" type="button">Copy for Claude</button><button class="btn" id="tClear" type="button">✕ Clear</button></div>
 </div>
 <div class="pop" id="gearPop" hidden role="dialog" aria-label="Settings">
@@ -277,7 +278,8 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 // The worker asks questions through files in the review folder (ask.py); the Claude asks card answers them.
 // scripts/site_review.py fills the SITE line. name: the site; dir: the folder the worker works in (changes.md lives there);
 // site: the served folder; review: this page's folder; pages: [path, title]; top: top-level names for the link rewrite.
-/* SITE START */ const SITE = {"name": "Example Site", "dir": "~/sites/example", "site": "~/sites/example", "review": "~/sites/example-review", "exclude": [], "pages": [["", "Home"]], "top": ""}; /* SITE END */
+/* SITE START */ const SITE = {"name": "Example Site", "dir": "~/sites/example", "site": "~/sites/example", "review": "~/sites/example-review", "exclude": [], "kitDir": "~/kit", "pages": [["", "Home"]], "top": ""}; /* SITE END */
+const KIT_DIR = SITE.kitDir || "", KIT_NAME = "ai-feedback-loops kit change", ISSUES = "https://github.com/calebgrimes/ai-feedback-loops/issues/new";
 const CHANGE_NAME = SITE.name + " change", KEY = "site-review-" + SITE.name + "-", PAGES = SITE.pages;
 const ROOT = new URL("site/", location.href).href;
 const $ = (id) => document.getElementById(id);
@@ -885,11 +887,11 @@ function changeBrief(text, git = "") {
     "7. End with one result line per comment. Stay in this one session for later batches.",
   ].join("\n");
 }
-async function findWorker() {
+async function findWorker(name = CHANGE_NAME) {
   const r = await run(CLAUDE, ["agents", "--json"]);
   const i = r.out.indexOf("[");
   if (r.code !== 0 || i < 0) return null;
-  try { return JSON.parse(r.out.slice(i)).find((x) => x && x.name === CHANGE_NAME && /^[0-9a-f]{8}$/.test(x.id) && x.state !== "stopped" && x.state !== "failed") || null; } catch { return null; }
+  try { return JSON.parse(r.out.slice(i)).find((x) => x && x.name === name && /^[0-9a-f]{8}$/.test(x.id) && x.state !== "stopped" && x.state !== "failed") || null; } catch { return null; }
 }
 // shortcut: reads Claude Code's own session registry, whose format may change; upgrade when agents --json reports "waiting".
 async function workerWaits(w) {
@@ -907,18 +909,22 @@ async function attachSend(id, text) {
   await sleep(800); p.kill().catch(() => {});
   return ok;
 }
-async function startChange(text) {
+// The ONE worker called `name`: message it if it runs, else start it in `cwd` with `first`. Gives { id, started }. Site notes and kit notes both use it.
+async function deliver(name, cwd, first, follow) {
   if (!CLAUDE) throw new Error("Claude Code (the claude command) was not found on this computer.");
-  const w = await findWorker();
+  const w = await findWorker(name);
   if (w) {
-    if (await workerWaits(w)) throw new Error(`The change worker waits on a question. Answer it first: claude attach ${w.id}`);
-    if (!(await attachSend(w.id, "Another batch. Use the same steps as before. Do not republish the review page unless the person asks: it reads the site from this Mac.\n" + NOTES_LINE + "\n\n" + text))) throw new Error(`Could not reach the change worker ${w.id}.`);
-    return w.id;
+    if (await workerWaits(w)) throw new Error(`The worker "${name}" waits on a question. Answer it first: claude attach ${w.id}`);
+    if (!(await attachSend(w.id, follow))) throw new Error(`Could not reach the worker "${name}" (${w.id}).`);
+    return { id: w.id, started: false };
   }
-  const r = await run(CLAUDE, ["--bg", "-n", CHANGE_NAME, changeBrief(text, await gitNote())], abs(SITE.dir));
+  const r = await run(CLAUDE, ["--bg", "-n", name, first], cwd);
   const id = (r.out.match(/claude attach ([0-9a-f]{8})/) || [])[1];
   if (r.code !== 0 || !id) throw new Error((r.err || r.out).trim().slice(0, 600) || "No session id came back from Claude Code.");
-  return id;
+  return { id, started: true };
+}
+async function startChange(text) {
+  return (await deliver(CHANGE_NAME, abs(SITE.dir), changeBrief(text, await gitNote()), "Another batch. Use the same steps as before. Do not republish the review page unless the person asks: it reads the site from this Mac.\n" + NOTES_LINE + "\n\n" + text)).id;
 }
 // Full access is asked only from a click (the chip, Send now, or Requests). The person answers the dialog.
 async function connect() {
@@ -1048,10 +1054,10 @@ async function showRequests() {
 // ---- Kit feedback (0.6): notes about this tool itself ------------------------------
 // Tool mode points at the kit's own parts in this page (never the framed site). Tool notes have their own list,
 // never go to the site worker, and never change the kit. Copy for Claude gives them as text; with full access they also join kit-notes.md.
-const KIT_VERSION = "0.15.0";
+const KIT_VERSION = "0.15.1";
 const KIT = { pointBtn: "Point button", toolBtn: "Tool note button", tChip: "Tool notes button", qSend: "Notes chip", askBtn: "Questions button", reqBtn: "Requests button", gearBtn: "Settings button", page: "Page menu",
   pop: "Comment box", popText: "Comment field", popGo: "Send button", popCancel: "Cancel button", qPop: "Notes popover", qNow: "Send now button", qCopy: "Copy all button", qClear: "Delete all button",
-  gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", tCopy: "Copy for Claude button", tClear: "Clear button" };
+  gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", tIssueCopy: "Copy as issue button", tCopy: "Copy for Claude button", tClear: "Clear button" };
 let toolMode = false, tools = load("tools", []); tools = Array.isArray(tools) ? tools.filter((x) => x && typeof x.text === "string") : [];
 const CTL = "button, input, select, textarea, label, h3, h4, .agl"; // the controls a tool note can name inside a popover
 function ctlName(c) { // a plain name for one control: its label, then what kind it is
@@ -1162,20 +1168,36 @@ async function saveToolFile() { // atomic, like the answers: a temp file, then a
   fresh.forEach((x) => { x.saved = true; }); save("tools", tools);
   return fresh.length;
 }
-// Send to Claude: tool notes are about the kit, so they never go to the site worker. They go to kit-notes.md in the review folder (full access), and the result shows in the list.
+// Send to Claude: tool notes are about the kit, so they never go to the site worker. They go to kit-notes.md in the review folder (full access).
+// Then, if KIT_DIR is a git checkout (the kit author's copy), the ONE kit worker gets them, the same way site notes reach their worker.
+// An installed plugin copy has no .git: no worker starts, and the page offers the notes as an issue body. A sent note is marked, so it goes once.
+const kitBrief = (fresh, f) => [`These are tool notes about the ai-feedback-loops kit itself, from the Site Review page of ${SITE.name}. They are not about that site: never touch the site's folder.`,
+  `Read ${f} (every note, with its history). The new notes are:`, ...fresh.map((x) => `- [Part: ${x.part}] [State: ${x.state}] ${x.text}`), "",
+  `Your folder is ${KIT_DIR}. First read its CLAUDE.md, README.md, and intent.md if they exist, and the skills (intent.md scope check, then skills/app-change-worker with the kit as the app). Out-of-scope or big changes ask in the page before building.`,
+  "Work in a git worktree on a new branch, run the repo's tests, and commit there. Do not merge or push. Mark each note done in kit-notes.md. End with one result line per note. Stay in this one session for later batches."].join("\n");
 async function sendTools() {
-  const e = $("tErr"); e.textContent = "◐ Sending…";
+  const e = $("tErr"); e.textContent = "◐ Sending…"; $("tIssue").hidden = true;
   try {
     if (!tools.length) throw new Error("There are no tool notes.");
     await connect();
-    const n = await saveToolFile();
-    e.textContent = n ? `✔ Sent: ${n} note${n === 1 ? "" : "s"} saved to ${SITE.review}/kit-notes.md. Tell ${agm()} to read that file.` : "✔ Sent: these notes are already in kit-notes.md.";
+    await saveToolFile();
+    const fresh = tools.filter((x) => !x.sent);
+    if (!fresh.length) { e.textContent = "✔ Sent to the kit worker (already sent)"; return; }
+    if (!KIT_DIR || !(await D.fs.exists(abs(KIT_DIR) + "/.git"))) { // shortcut: the .git check only; upgrade if a kit copy sits in a subfolder of a repo
+      $("tIssueUrl").textContent = ISSUES; $("tIssue").hidden = false;
+      e.textContent = "◐ Saved. These notes are about the kit itself: send them to its authors"; return;
+    }
+    const f = abs(SITE.review) + "/kit-notes.md";
+    const r = await deliver(KIT_NAME, abs(KIT_DIR), kitBrief(fresh, f), `Another batch of kit notes. Same steps as before. Read ${f}. The new notes are:\n` + fresh.map((x) => `- [Part: ${x.part}] [State: ${x.state}] ${x.text}`).join("\n"));
+    fresh.forEach((x) => { x.sent = true; }); save("tools", tools);
+    e.textContent = `✔ Sent to the kit worker (${r.started ? "started" : "messaged"})`;
   } catch (x) { e.textContent = "✖ Not sent: " + String(x.message || x).replace("Copy all", "Copy for Claude"); }
 }
 $("toolBtn").onclick = () => setTool(!toolMode);
 $("tChip").onclick = () => { const on = $("tPop").hidden; show($("tPop"), on, $("tChip")); if (on) focusIn($("tPop")); };
 const saveFail = (x) => toast("✖ Not saved to kit-notes.md: " + (x.message || x));
-$("tClear").onclick = () => { tools = []; $("tErr").textContent = ""; renderTools(); };
+$("tClear").onclick = () => { tools = []; $("tErr").textContent = ""; $("tIssue").hidden = true; renderTools(); };
+$("tIssueCopy").onclick = () => navigator.clipboard.writeText(toolText()).then(() => toast("✔ Copied as an issue body. Paste it at " + ISSUES), () => toast("Copy did not work here. Select the list and copy it."));
 $("tSend").onclick = sendTools;
 $("tCopy").onclick = () => {
   const t = toolText();
@@ -1276,5 +1298,5 @@ go(load("page", ""));
   D = d;
   if (D?.fs && D.permissions && (await D.permissions.state().catch(() => ({})))["full-access"] === "granted") connect().catch(() => {});
 }).catch(() => {});
-Object.assign(window.__review, { go, selOf, queue: () => queue, sent: () => sent, gitNote, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll, tools: () => tools });
+Object.assign(window.__review, { go, selOf, queue: () => queue, sent: () => sent, gitNote, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll, tools: () => tools, KIT_DIR });
 </script>

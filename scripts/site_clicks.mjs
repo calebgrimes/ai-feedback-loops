@@ -44,8 +44,16 @@ const TN = {
   group: "in tool mode, Shift-click on two controls makes a group of two, and the note names both",
   frame: "in tool mode, a drag frame over controls inside Settings picks them as a group",
   noSend: "when the file write fails, Send to Claude shows ✖ Not sent and the reason, and the notes stay unsent",
-  send: "with full access, Send to Claude saves the tool notes to kit-notes.md and shows ✔ Sent with the file",
+  send: "with full access and no kit checkout, Send to Claude saves the tool notes to kit-notes.md and shows ◐ Saved",
   again: "a second Send to Claude does not write the same notes twice",
+};
+// 0.15.1: the names of the kit-worker checks, shared by the checks and their breaks.
+const KS = {
+  issue: "with KIT_DIR not a git checkout, Send to Claude runs no process and offers the notes as an issue body with the issues URL",
+  start: "with KIT_DIR a git checkout, Send to Claude starts the kit worker in KIT_DIR with the kit-notes path in its brief",
+  twice: "a second Send to Claude of the same notes sends nothing new",
+  msg: "with the kit worker running, Send to Claude messages it with only the new notes",
+  fail: "a failed start of the kit worker shows ✖ Not sent with the reason, and the note stays unsent",
 };
 const boxOk = (apart) => `(() => { const p = document.getElementById("pop"), r = p.getBoundingClientRect(), g = document.getElementById("gearPop").getBoundingClientRect(); if (p.hidden || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) return false; const pts = [[.5, .5], [.04, .04], [.96, .04], [.04, .96], [.96, .96]].every(([a, b]) => { const t = document.elementFromPoint(r.left + r.width * a, r.top + r.height * b); return !!t && p.contains(t); }); return pts && (${apart ? "r.right <= g.left || r.left >= g.right || r.bottom <= g.top || r.top >= g.bottom" : "true"}); })()`;
 // Each break damages one feature in a copy of the page; its check (the name on the right) must then fail.
@@ -119,7 +127,15 @@ const BREAKS = [
   ["if (on) setPointing(false); else if (target?.tool)", "if (false) setPointing(false); else if (target?.tool)", "turning on tool mode turns page Point off"],
   ['await D.fs.rename(f + ".page.tmp", f);', "", "with full access, Copy for Claude also saves the notes to kit-notes.md"],
   // 0.14.1
-  ["    const n = await saveToolFile();\n", "    const n = 1;\n", TN.send],
+  ["    await saveToolFile();\n    const fresh", "    const fresh", TN.send],
+  // 0.15.1
+  ['if (!KIT_DIR || !(await D.fs.exists(abs(KIT_DIR) + "/.git"))) {', "if (true) {", KS.start],
+  ['if (!KIT_DIR || !(await D.fs.exists(abs(KIT_DIR) + "/.git"))) {', "if (!KIT_DIR) {", KS.issue],
+  ['$("tIssueUrl").textContent = ISSUES; $("tIssue").hidden = false;', "", KS.issue],
+  ['fresh.forEach((x) => { x.sent = true; }); save("tools", tools);', "", KS.twice],
+  ["...fresh.map((x) => `- [Part: ${x.part}] [State: ${x.state}] ${x.text}`), \"\",", "...tools.map((x) => `- ${x.text}`), \"\",", KS.start],
+  ['`Another batch of kit notes. Same steps as before. Read ${f}. The new notes are:\\n` + fresh.map(', '`Another batch of kit notes. Same steps as before. Read ${f}. The new notes are:\\n` + tools.map(', KS.msg],
+  ['if (r.code !== 0 || !id) throw new Error((r.err || r.out).trim().slice(0, 600) || "No session id came back from Claude Code.");', "", KS.fail],
   ['catch (x) { e.textContent = "✖ Not sent: " +', 'catch (x) { e.textContent = "" + ', TN.noSend],
   ['const fresh = tools.filter((x) => !x.saved); if (!fresh.length) return 0;', 'const fresh = tools; if (!fresh.length) return 0;', TN.again],
   ["  if (c && pop.contains(c)) return [c, (c.id && KIT[c.id]) || ctlName(c)];\n", "", TN.pick],
@@ -383,12 +399,12 @@ const steps = [
   check("tool mode picks a kit part and names it: the Tool note box says Point button", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent === "Point button" && document.getElementById("popLead").textContent === "Tool note on" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false" && document.getElementById("toolBtn").getAttribute("aria-pressed") === "true"`),
   "type=#popText::The point button is too small", "click=#popGo", "wait=200",
   check("a tool note is saved in its own list and does not enter the site queue or start a send", `(() => { const t = __review.tools(); return t.length === 1 && t[0].part === "Point button" && t[0].text === "The point button is too small" && JSON.parse(localStorage.getItem("site-review-Test Site-tools")).length === 1 && __review.queue().length === __q0 && JSON.parse(localStorage.getItem("site-review-Test Site-queue")).length === __q0 && __runs.length === __r0 && __bg.length === __b0 && document.getElementById("pop").hidden && !document.querySelector(".pcsent"); })()`),
-  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.15.0"`),
+  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.15.1"`),
   "key=Escape",
   check("Escape leaves tool mode", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "false" && getComputedStyle(document.getElementById("thl")).display === "none"`),
   `eval=(window.__clip = "", navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`,
   "click=#tChip", "click=#tCopy", "wait=300",
-  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.15.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.15.0] The point button is too small"`),
+  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.15.1\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.15.1] The point button is too small"`),
   check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").getAttribute("aria-label") === "Tool notes (1)" && document.getElementById("tChip").textContent.trim() === "1" && !!document.getElementById("tChip").querySelector("svg")`),
   "click=#tClear",
   check("✕ Clear empties the tool notes", `__review.tools().length === 0 && document.getElementById("tChip").hidden && localStorage.getItem("site-review-Test Site-tools") === "[]"`),
@@ -446,9 +462,9 @@ const visit2 = [
   `eval=(navigator.clipboard.writeText = async () => {}, "ok")`, "click=#tChip", "click=#tCopy", "wait=500",
   check("with full access, Copy for Claude also saves the notes to kit-notes.md, with an atomic write", `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"; return (__mem[f] || "").includes("[Part: Point button]") && (__mem[f] || "").includes("File note") && !(f + ".page.tmp" in __mem); })()`),
   "click=#toolBtn", "click=#pointBtn", "type=#popText::Second tool note", "click=#popGo", "key=Escape", "click=#tChip", "click=#tSend", "wait=500",
-  check(TN.send, `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md", e = document.getElementById("tErr").textContent; return e.startsWith("✔ Sent: 1 note saved to ") && e.includes("kit-notes.md") && (__mem[f] || "").includes("Second tool note") && !(f + ".page.tmp" in __mem); })()`),
+  check(TN.send, `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md", e = document.getElementById("tErr").textContent; return e.startsWith("◐ Saved. These notes are about the kit itself") && (__mem[f] || "").includes("Second tool note") && !(f + ".page.tmp" in __mem) && __bg.length === 1; })()`),
   "click=#tSend", "wait=400",
-  check(TN.again, `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"; return (__mem[f] || "").split("Second tool note").length === 2 && document.getElementById("tErr").textContent.startsWith("✔ Sent: "); })()`),
+  check(TN.again, `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"; return (__mem[f] || "").split("Second tool note").length === 2 && document.getElementById("tErr").textContent.startsWith("◐ Saved."); })()`),
   check("the worker is told not to republish, so full access stays on", `__bg[0].includes("Do not republish the review page")`),
   check("the worker is told to keep changes.md in the main folder, not in a worktree", `__bg[0].includes("in your folder itself") && __bg[0].includes("never a copy inside a git worktree") && __bg[0].includes("WORKING, DONE) there too")`),
   // The worker changes the page on disk: the review shows it from this Mac, with its new style, and no new version.
@@ -469,6 +485,26 @@ const visit3 = [
 ];
 // 0.10: the notes file (full access from an earlier visit).
 const kf = (n) => `__review.SITE.dir.replace(/^~/, "/Users/example") + "/.kit/${n}"`;
+const KD = `__review.KIT_DIR.replace(/^~/, "/Users/example")`, KN = `__review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"`, TE = `document.getElementById("tErr").textContent`;
+const kitNote = (txt, first) => ["click=#toolBtn", "click=#pointBtn", `type=#popText::${txt}`, "click=#popGo", "key=Escape", ...(first ? ["click=#tChip"] : ["click=#tChip"])];
+// 0.15.1: Send to Claude delivers the tool notes to the kit worker (full access from an earlier visit).
+const visit5 = [
+  `eval=__review.sendWait = 600000, "ok"`, `eval=(navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`, "wait=400",
+  ...kitNote("Kit note one"), "click=#tSend", "wait=500",
+  check(KS.issue, `(() => { return ${TE}.startsWith("◐ Saved. These notes are about the kit itself: send them to its authors") && !document.getElementById("tIssue").hidden && document.getElementById("tIssueUrl").textContent === "https://github.com/calebgrimes/ai-feedback-loops/issues/new" && __bg.length === 0 && __ptySpawns === 0 && !__runs.some((r) => r.includes("agents") || r.includes("--bg")) && (__mem[${KN}] || "").includes("Kit note one"); })()`),
+  "click=#tIssueCopy", "wait=300",
+  check("Copy as issue copies the notes as text", `(window.__clip || "").startsWith("Kit notes (1)") && window.__clip.includes("Kit note one")`),
+  `eval=(__put(${KD} + "/.git", "x"), "ok")`, "click=#tSend", "wait=700",
+  check(KS.start, `(() => { const a = __argv.find((x) => x.includes("--bg")); return !!a && a[a.indexOf("-n") + 1] === "ai-feedback-loops kit change" && __bg.length === 1 && __cwds[0] === ${KD} && __bg[0].includes(${KN}) && __bg[0].includes("Kit note one") && __bg[0].includes("never touch the site's folder") && ${TE} === "✔ Sent to the kit worker (started)" && document.getElementById("tIssue").hidden; })()`),
+  "click=#tSend", "wait=500",
+  check(KS.twice, `__bg.length === 1 && __ptySpawns === 0 && ${TE} === "✔ Sent to the kit worker (already sent)"`),
+  `eval=(window.__agents = [{ name: "ai-feedback-loops kit change", id: "abcd1234", state: "idle" }], "ok")`,
+  ...kitNote("Kit note two"), "click=#tSend", "wait=4000",
+  check(KS.msg, `__bg.length === 1 && __ptySpawns === 1 && __pty[0].includes("Kit note two") && !__pty[0].includes("Kit note one") && ${TE} === "✔ Sent to the kit worker (messaged)"`),
+  `eval=(window.__agents = [], window.__bgFail = true, "ok")`,
+  ...kitNote("Kit note three"), "click=#tSend", "wait=700",
+  check(KS.fail, `${TE} === "✖ Not sent: Workspace not trusted" && __review.tools().filter((x) => !x.sent).length === 1 && __bg.length === 1`),
+];
 const visit4 = [
   `eval=__review.sendWait = 600000, "ok"`, "wait=400",
   "clicktext=Point and comment", "click=frame:#title", "type=#popText::Notes file test", "click=#popGo", "key=Escape", "wait=900",
@@ -509,13 +545,13 @@ let code = 0;
 try {
   if (BREAK) {
     for (const brk of BREAKS.slice(+process.env.BREAK_FROM || 0, +process.env.BREAK_TO || undefined)) { // BREAK_FROM and BREAK_TO pick a slice of the breaks, to run slices in parallel
-      const fails = [...runOnce(brk), ...runOnce(brk, true, visit2), ...runOnce(brk, true, visit3), ...runOnce(brk, true, visit4)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+      const fails = [...runOnce(brk), ...runOnce(brk, true, visit2), ...runOnce(brk, true, visit3), ...runOnce(brk, true, visit4), ...runOnce(brk, true, visit5)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
       const ok = fails.some((f) => f.startsWith(brk[2]));
       console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${brk[0].slice(0, 50)}" makes "${brk[2]}" fail`);
       code ||= ok ? 0 : 1;
     }
   } else {
-    const lines = [...runOnce(null), ...runOnce(null, true, visit2), ...runOnce(null, true, visit3), ...runOnce(null, true, visit4)], failed = lines.filter((l) => l.startsWith("✖"));
+    const lines = [...runOnce(null), ...runOnce(null, true, visit2), ...runOnce(null, true, visit3), ...runOnce(null, true, visit4), ...runOnce(null, true, visit5)], failed = lines.filter((l) => l.startsWith("✖"));
     console.log(lines.join("\n"));
     console.log(`${failed.length ? "✖" : "✔"} ${lines.length - failed.length} PASS, ${failed.length} FAIL`);
     code = failed.length ? 1 : 0;
