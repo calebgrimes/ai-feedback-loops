@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lookSteps, LOOK_NAMES } from "./look_steps.mjs";
+import { lookSteps, LOOK_NAMES, LOOK_NAMES2 } from "./look_steps.mjs";
 import { quickSteps, QUICK_NAMES } from "./quick_steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +22,34 @@ const NF = {
   news: "worker entries show in What's new as plain text, and an entry without an id is skipped",
   once: "a worker entry shows once: the next time the list opens it is gone, and its id is saved",
 };
+// 0.17: the names of the checks for the owner's notes on Settings, the comment box and Requests (the app matches Site Review), shared by the checks and their breaks.
+const LK = {
+  seg: "a selected Settings option shows a tint and bold text with no underline, and an unselected one does not",
+  circle: "every icon-only bar button is a true circle at every button size and text size, and a labeled button may be a pill",
+  agent: "AI agent is one compact button that shows the chosen logo, with its name in the aria-label and the tooltip",
+  agentMenu: "the AI agent menu shows a logo and a name for each agent",
+  agentPick: "choosing an agent in the menu sets the logo and the name, saves it, and closes the menu",
+  cbset: "Comment box text in Settings sets the comment field text size from 12 to 28 px and is saved",
+  cbbox: "the comment box has no A− or A+ buttons, and its text follows the Settings number",
+  cbReset: "Reset look returns the comment box text to its start",
+  cbOld: "an older saved look maps: Outline style or outlines become Button outlines On, other styles Off, a bad comment size is the default",
+};
+const RQ = {
+  show: "Requests lists every row of changes.md",
+  clear: "Clear finished hides DONE, FAILED and DROPPED rows, says how many, and leaves changes.md untouched",
+  persist: "cleared rows stay cleared after a reload, and Show cleared brings them back",
+  ask: "Cancel waiting asks once in the popover and cancels nothing yet",
+  no: "No in the Cancel waiting question cancels nothing",
+  sure: "Yes, cancel them drops the waiting notes, says how many, and sends nothing",
+};
+const E = (id) => `document.getElementById("${id}")`, ptTo = (id, v) => `((e) => { e.value = "${v}"; e.dispatchEvent(new Event("change", { bubbles: true })); })(${E(id)})`;
+const circleJs = `(async () => { const bad = []; const set = (id, v, ev) => { const e = document.getElementById(id); e.value = String(v); e.dispatchEvent(new Event(ev, { bubbles: true })); };
+  for (const lab of [false, true]) { if (document.getElementById("lblChk").checked !== lab) document.getElementById("lblChk").click(); for (const pt of [12, 13, 24]) for (const kb of [80, 100, 140]) { set("lookPt", pt, "change"); set("kbSize", kb, "input"); await new Promise((r) => setTimeout(r, 60));
+    for (const id of ["pointBtn", "toolBtn", "askBtn", "reqBtn", "gearBtn"]) { const e = document.getElementById(id); if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (lab ? r.width < r.height - .5 : Math.abs(r.width - r.height) > .5) bad.push(id + " " + lab + " " + pt + " " + kb + " " + r.width + "x" + r.height); } } }
+  document.getElementById("lblChk").click(); return bad.join("; "); })().then((v) => { window.__circ = v; })`;
+const LEDGER = "# Change ledger\n\n## Rows\n| # | Request | Status | Where |\n|---|---|---|---|\n| 1 | First | DONE abc | x |\n| 2 | Second | FAILED | x |\n| 3 | Third | WORKING | x |\n| 4 | Fourth | DONE def | x |\n| 5 | Fifth | DROPPED | x |\n";
+const rows = `document.querySelectorAll("#reqList li").length`, RES = `document.getElementById("reqRes").textContent`;
+const waitNote = (t) => ["clicktext=Point and comment", "click=#starter h2", `type=#pop-text::${t}`, "click=#pop-go", "key=Escape", "wait=300"];
 const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
 const steps = [
   check("the app starts inside the fake desktop app", `!document.getElementById("app").hidden && !document.getElementById("pointBtn").hidden`),
@@ -200,7 +228,7 @@ const steps = [
   check("the comment box stays inside the window as the field grows: Cancel and Send stay visible", `["pop", "pop-cancel", "pop-go"].every((id) => document.getElementById(id).getBoundingClientRect().bottom <= innerHeight)`),
   `eval=(window.__n2 = __app.notes.list().length, (() => { const t = document.getElementById("pop-text"); for (let i = 0; i < 2; i++) t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); })(), "ok")`,
   check("a fast double Command+Enter sends one note", `__app.notes.list().length === __n2 + 1`),
-  ...lookSteps(check, { def: "auto", gear: "gearBtn", pop: "gearPop", ta: "pop-text", boxId: "pop", app: ["#starter", "#starter h2", "#starter p", "#starter .muted"], open: ["clicktext=Point and comment", "click=#starter h2"] }),
+  ...lookSteps(check, { v2: true, def: "auto", gear: "gearBtn", pop: "gearPop", ta: "pop-text", boxId: "pop", app: ["#starter", "#starter h2", "#starter p", "#starter .muted"], open: ["clicktext=Point and comment", "click=#starter h2"] }),
   // 0.8: the wait pauses while Point is on, the quick step, and the agent mark.
   "reload", "wait=900", "click=#qSend", "click=#qClear", "key=Escape", `eval=__app.sendWait = 3000, "ok"`,
   "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Pause test", "click=#pop-go", "wait=3600",
@@ -209,7 +237,7 @@ const steps = [
   `eval=window.__p2 = __bg.length, "ok"`,
   "wait=2400",
   check(QUICK_NAMES.pause, `__p1 === "0|⏸ 1 note wait|true" && __p2 === 0 && __bg.length === 1`),
-  ...quickSteps(check, { ns: "__app", q: "__app.notes.list()", sendNow: "__app.notes.sendNow()", gear: "gearBtn" }),
+  ...quickSteps(check, { v2: true, ns: "__app", q: "__app.notes.list()", sendNow: "__app.notes.sendNow()", gear: "gearBtn" }),
   // 0.11: the notes file in the app's folder, the collected notes, and What's new from the worker.
   `eval=(localStorage.clear(), "ok")`, "reload", "wait=900", `eval=__app.sendWait = 600000, "ok"`,
   "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Notes file test", "click=#pop-go", "key=Escape", "wait=900",
@@ -237,6 +265,47 @@ const steps = [
   check(NF.news, `(() => { const t = document.getElementById("gdList").textContent; return t.includes("From the worker") && t.includes("Worker title one") && t.includes("Worker text one") && t.includes("<b>Markup</b>") && !t.includes("no id") && !document.querySelector("#gdList img, #gdList b:not(:empty) b") && !window.__xss; })()`),
   "key=Escape", `eval=__app.guide.list(), "ok"`, "wait=300",
   check(NF.once, `!document.getElementById("gdList").textContent.includes("Worker title one") && !JSON.parse(localStorage.getItem("{{APP_SLUG}}-wn-seen")).includes("w3") && JSON.parse(localStorage.getItem("{{APP_SLUG}}-wn-seen")).join() === "w1,w2"`),
+  // 0.17: the app matches Site Review: the owner's notes on Settings, the comment box and Requests.
+  `eval=(localStorage.clear(), "ok")`, "reload", "wait=900", "size=833x573", "click=#gearBtn", "wait=300", "click=#lookReset", "wait=300",
+  check(LK.seg, `(() => { const on = document.querySelector('#lookTheme [aria-pressed="true"]'), off = document.querySelector('#lookTheme [aria-pressed="false"]'), a = getComputedStyle(on, "::after"); return a.content === "none" && getComputedStyle(on).backgroundColor !== "rgba(0, 0, 0, 0)" && +getComputedStyle(on).fontWeight >= 700 && +getComputedStyle(off).fontWeight < 700; })()`),
+  `eval=(window.__circ = "pending", ${circleJs}, "ok")`, "wait=3500",
+  check(LK.circle, `__circ === ""`), `eval=(${ptTo("lookPt", 13)}, "ok")`,
+  check(LK.agent, `(() => { const b = ${E("agBtn")}; return b.getAttribute("aria-label") === "AI agent: Claude" && b.title === "AI agent: Claude" && !!b.querySelector("svg.lg") && !b.textContent.trim() && ${E("agMenu")}.hidden && !${E("lookAgent")} && b.getBoundingClientRect().width < 140; })()`),
+  "click=#agBtn", "wait=200",
+  check(LK.agentMenu, `(() => { const m = ${E("agMenu")}, it = [...m.querySelectorAll("button")]; return !m.hidden && it.length === 4 && it.every((x) => x.querySelector("svg.lg") && x.getBoundingClientRect().width > 40) && it.map((x) => x.textContent.trim()).join() === "Claude,Codex,Gemini,Other" && ${E("agBtn")}.getAttribute("aria-expanded") === "true"; })()`),
+  `click=[data-ag="codex"]`, "wait=200",
+  check(LK.agentPick, `(() => { const b = ${E("agBtn")}; return b.getAttribute("aria-label") === "AI agent: Codex" && b.title === "AI agent: Codex" && ${E("agMenu")}.hidden && localStorage.getItem("kit.agent") === "codex" && ${E("pointBtn")}.dataset.agent === "codex"; })()`),
+  "click=#agBtn", `click=[data-ag="claude"]`, "wait=200",
+  `eval=(window.__c0 = ${E("cbPt")}.value + ":" + getComputedStyle(${E("pop-text")}).fontSize, "ok")`, "click=#cbPtUp", "wait=200",
+  `eval=(window.__c1 = ${E("cbPt")}.value + ":" + getComputedStyle(${E("pop-text")}).fontSize + ":" + JSON.parse(localStorage.getItem("kit.look")).cb, ${ptTo("cbPt", 99)}, window.__c2 = ${E("cbPt")}.value + ":" + getComputedStyle(${E("pop-text")}).fontSize, ${ptTo("cbPt", 2)}, window.__c3 = ${E("cbPt")}.value, ${ptTo("cbPt", "abc")}, window.__c4 = ${E("cbPt")}.value, "ok")`,
+  check(LK.cbset, `(() => { const [n0, f0] = __c0.split(":"), [n1, f1, sv] = __c1.split(":"); return ${E("cbPt")}.min === "12" && ${E("cbPt")}.max === "28" && Math.round(parseFloat(f0)) === +n0 && +n1 === +n0 + 1 && f1 === n1 + "px" && +sv === +n1 && __c2 === "28:28px" && __c3 === "12" && __c4 === "12"; })()`),
+  "key=Escape", "clicktext=Point and comment", "click=#starter h2", "wait=300",
+  `eval=(window.__p0 = parseFloat(getComputedStyle(${E("pop-text")}).fontSize), window.__p0n = ${E("cbPt")}.value, "ok")`,
+  check(LK.cbbox, `!document.getElementById("popFontUp") && !document.getElementById("popFontDn") && !${E("pop")}.querySelector("[id*=Font], [aria-label*=Larger], [aria-label*=Smaller]") && String(__p0) === __p0n && !${E("pop")}.hidden`),
+  "key=Escape", "key=Escape", "click=#gearBtn", "wait=300", "click=#lookReset", "wait=300",
+  check(LK.cbReset, `JSON.parse(localStorage.getItem("kit.look")).cb === null && parseFloat(getComputedStyle(${E("pop-text")}).fontSize) > 12 && ${E("cbPt")}.value === String(Math.round(parseFloat(getComputedStyle(${E("pop-text")}).fontSize)))`),
+  `eval=(localStorage.setItem("kit.look", JSON.stringify({ style: "outline", cb: 99 })), "ok")`, "reload", "wait=1500",
+  `eval=(localStorage.setItem("__o1", JSON.parse(localStorage.getItem("kit.look")).outline + ":" + JSON.parse(localStorage.getItem("kit.look")).cb + ":" + document.documentElement.dataset.ko), localStorage.setItem("kit.look", JSON.stringify({ style: "square", cb: "x" })), "ok")`, "reload", "wait=1500",
+  `eval=(localStorage.setItem("__o2", JSON.parse(localStorage.getItem("kit.look")).outline + ":" + JSON.parse(localStorage.getItem("kit.look")).cb + ":" + document.documentElement.dataset.ko), localStorage.setItem("kit.look", JSON.stringify({ outline: true })), "ok")`, "reload", "wait=1500",
+  check(LK.cbOld, `localStorage.getItem("__o1") === "true:28:1" && localStorage.getItem("__o2") === "false:null:0" && JSON.parse(localStorage.getItem("kit.look")).outline === true && document.documentElement.dataset.ko === "1"`),
+  `eval=(localStorage.removeItem("__o1"), localStorage.removeItem("__o2"), localStorage.removeItem("kit.look"), "ok")`, "reload", "wait=800",
+  // Requests: Clear finished and Cancel waiting
+  `eval=(__app.sendWait = 600000, window.__ledger = ${JSON.stringify(LEDGER)}, "ok")`, "wait=400", "click=#reqBtn", "wait=600",
+  check(RQ.show, `${rows} === 5`),
+  "click=#reqClear", "wait=300",
+  check(RQ.clear, `${rows} === 1 && document.querySelector("#reqList .tx").textContent === "Third" && ${RES} === "✔ Cleared 4 finished requests from this list. changes.md is unchanged." && window.__ledger === ${JSON.stringify(LEDGER)} && !Object.keys(__mem).some((k) => k.endsWith("changes.md"))`),
+  "reload", "wait=800", `eval=(window.__ledger = ${JSON.stringify(LEDGER)}, "ok")`, "click=#reqBtn", "wait=600",
+  `eval=(window.__r1 = ${rows} + ":" + !document.getElementById("reqShow").hidden, "ok")`, "click=#reqShow", "wait=300",
+  check(RQ.persist, `__r1 === "1:true" && ${rows} === 5 && ${RES} === "✔ Showing 4 cleared requests again."`),
+  `eval=(__app.sendWait = 600000, "ok")`, "key=Escape",
+  ...waitNote("Waiting one"), ...waitNote("Waiting two"),
+  "click=#reqBtn", "wait=500", "click=#reqCancel", "wait=200",
+  check(RQ.ask, `${RES} === "Cancel 2 waiting notes? They will never be sent." && !document.getElementById("reqSure").hidden && document.getElementById("reqClear").hidden && __app.notes.list().length === 2`),
+  "click=#reqNo", "wait=200",
+  check(RQ.no, `__app.notes.list().length === 2 && ${RES} === "◐ Nothing cancelled." && document.getElementById("reqSure").hidden && !document.getElementById("reqCancel").hidden`),
+  "click=#reqCancel", "wait=200", "click=#reqSure", "wait=300",
+  check(RQ.sure, `__app.notes.list().length === 0 && ${RES} === "✔ Cancelled 2 waiting notes. They will not be sent." && __bg.length === 0 && __sizeAsks.length === 0 && document.getElementById("reqSure").hidden`),
+  "key=Escape", "size=1000x700",
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
@@ -293,10 +362,10 @@ const BREAKS = [
   // 0.12 (BREAK_FROM = the index of the first of these fifteen)
   [':root[data-kh="0"]{--shp:none;--shc:none}', ':root[data-kh="0"]{--shpx:none;--shc:none}', LOOK_NAMES.shadow],
   ['data-km="0"] :is(', 'data-km="9"] :is(', LOOK_NAMES.motion],
-  [':root[data-ko="1"]{--kbd:2px solid var(--ink)}', ':root[data-ko="1"]{--kbd:1px solid var(--ink)}', LOOK_NAMES.outline],
-  [':root[data-kb="square"]{--kbg:rgb(var(--ink-rgb)/.08);--krs:0px}', ':root[data-kb="square"]{--kbg:rgb(var(--ink-rgb)/.08);--krs:9px}', LOOK_NAMES.styles],
+  [':root[data-ko="1"]{--kbd:1px solid rgb(var(--ink-rgb)/.35)}', ':root[data-ko="1"]{--kbd:0 solid rgb(var(--ink-rgb)/.35)}', LOOK_NAMES2.outline],
+  ['<span class="tl">Button outlines</span>', '<span class="tl">Outlines</span>', LOOK_NAMES2.styles],
   ["height:calc(40px*var(--ks)*var(--kb,1));min-height:0;padding:0;border:var(--kbd,0)", "height:calc(40px*var(--ks));min-height:0;padding:0;border:var(--kbd,0)", LOOK_NAMES.bsize],
-  ["border-radius:var(--kr,var(--krs,999px));background:var(--kbg,transparent)", "border-radius:999px;background:var(--kbg,transparent)", LOOK_NAMES.round],
+  ["border-radius:var(--kr,999px);background:var(--kbg,transparent)", "border-radius:999px;background:var(--kbg,transparent)", LOOK_NAMES.round],
   ["gap: calc(4px * var(--kd, 1)); padding:", "gap: 4px; padding:", LOOK_NAMES.space],
   ["padding: calc(5px * var(--kp, 1)) 12px;", "padding: 5px 12px;", LOOK_NAMES.barh],
   ["look.shadow = l.shadow !== false;", "look.shadow = true;", LOOK_NAMES.persist],
@@ -312,6 +381,20 @@ const BREAKS = [
   ['const themeOf = (t) => (t === "light" || t === "dark" || t === "auto" ? t :', 'const themeOf = (t) => (t === "teal" ? t : t === "light" || t === "dark" || t === "auto" ? t :', LOOK_NAMES.oldTheme],
   ['id="kbSize" min="80" max="140" step="5" aria-label="Button size"', 'id="kbSize" min="80" max="140" step="5"', LOOK_NAMES.names],
   ["overflow-y:auto;overscroll-behavior:contain", "overflow-y:visible;overscroll-behavior:contain", LOOK_NAMES.scroll],
+  // 0.17 (the app matches Site Review)
+  ['.look .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);font-weight:700;', '.look .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);font-weight:500;', LK.seg],
+  ['.look .seg .lg{', '.look .seg button[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:1px;width:.83em;height:2px;background:var(--accent)}.look .seg .lg{', LK.seg],
+  ["flex:none;width:calc(40px*var(--ks)*var(--kb,1));aspect-ratio:1;", "flex:none;min-width:calc(52px*var(--ks)*var(--kb,1));aspect-ratio:auto;", LK.circle],
+  ['$("agBtn").title = $("agBtn").ariaLabel = "AI agent: " + nm;', '$("agBtn").title = "AI agent: " + nm;', LK.agent],
+  ['() => { setAgent(k); agOpen(false); }', '() => { setAgent(k); }', LK.agentPick],
+  ['const CB_MIN = 12, CB_MAX = 28,', 'const CB_MIN = 12, CB_MAX = 99,', LK.cbset],
+  ['<div class="acts"><button class="btn ghost rnd" id="pop-cancel"', '<div class="acts"><button class="btn" id="popFontUp">A+</button><button class="btn ghost rnd" id="pop-cancel"', LK.cbbox],
+  ['look.outline = l.outline === true || l.style === "outline";', 'look.outline = l.outline === true;', LK.cbOld],
+  ['f.forEach((r) => reqHide.add(r.n));', '', RQ.clear],
+  ['save("req-hidden", [...reqHide]); renderR', 'renderR', RQ.persist],
+  ['reqAsk(true); $("reqNo").focus(); };', '$("reqSure").onclick(); };', RQ.ask],
+  ['$("reqNo").onclick = () => { reqAsk(false);', '$("reqNo").onclick = () => { queue = []; reqAsk(false);', RQ.no],
+  ['queue = queue.filter(isCollected); if (!queue.length) held = false;', 'if (!queue.length) held = false;', RQ.sure],
 ];
 const desk = (extra) => { try { return execFileSync("node", [join(here, "desk.mjs"), ...extra, "--hash", "qa", ...steps], { encoding: "utf8" }); } catch (e) { return String(e.stdout || "") + String(e.message || e); } };
 if (process.argv.includes("--break")) {

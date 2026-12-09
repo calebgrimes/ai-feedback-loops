@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0 (2026-12-09)
+- **The app matches Site Review.** The app page `templates/index.html` now has the same kit chrome as Site Review 0.16.1. The app keeps its own extras: App zoom, the What's new list, the Guide, Change this app…, and the App colors choice. The app's own content is still not changed by any look control.
+  - **Settings.** No Style row. One "Button outlines" switch replaces the Style row and the old Outlines switch. A selected option shows a tint and bold text, with no underline. Text has "Comment box text" (12 to 28 px, with steppers); the comment box has no A− or A+ buttons. AI agent is one compact logo dropdown (aria-label and tooltip name the agent; each menu item shows the logo and the name). Reset look returns all to the defaults.
+  - **Bar buttons are true circles** at every button size and text size. With word labels on, a button may be a pill.
+  - **Requests.** One line per request, with a shape and a word. "Clear finished" hides DONE, FAILED, and DROPPED rows (kept in this browser; `changes.md` is not touched), "Show cleared" brings them back, and "Cancel waiting" asks once in the popover, then drops the notes that are not sent or collected. Each action says what it did.
+  - **Old saved looks load.** An old Outline style (or old outlines setting) is Button outlines On, any other style is Off. Old themes map to Light or Dark (or Auto, as before).
+- **Tests.** `templates/qa/clicks.mjs` turns on the Site Review checks (`v2`) for the app and adds one check with a break for each item above. Removed controls (Style row, second Outlines switch, Filled and Square) no longer have checks.
+
 ## 0.16.1 (2026-12-09)
 - **Comment box text size is set only in Settings.** The A− and A+ buttons are gone from the comment box (the owner's note). Settings > Text > Comment box text still sets it.
 
