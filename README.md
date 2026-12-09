@@ -69,7 +69,7 @@ When the worker needs a decision, it asks in the page and points at the part:
 
 <img src="docs/images/phone.png" width="260" alt="The same tools at phone width">
 
-**Comment on the tool itself.** Click the wrench on the bar to switch from the page to the tool. Then point at a part of the tool (the bar, a button, the notes chip, the comment box) and write a tool note. Each note records the part, what was open, the window size, and the kit version. Tool notes stay in their own list. They never go to the site's worker and never change the tool while you use it. Click "Tool notes", then "Copy for Claude", and paste them into a Claude chat. With full access they are also saved to `kit-notes.md` in the review folder. Press Esc or click the wrench again to stop. Only the Site Review page has the wrench now.
+**Comment on the tool itself.** Click the wrench on the bar to switch from the page to the tool. Then point at a part of the tool (the bar, a button, the notes chip, the comment box) and write a tool note. Each note records the part, what was open, the window size, and the kit version. Tool notes stay in their own list. They never go to the site's worker and never change the tool while you use it. Click "Tool notes", then "Send to Claude": with full access the notes are saved to `kit-notes.md` in the review folder and the list says "✔ Sent" or "✖ Not sent" and why. "Copy for Claude" copies them as text to paste into a Claude chat. Inside a popover, point at one control (a button, a switch, a slider); Shift-click or drag a frame to pick a group. Press Esc or click the wrench again to stop. Only the Site Review page has the wrench now.
 
 ![A tool note on the notes chip, with the wrench on](docs/images/tool-note.png)
 
