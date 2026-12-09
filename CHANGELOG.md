@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.16.1 (2026-12-09)
+- **Comment box text size is set only in Settings.** The A− and A+ buttons are gone from the comment box (the owner's note). Settings > Text > Comment box text still sets it.
+
 ## 0.16.0 (2026-12-08)
 - **Send to Claude reaches the kit worker.** The tool notes list now delivers by itself. It saves the notes to `kit-notes.md` in the review folder, then sends them to ONE worker named "ai-feedback-loops kit change", started in the kit folder. It uses the same find, start, and attach path as site notes. The worker reads the notes, follows the repo's skills, works in a worktree, runs the tests, and marks each note done in `kit-notes.md`. It never touches the site's folder.
   - Where the kit folder has no `.git` (an installed plugin copy), no worker starts. The page says "◐ Saved. These notes are about the kit itself: send them to its authors", shows the issues address, and a "Copy as issue" button. No network call.
