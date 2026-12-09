@@ -77,7 +77,7 @@ Quick step by agent (0.8): Claude Code `claude -p --model haiku --tools "" ...` 
 
 **Required data.** `debounce_seconds` in the manifest (the protocol value is 20), and `pause_while` (the open views that stop the wait).
 
-**Rules.** The wait MUST start again at each new note. The wait MUST stop while the person is in a sensor view (point mode, the comment box, the notes list, a note in edit), and the full wait starts again when the person leaves it. When the wait ends, every waiting note goes as one batch, large notes first.
+**Rules.** The wait MUST start again at each new note. The wait MUST stop while the person is in a sensor view (point mode, the comment box, the notes list, a note in edit), and the full wait starts again when the person leaves it. Send ends point mode. When the wait ends, every waiting note goes as one batch, large notes first.
 
 **The quick step (optional).** When the wait ends, the surface MAY make ONE small-model call for the whole batch (not one for each note). The input is each waiting note: its number, its text, and the plain names of its parts. The output is JSON only: `{"notes":[{"n":1,"size":"small"}],"groups":[[1,3],[2]]}`. The surface validates it strictly: every note exactly once in `notes`, a size of `small` or `large`, and every note exactly once in `groups`. On any error, a wrong answer, a missing model, or more than 8 s, the batch goes ungrouped with no sizes. The quick step MUST NOT block a send. The brief then lists the notes by group ("Group A: notes 1 and 3 belong together; make one change."), large groups first, and a (large) group gets one question first. The surface MUST show the wait (a chip with a count and the seconds). The notes list MUST offer edit, delete, delete all, and send now. A failed send keeps the notes and MUST NOT try again by itself.
 
@@ -98,7 +98,7 @@ Do not mix this wait with the doorbell's 30 s window. The 15 s wait merges notes
 **Rules.**
 1. There is ONE named worker for each surface. The adapter MUST NOT start a second one while one runs.
 2. The worker gets the batch. The protocol default is **pull**: the wake carries only a count, and the worker calls `collect` to read the notes from the surface. A surface MAY **push** the batch text in the brief, when it runs on the same computer as the worker.
-3. The worker adds one ledger row for each note, WORKING first, then DONE with the commit (or DROPPED).
+3. The worker adds one ledger row for each note, with the note's id in the `#` column, WORKING first, then DONE with the commit (or DROPPED). A surface marks a note done only by its id, never by a count.
 4. The worker edits in a git worktree on a branch, never in the main folder.
 5. The worker runs the surface's own checks and looks at the result (screenshots on a screen surface). Then it merges.
 6. The brief is the same text for every agent.

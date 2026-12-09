@@ -11,17 +11,21 @@ import json
 import pathlib
 import re
 import secrets
+import sys
 import time
 from datetime import datetime
 
 from . import Adapter, ToolError, now_iso, unknown_box, write_atomic
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "protocol"))
+import conformance  # noqa: E402  (the note rules: id form, size, unknown fields, safe resend)
 
 VIEWPORT = (1280, 720)  # nominal: the page does not store the size of its frame
 
 
 def history_of(note, saved, row_status):
     """Earlier notes on the same part (same part id or selector), newest first, at most 5, as {id, text, status}.
-    A changes.md row for the same id sets the status. shortcut: "earlier" means created before, or at the same time with a lower id; upgrade if ids stop being numbers."""
+    A changes.md row for the same id sets the status. shortcut: "earlier" means created before, or at the same time with a lower id; a UUID counts as 0, so the created time decides; upgrade if two notes can share a created time."""
     keys = {k for p in note.get("parts", []) for k in (p.get("id"), p.get("selector")) if k}
     def order(n):
         i = str(n.get("id"))
@@ -74,7 +78,27 @@ class Website(Adapter):
         return pathlib.Path(self.s["project"]) / ".kit"
 
     def collect(self):
-        """Notes the review page saved in <project>/.kit/notes.json (with their real boxes), once each. Without that file: the ledger rows."""
+        """Every call leaves .kit/pickup.json ({at, ok, error}): the page shows it as the last pickup. A failed call is recorded as ok: false, then raised again."""
+        try:
+            out = self._collect()
+        except ToolError as e:
+            self.pickup(False, str(e))
+            raise
+        self.pickup(True)
+        return out
+
+    def pickup(self, ok, error=""):
+        rec = {"at": now_iso(), "ok": ok}
+        if error:
+            rec["error"] = error[:300]
+        try:
+            write_atomic(self.kit / "pickup.json", json.dumps(rec))
+        except OSError:
+            pass  # best effort: with no .kit folder the page has no notes either, so it has nothing to show
+
+    def _collect(self):
+        """Notes the review page saved in <project>/.kit/notes.json (with their real boxes), once each. Without that file: the ledger rows.
+        A note that breaks the note rules (unknown field, over 65,536 bytes, bad id, same id with other content) is not returned; it is listed in "rejected" with the reason."""
         f = self.kit / "notes.json"
         if not f.is_file():
             return self.collect_rows()
@@ -83,7 +107,8 @@ class Website(Adapter):
             seen = set(json.loads((self.kit / "collected.json").read_text())["ids"]) if (self.kit / "collected.json").is_file() else set()
         except (OSError, ValueError, KeyError, TypeError):
             raise ToolError(f"{f} or collected.json is damaged. Ask the person to open the review page again.")
-        new = [n for n in saved if isinstance(n, dict) and n.get("status") in ("waiting", "sent") and n.get("id") not in seen]
+        saved, rejected = conformance.merge_notes([], saved)
+        new = [n for n in saved if n.get("status") in ("waiting", "sent") and n.get("id") not in seen]
         try:
             row_status = {c[0]: s for _, c in self.rows()[0] for s in [self.row_state(c[2])] if s}
         except ToolError:
@@ -94,7 +119,10 @@ class Website(Adapter):
                 p["surface"] = self.s["id"]  # the config id is the surface id; the page only knows a slug of the site name
         if new:
             write_atomic(self.kit / "collected.json", json.dumps({"ids": sorted(seen | {n["id"] for n in new}), "updated": now_iso()}))
-        return {"notes": new, "delivery": "pull: .kit/notes.json, written by the review page; each note is returned once"}
+        out = {"notes": new, "delivery": "pull: .kit/notes.json, written by the review page; each note is returned once"}
+        if rejected:
+            out["rejected"] = rejected
+        return out
 
     @staticmethod
     def row_state(text):
