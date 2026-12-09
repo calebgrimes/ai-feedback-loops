@@ -8,7 +8,7 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, cpSync } f
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lookSteps, LOOK_NAMES } from "../templates/qa/look_steps.mjs";
+import { lookSteps, LOOK_NAMES, LOOK_NAMES2 } from "../templates/qa/look_steps.mjs";
 import { quickSteps, QUICK_NAMES } from "../templates/qa/quick_steps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), kit = join(here, ".."), BREAK = process.argv.includes("--break");
@@ -35,7 +35,7 @@ const NF = {
 // 0.14.1: the names of the tool-note checks inside an open popover, shared by the checks and their breaks.
 const TN = {
   hover: "in tool mode, pointing at a control inside the open Settings popover outlines that control, not the popover",
-  pick: "in tool mode, a click on the Outline style option names that option: Button style: Outline",
+  pick: "in tool mode, a click on the Dark theme option names that option: Theme: Dark",
   keep: "a tool-mode click inside Settings leaves it open and changes nothing: the style, a switch, a slider",
   box: "with Settings open at 833x573, the tool note box is fully in the window, is the top layer, and does not cover the popover",
   small: "with Settings open at 390 wide, the tool note box is fully in the window and is the top layer over the popover",
@@ -44,8 +44,36 @@ const TN = {
   group: "in tool mode, Shift-click on two controls makes a group of two, and the note names both",
   frame: "in tool mode, a drag frame over controls inside Settings picks them as a group",
   noSend: "when the file write fails, Send to Claude shows ✖ Not sent and the reason, and the notes stay unsent",
-  send: "with full access, Send to Claude saves the tool notes to kit-notes.md and shows ✔ Sent with the file",
+  send: "with full access and no kit checkout, Send to Claude saves the tool notes to kit-notes.md and shows ◐ Saved",
   again: "a second Send to Claude does not write the same notes twice",
+};
+// 0.16.0: the names of the kit-worker checks, shared by the checks and their breaks.
+const KS = {
+  issue: "with KIT_DIR not a git checkout, Send to Claude runs no process and offers the notes as an issue body with the issues URL",
+  start: "with KIT_DIR a git checkout, Send to Claude starts the kit worker in KIT_DIR with the kit-notes path in its brief",
+  twice: "a second Send to Claude of the same notes sends nothing new",
+  msg: "with the kit worker running, Send to Claude messages it with only the new notes",
+  fail: "a failed start of the kit worker shows ✖ Not sent with the reason, and the note stays unsent",
+};
+// 0.16.0: names of the owner-note checks (settings look, comment box size, Requests clear), shared by the checks and their breaks.
+const LK = {
+  seg: "a selected Settings option shows a tint and bold text with no underline, and an unselected one does not",
+  circle: "every icon-only bar button is a true circle at every button size and text size, and a labeled button may be a pill",
+  agent: "AI agent is one compact button that shows the chosen logo, with its name in the aria-label and the tooltip",
+  agentMenu: "the AI agent menu shows a logo and a name for each agent",
+  agentPick: "choosing an agent in the menu sets the logo and the name, saves it, and closes the menu",
+  cbset: "Comment box text in Settings sets the comment field text size from 12 to 28 px and is saved",
+  cbbox: "A− and A+ in the comment box change the comment text size and the Settings number",
+  cbReset: "Reset look returns the comment box text to its start",
+  cbOld: "an older saved look maps: Outline style or outlines become Button outlines On, other styles Off, a bad comment size is the default",
+};
+const RQ = {
+  show: "Requests lists every row of changes.md",
+  clear: "Clear finished hides DONE, FAILED and DROPPED rows, says how many, and leaves changes.md untouched",
+  persist: "cleared rows stay cleared after a reload, and Show cleared brings them back",
+  ask: "Cancel waiting asks once in the popover and cancels nothing yet",
+  no: "No in the Cancel waiting question cancels nothing",
+  sure: "Yes, cancel them drops the waiting notes so they never go out, and says how many",
 };
 const boxOk = (apart) => `(() => { const p = document.getElementById("pop"), r = p.getBoundingClientRect(), g = document.getElementById("gearPop").getBoundingClientRect(); if (p.hidden || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) return false; const pts = [[.5, .5], [.04, .04], [.96, .04], [.04, .96], [.96, .96]].every(([a, b]) => { const t = document.elementFromPoint(r.left + r.width * a, r.top + r.height * b); return !!t && p.contains(t); }); return pts && (${apart ? "r.right <= g.left || r.left >= g.right || r.bottom <= g.top || r.top >= g.bottom" : "true"}); })()`;
 // Each break damages one feature in a copy of the page; its check (the name on the right) must then fail.
@@ -119,7 +147,15 @@ const BREAKS = [
   ["if (on) setPointing(false); else if (target?.tool)", "if (false) setPointing(false); else if (target?.tool)", "turning on tool mode turns page Point off"],
   ['await D.fs.rename(f + ".page.tmp", f);', "", "with full access, Copy for Claude also saves the notes to kit-notes.md"],
   // 0.14.1
-  ["    const n = await saveToolFile();\n", "    const n = 1;\n", TN.send],
+  ["    await saveToolFile();\n    const fresh", "    const fresh", TN.send],
+  // 0.16.0
+  ['if (!KIT_DIR || !(await D.fs.exists(abs(KIT_DIR) + "/.git"))) {', "if (true) {", KS.start],
+  ['if (!KIT_DIR || !(await D.fs.exists(abs(KIT_DIR) + "/.git"))) {', "if (!KIT_DIR) {", KS.issue],
+  ['$("tIssueUrl").textContent = ISSUES; $("tIssue").hidden = false;', "", KS.issue],
+  ['fresh.forEach((x) => { x.sent = true; }); save("tools", tools);', "", KS.twice],
+  ["`Read ${f} (every note, with its history). The new notes are:`", "`Read the notes file. The new notes are:`", KS.start],
+  ['`Another batch of kit notes. Same steps as before. Read ${f}. The new notes are:\\n` + fresh.map(', '`Another batch of kit notes. Same steps as before. Read ${f}. The new notes are:\\n` + tools.map(', KS.msg],
+  ['if (r.code !== 0 || !id) throw new Error((r.err || r.out).trim().slice(0, 600) || "No session id came back from Claude Code.");', "", KS.fail],
   ['catch (x) { e.textContent = "✖ Not sent: " +', 'catch (x) { e.textContent = "" + ', TN.noSend],
   ['const fresh = tools.filter((x) => !x.saved); if (!fresh.length) return 0;', 'const fresh = tools; if (!fresh.length) return 0;', TN.again],
   ["  if (c && pop.contains(c)) return [c, (c.id && KIT[c.id]) || ctlName(c)];\n", "", TN.pick],
@@ -163,10 +199,23 @@ const BREAKS = [
   // 0.12 and 0.14 (BREAK_FROM = the index of the first of these)
   [':root[data-kh="0"]{--shp:none;--shc:none}', ':root[data-kh="0"]{--shpx:none;--shc:none}', LOOK_NAMES.shadow],
   ['data-km="0"] :is(', 'data-km="9"] :is(', LOOK_NAMES.motion],
-  [':root[data-ko="1"]{--kbd:2px solid var(--ink)}', ':root[data-ko="1"]{--kbd:1px solid var(--ink)}', LOOK_NAMES.outline],
-  [':root[data-kb="square"]{--kbg:rgb(var(--ink-rgb)/.08);--krs:0px}', ':root[data-kb="square"]{--kbg:rgb(var(--ink-rgb)/.08);--krs:9px}', LOOK_NAMES.styles],
+  [':root[data-ko="1"]{--kbd:1px solid rgb(var(--ink-rgb)/.35)}', ':root[data-ko="1"]{--kbd:0 solid rgb(var(--ink-rgb)/.35)}', LOOK_NAMES2.outline],
+  ['<span class="tl">Button outlines</span>', '<span class="tl">Outlines</span>', LOOK_NAMES2.styles],
+  ['.look .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);font-weight:700;', '.look .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);font-weight:500;', LK.seg],
+  ['.look .seg .lg{', '.look .seg button[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:1px;width:.83em;height:2px;background:var(--accent)}.look .seg .lg{', LK.seg],
+  ["flex:none;width:calc(40px*var(--ks)*var(--kb,1));aspect-ratio:1;", "flex:none;min-width:calc(52px*var(--ks)*var(--kb,1));aspect-ratio:auto;", LK.circle],
+  ['$("agBtn").title = $("agBtn").ariaLabel = "AI agent: " + nm;', '$("agBtn").title = "AI agent: " + nm;', LK.agent],
+  ['() => { setAgent(k); agOpen(false); }', '() => { setAgent(k); }', LK.agentPick],
+  ['const CB_MIN = 12, CB_MAX = 28,', 'const CB_MIN = 12, CB_MAX = 99,', LK.cbset],
+  ['$("cbPtUp").onclick = $("popFontUp").onclick =', '$("cbPtUp").onclick =', LK.cbbox],
+  ['look.outline = l.outline === true || l.style === "outline";', 'look.outline = l.outline === true;', LK.cbOld],
+  ['f.forEach((r) => reqHide.add(r.n));', '', RQ.clear],
+  ['save("req-hidden", [...reqHide]); renderR', 'renderR', RQ.persist],
+  ['reqAsk(true); $("reqNo").focus(); };', '$("reqSure").onclick(); };', RQ.ask],
+  ['$("reqNo").onclick = () => { reqAsk(false);', '$("reqNo").onclick = () => { queue = []; reqAsk(false);', RQ.no],
+  ['queue = queue.filter(isCollected); if (!queue.length) { held', 'if (!queue.length) { held', RQ.sure],
   ["height:calc(40px*var(--ks)*var(--kb,1));min-height:0;padding:0;border:var(--kbd,0)", "height:calc(40px*var(--ks));min-height:0;padding:0;border:var(--kbd,0)", LOOK_NAMES.bsize],
-  ["border-radius:var(--kr,var(--krs,999px));background:var(--kbg,transparent)", "border-radius:999px;background:var(--kbg,transparent)", LOOK_NAMES.round],
+  ["border-radius:var(--kr,999px);background:var(--kbg,transparent)", "border-radius:999px;background:var(--kbg,transparent)", LOOK_NAMES.round],
   ["gap:calc(4px*var(--kd,1));padding-block", "gap:4px;padding-block", LOOK_NAMES.space],
   ["padding-block:calc(5px*var(--kp,1));", "padding-block:5px;", LOOK_NAMES.barh],
   ["look.shadow = l.shadow !== false;", "look.shadow = true;", LOOK_NAMES.persist],
@@ -178,7 +227,7 @@ const BREAKS = [
   [':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;--muted:#A3ADB8;--line:#4A5563;--card:#1C222A;', ':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;--muted:#A3ADB8;--line:#4A5563;--card:#FFFFFF;', LOOK_NAMES.dark],
   ["border:var(--kbd,0);border-radius", "border:1px solid var(--ink);border-radius", LOOK_NAMES.noborder],
   ['[aria-expanded="true"]::after{content:"";position:absolute;bottom', '[aria-expanded="true"]::after{content:none;position:absolute;bottom', LOOK_NAMES.dot],
-  ['.look .seg button[aria-pressed="true"] .lg{display:block}', '.look .seg button[aria-pressed="true"] .lg{display:none}', LOOK_NAMES.agent],
+  ['.look .agmenu .lg{width:1.3em;height:1.3em;flex:none}', '.look .agmenu .lg{display:none}', LOOK_NAMES.agent],
   ['const themeOf = (t) => (t === "dark" || t === "auto" ? t : "light");', 'const themeOf = (t) => t;', LOOK_NAMES.oldTheme],
   ['id="kbSize" min="80" max="140" step="5" aria-label="Button size"', 'id="kbSize" min="80" max="140" step="5"', LOOK_NAMES.names],
   ["overflow-y:auto;overscroll-behavior:contain", "overflow-y:visible;overscroll-behavior:contain", LOOK_NAMES.scroll],
@@ -383,12 +432,12 @@ const steps = [
   check("tool mode picks a kit part and names it: the Tool note box says Point button", `!document.getElementById("pop").hidden && document.getElementById("popWhat").textContent === "Point button" && document.getElementById("popLead").textContent === "Tool note on" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false" && document.getElementById("toolBtn").getAttribute("aria-pressed") === "true"`),
   "type=#popText::The point button is too small", "click=#popGo", "wait=200",
   check("a tool note is saved in its own list and does not enter the site queue or start a send", `(() => { const t = __review.tools(); return t.length === 1 && t[0].part === "Point button" && t[0].text === "The point button is too small" && JSON.parse(localStorage.getItem("site-review-Test Site-tools")).length === 1 && __review.queue().length === __q0 && JSON.parse(localStorage.getItem("site-review-Test Site-queue")).length === __q0 && __runs.length === __r0 && __bg.length === __b0 && document.getElementById("pop").hidden && !document.querySelector(".pcsent"); })()`),
-  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.15.0"`),
+  check("a tool note records its state: open popovers, the chip text, the window size, the kit version", `__review.tools()[0].state === "settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.16.0"`),
   "key=Escape",
   check("Escape leaves tool mode", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "false" && getComputedStyle(document.getElementById("thl")).display === "none"`),
   `eval=(window.__clip = "", navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`,
   "click=#tChip", "click=#tCopy", "wait=300",
-  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.15.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.15.0] The point button is too small"`),
+  check("Copy for Claude gives the tool notes as plain text", `__clip === "Kit notes (1) — kit 0.16.0\\n1. [Part: Point button] [State: settings popover open; chip '◐ 2 sent notes wait for DONE'; 1000x700; kit 0.16.0] The point button is too small"`),
   check("after a copy the list stays, until ✕ Clear", `__review.tools().length === 1 && !document.getElementById("tChip").hidden && document.getElementById("tChip").getAttribute("aria-label") === "Tool notes (1)" && document.getElementById("tChip").textContent.trim() === "1" && !!document.getElementById("tChip").querySelector("svg")`),
   "click=#tClear",
   check("✕ Clear empties the tool notes", `__review.tools().length === 0 && document.getElementById("tChip").hidden && localStorage.getItem("site-review-Test Site-tools") === "[]"`),
@@ -399,14 +448,14 @@ const steps = [
   "key=Escape",
   // 0.14.1: tool notes inside an open popover (Settings), at the owner's window size.
   "size=833x573", "wait=300",
-  `eval=(document.getElementById("gearBtn").click(), document.getElementById("toolBtn").click(), window.__kb0 = document.documentElement.dataset.kb || "", window.__pt0 = document.getElementById("kbSize").value, window.__lc0 = document.getElementById("lblChk").checked, document.getElementById("lookStyle").querySelector('[data-lb="outline"]').dispatchEvent(new PointerEvent("pointermove", { bubbles: true })), "ok")`, "wait=200",
-  check(TN.hover, `(() => { const h = document.getElementById("thl").getBoundingClientRect(), b = document.getElementById("lookStyle").querySelector('[data-lb="outline"]').getBoundingClientRect(); return getComputedStyle(document.getElementById("thl")).display === "block" && Math.abs(h.width - b.width) < 8 && Math.abs(h.height - b.height) < 8 && Math.abs(h.left - b.left) < 6; })()`),
-  `click=#lookStyle [data-lb="outline"]`, "wait=300",
-  check(TN.pick, `document.getElementById("popWhat").textContent === "Button style: Outline" && document.getElementById("popLead").textContent === "Tool note on"`),
-  check(TN.keep, `!document.getElementById("gearPop").hidden && (document.documentElement.dataset.kb || "") === __kb0`),
+  `eval=(document.getElementById("gearBtn").click(), document.getElementById("toolBtn").click(), window.__kb0 = document.documentElement.dataset.kt, window.__pt0 = document.getElementById("kbSize").value, window.__lc0 = document.getElementById("lblChk").checked, document.querySelector('#lookTheme [data-lt="dark"]').dispatchEvent(new PointerEvent("pointermove", { bubbles: true })), "ok")`, "wait=200",
+  check(TN.hover, `(() => { const h = document.getElementById("thl").getBoundingClientRect(), b = document.querySelector('#lookTheme [data-lt="dark"]').getBoundingClientRect(); return getComputedStyle(document.getElementById("thl")).display === "block" && Math.abs(h.width - b.width) < 8 && Math.abs(h.height - b.height) < 8 && Math.abs(h.left - b.left) < 6; })()`),
+  `click=#lookTheme [data-lt="dark"]`, "wait=300",
+  check(TN.pick, `document.getElementById("popWhat").textContent === "Theme: Dark" && document.getElementById("popLead").textContent === "Tool note on"`),
+  check(TN.keep, `!document.getElementById("gearPop").hidden && (document.documentElement.dataset.kt) === __kb0`),
   check(TN.box, boxOk(true)),
   "type=#popText::Outline looks heavy", "click=#popGo", "wait=200",
-  check("a tool note made inside Settings keeps the control name and the open popover in its state", `(() => { const t = __review.tools().at(-1); return t.part === "Button style: Outline" && t.state.startsWith("settings popover open;") && t.state.includes("833x573"); })()`),
+  check("a tool note made inside Settings keeps the control name and the open popover in its state", `(() => { const t = __review.tools().at(-1); return t.part === "Theme: Dark" && t.state.startsWith("settings popover open;") && t.state.includes("833x573"); })()`),
   "click=#kbSize", "wait=300",
   check(TN.slider, `document.getElementById("popWhat").textContent === "Button size slider" && document.getElementById("kbSize").value === __pt0 && !document.getElementById("gearPop").hidden`),
   "click=#popCancel",
@@ -424,15 +473,48 @@ const steps = [
   "click=#popCancel", "key=Escape",
   "size=390x800", "wait=300",
   `eval=(document.getElementById("gearBtn").click(), document.getElementById("toolBtn").click(), "ok")`, "wait=200",
-  `click=#lookStyle [data-lb="outline"]`, "wait=300",
+  `click=#lookTheme [data-lt="dark"]`, "wait=300",
   check(TN.small, boxOk(false)),
   "key=Escape", `eval=(document.getElementById("tClear").click(), "ok")`, "size=1000x700", "wait=300",
   "click=#toolBtn", "click=#pointBtn", "type=#popText::Send me", "click=#popGo", "key=Escape", `eval=(window.__ww = __deskFake.fs.writeFile, __deskFake.fs.writeFile = async () => { throw new Error("disk full"); }, "ok")`, "click=#tChip", "click=#tSend", "wait=400",
   check(TN.noSend, `document.getElementById("tErr").textContent === "✖ Not sent: disk full" && __review.tools().every((x) => !x.saved)`),
   `eval=(__deskFake.fs.writeFile = __ww, "ok")`, "key=Escape", `eval=(document.getElementById("tClear").click(), "ok")`,
-  ...lookSteps(check, { def: "light", autoSys: true, gear: "gearBtn", pop: "gearPop", ta: "popText", boxId: "pop", open: ["clicktext=Point and comment", "click=frame:#title"], appJs: `(() => { const e = document.querySelector("iframe").contentDocument.getElementById("title"), s = getComputedStyle(e); return s.color + s.backgroundColor + s.fontSize + getComputedStyle(e.ownerDocument.body).backgroundColor; })()` }),
+  ...lookSteps(check, { v2: true, def: "light", autoSys: true, gear: "gearBtn", pop: "gearPop", ta: "popText", boxId: "pop", open: ["clicktext=Point and comment", "click=frame:#title"], appJs: `(() => { const e = document.querySelector("iframe").contentDocument.getElementById("title"), s = getComputedStyle(e); return s.color + s.backgroundColor + s.fontSize + getComputedStyle(e.ownerDocument.body).backgroundColor; })()` }),
 ];
 
+// 0.16.0: the owner's notes on Settings and the comment box (a fresh page, no full access needed).
+const E = (id) => `document.getElementById("${id}")`, ptTo = (id, v) => `((e) => { e.value = "${v}"; e.dispatchEvent(new Event("change", { bubbles: true })); })(${E(id)})`;
+const circleJs = `(async () => { const bad = []; const set = (id, v, ev) => { const e = document.getElementById(id); e.value = String(v); e.dispatchEvent(new Event(ev, { bubbles: true })); };
+  for (const lab of [false, true]) { if (document.getElementById("lblChk").checked !== lab) document.getElementById("lblChk").click(); for (const pt of [12, 13, 24]) for (const kb of [80, 100, 140]) { set("lookPt", pt, "change"); set("kbSize", kb, "input"); await new Promise((r) => setTimeout(r, 60));
+    for (const id of ["pointBtn", "toolBtn", "askBtn", "reqBtn", "gearBtn"]) { const r = document.getElementById(id).getBoundingClientRect(); if (lab ? r.width < r.height - .5 : Math.abs(r.width - r.height) > .5) bad.push(id + " " + lab + " " + pt + " " + kb + " " + r.width + "x" + r.height); } } }
+  document.getElementById("lblChk").click(); return bad.join("; "); })().then((v) => { window.__circ = v; })`;
+const look2 = [
+  "size=833x573", `click=#gearBtn`, "wait=300", `click=#lookReset`, "wait=300",
+  check(LK.seg, `(() => { const on = document.querySelector('#lookTheme [aria-pressed="true"]'), off = document.querySelector('#lookTheme [aria-pressed="false"]'), a = getComputedStyle(on, "::after"); return a.content === "none" && getComputedStyle(on).backgroundColor !== "rgba(0, 0, 0, 0)" && +getComputedStyle(on).fontWeight >= 700 && +getComputedStyle(off).fontWeight < 700; })()`),
+  `eval=(window.__circ = "pending", ${circleJs}, "ok")`, "wait=3500",
+  check(LK.circle, `__circ === ""`), `eval=(${ptTo("lookPt", 13)}, "ok")`,
+  check(LK.agent, `(() => { const b = ${E("agBtn")}; return b.getAttribute("aria-label") === "AI agent: Claude" && b.title === "AI agent: Claude" && !!b.querySelector("svg.lg") && !b.textContent.trim() && ${E("agMenu")}.hidden && !${E("lookAgent")} && b.getBoundingClientRect().width < 140; })()`),
+  "click=#agBtn", "wait=200",
+  check(LK.agentMenu, `(() => { const m = ${E("agMenu")}, it = [...m.querySelectorAll("button")]; return !m.hidden && it.length === 4 && it.every((x) => x.querySelector("svg.lg") && x.getBoundingClientRect().width > 40) && it.map((x) => x.textContent.trim()).join() === "Claude,Codex,Gemini,Other" && ${E("agBtn")}.getAttribute("aria-expanded") === "true"; })()`),
+  `click=[data-ag="codex"]`, "wait=200",
+  check(LK.agentPick, `(() => { const b = ${E("agBtn")}; return b.getAttribute("aria-label") === "AI agent: Codex" && b.title === "AI agent: Codex" && ${E("agMenu")}.hidden && localStorage.getItem("kit.agent") === "codex" && ${E("pointBtn")}.dataset.agent === "codex"; })()`),
+  "click=#agBtn", `click=[data-ag="claude"]`, "wait=200",
+  `eval=(window.__c0 = ${E("cbPt")}.value + ":" + getComputedStyle(${E("popText")}).fontSize, "ok")`, "click=#cbPtUp", "wait=200",
+  `eval=(window.__c1 = ${E("cbPt")}.value + ":" + getComputedStyle(${E("popText")}).fontSize + ":" + JSON.parse(localStorage.getItem("kit.look")).cb, ${ptTo("cbPt", 99)}, window.__c2 = ${E("cbPt")}.value + ":" + getComputedStyle(${E("popText")}).fontSize, ${ptTo("cbPt", 2)}, window.__c3 = ${E("cbPt")}.value, ${ptTo("cbPt", "abc")}, window.__c4 = ${E("cbPt")}.value, "ok")`,
+  check(LK.cbset, `(() => { const [n0, f0] = __c0.split(":"), [n1, f1, sv] = __c1.split(":"); return ${E("cbPt")}.min === "12" && ${E("cbPt")}.max === "28" && Math.round(parseFloat(f0)) === +n0 && +n1 === +n0 + 1 && f1 === n1 + "px" && +sv === +n1 && __c2 === "28:28px" && __c3 === "12" && __c4 === "12"; })()`),
+  "key=Escape", "click=#gearBtn", "key=Escape", "clicktext=Point and comment", "click=frame:#title", "wait=300",
+  `eval=(window.__p0 = parseFloat(getComputedStyle(${E("popText")}).fontSize), "ok")`, "click=#popFontUp", `eval=(window.__p1 = parseFloat(getComputedStyle(${E("popText")}).fontSize), window.__p1n = ${E("cbPt")}.value, "ok")`, "click=#popFontDn", "click=#popFontDn", "click=#popFontDn",
+  `eval=(window.__p2 = parseFloat(getComputedStyle(${E("popText")}).fontSize), window.__p2n = ${E("cbPt")}.value, "ok")`,
+  check(LK.cbbox, `__p0 === 12 && __p1 === 13 && __p1n === "13" && __p2 === 12 && __p2n === "12" && !${E("pop")}.hidden && ${E("pop")}.getBoundingClientRect().right <= innerWidth`),
+  "key=Escape", "click=#gearBtn", "wait=300", "click=#lookReset", "wait=300",
+  check(LK.cbReset, `JSON.parse(localStorage.getItem("kit.look")).cb === null && parseFloat(getComputedStyle(${E("popText")}).fontSize) > 12 && ${E("cbPt")}.value === String(Math.round(parseFloat(getComputedStyle(${E("popText")}).fontSize)))`),
+  `eval=(localStorage.setItem("kit.look", JSON.stringify({ style: "outline", cb: 99 })), "ok")`, "reload", "wait=800",
+  `eval=(localStorage.setItem("__o1", JSON.parse(localStorage.getItem("kit.look")).outline + ":" + JSON.parse(localStorage.getItem("kit.look")).cb + ":" + document.documentElement.dataset.ko), localStorage.setItem("kit.look", JSON.stringify({ style: "square", cb: "x" })), "ok")`, "reload", "wait=800",
+  `eval=(localStorage.setItem("__o2", JSON.parse(localStorage.getItem("kit.look")).outline + ":" + JSON.parse(localStorage.getItem("kit.look")).cb + ":" + document.documentElement.dataset.ko), localStorage.setItem("kit.look", JSON.stringify({ outline: true })), "ok")`, "reload", "wait=800",
+  check(LK.cbOld, `localStorage.getItem("__o1") === "true:28:1" && localStorage.getItem("__o2") === "false:null:0" && JSON.parse(localStorage.getItem("kit.look")).outline === true && document.documentElement.dataset.ko === "1"`),
+  `eval=(localStorage.removeItem("__o1"), localStorage.removeItem("__o2"), "ok")`, `eval=(localStorage.removeItem("kit.look"), "ok")`, "reload", "wait=800",
+];
+steps.push(...look2);
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });
 const port = await new Promise((res, rej) => { let s = ""; const on = (c) => { s += c; const m = s.match(/port (\d+)/); if (m) res(m[1]); }; server.stdout.on("data", on); server.stderr.on("data", on); setTimeout(() => rej(new Error("the test server did not start")), 8000); });
 // A second visit: full access was given before, so the page connects at load. Notes then go with no click, sized.
@@ -446,9 +528,9 @@ const visit2 = [
   `eval=(navigator.clipboard.writeText = async () => {}, "ok")`, "click=#tChip", "click=#tCopy", "wait=500",
   check("with full access, Copy for Claude also saves the notes to kit-notes.md, with an atomic write", `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"; return (__mem[f] || "").includes("[Part: Point button]") && (__mem[f] || "").includes("File note") && !(f + ".page.tmp" in __mem); })()`),
   "click=#toolBtn", "click=#pointBtn", "type=#popText::Second tool note", "click=#popGo", "key=Escape", "click=#tChip", "click=#tSend", "wait=500",
-  check(TN.send, `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md", e = document.getElementById("tErr").textContent; return e.startsWith("✔ Sent: 1 note saved to ") && e.includes("kit-notes.md") && (__mem[f] || "").includes("Second tool note") && !(f + ".page.tmp" in __mem); })()`),
+  check(TN.send, `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md", e = document.getElementById("tErr").textContent; return e.startsWith("◐ Saved. These notes are about the kit itself") && (__mem[f] || "").includes("Second tool note") && !(f + ".page.tmp" in __mem) && __bg.length === 1; })()`),
   "click=#tSend", "wait=400",
-  check(TN.again, `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"; return (__mem[f] || "").split("Second tool note").length === 2 && document.getElementById("tErr").textContent.startsWith("✔ Sent: "); })()`),
+  check(TN.again, `(() => { const f = __review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"; return (__mem[f] || "").split("Second tool note").length === 2 && document.getElementById("tErr").textContent.startsWith("◐ Saved."); })()`),
   check("the worker is told not to republish, so full access stays on", `__bg[0].includes("Do not republish the review page")`),
   check("the worker is told to keep changes.md in the main folder, not in a worktree", `__bg[0].includes("in your folder itself") && __bg[0].includes("never a copy inside a git worktree") && __bg[0].includes("WORKING, DONE) there too")`),
   // The worker changes the page on disk: the review shows it from this Mac, with its new style, and no new version.
@@ -465,10 +547,56 @@ const visit3 = [
   `eval=window.__p2 = __bg.length, "ok"`,
   "wait=2400",
   check(QUICK_NAMES.pause, `__p1 === "0|⏸ 1 note wait|true" && __p2 === 0 && __bg.length === 1`),
-  ...quickSteps(check, { ns: "__review", q: "__review.queue()", sendNow: "__review.sendNow()", gear: "gearBtn" }),
+  ...quickSteps(check, { v2: true, ns: "__review", q: "__review.queue()", sendNow: "__review.sendNow()", gear: "gearBtn" }),
 ];
 // 0.10: the notes file (full access from an earlier visit).
 const kf = (n) => `__review.SITE.dir.replace(/^~/, "/Users/example") + "/.kit/${n}"`;
+const KD = `__review.KIT_DIR.replace(/^~/, "/Users/example")`, KN = `__review.SITE.review.replace(/^~/, "/Users/example") + "/kit-notes.md"`, TE = `document.getElementById("tErr").textContent`;
+const kitNote = (txt, first) => ["click=#toolBtn", "click=#pointBtn", `type=#popText::${txt}`, "click=#popGo", "key=Escape", ...(first ? ["click=#tChip"] : ["click=#tChip"])];
+// 0.16.0: Send to Claude delivers the tool notes to the kit worker (full access from an earlier visit).
+const visit5 = [
+  `eval=__review.sendWait = 600000, "ok"`, `eval=(navigator.clipboard.writeText = async (t) => { window.__clip = t; }, "ok")`, "wait=400",
+  ...kitNote("Kit note one"), "click=#tSend", "wait=500",
+  check(KS.issue, `(() => { return ${TE}.startsWith("◐ Saved. These notes are about the kit itself: send them to its authors") && !document.getElementById("tIssue").hidden && document.getElementById("tIssueUrl").textContent === "https://github.com/calebgrimes/ai-feedback-loops/issues/new" && __bg.length === 0 && __ptySpawns === 0 && !__runs.some((r) => r.includes("agents") || r.includes("--bg")) && (__mem[${KN}] || "").includes("Kit note one"); })()`),
+  "click=#tIssueCopy", "wait=300",
+  check("Copy as issue copies the notes as text", `(window.__clip || "").startsWith("Kit notes (1)") && window.__clip.includes("Kit note one")`),
+  `eval=(__put(${KD} + "/.git", "x"), "ok")`, "click=#tSend", "wait=700",
+  check(KS.start, `(() => { const a = __argv.find((x) => x.includes("--bg")); return !!a && a[a.indexOf("-n") + 1] === "ai-feedback-loops kit change" && __bg.length === 1 && __cwds[0] === ${KD} && __bg[0].includes(${KN}) && __bg[0].includes("Kit note one") && __bg[0].includes("never touch the site's folder") && ${TE} === "✔ Sent to the kit worker (started)" && document.getElementById("tIssue").hidden; })()`),
+  "click=#tSend", "wait=500",
+  check(KS.twice, `__bg.length === 1 && __ptySpawns === 0 && ${TE} === "✔ Sent to the kit worker (already sent)"`),
+  `eval=(window.__agents = [{ name: "ai-feedback-loops kit change", id: "abcd1234", state: "idle" }], "ok")`,
+  ...kitNote("Kit note two"), "click=#tSend", "wait=4000",
+  check(KS.msg, `__bg.length === 1 && __ptySpawns === 1 && __pty[0].includes("Kit note two") && !__pty[0].includes("Kit note one") && ${TE} === "✔ Sent to the kit worker (messaged)"`),
+  `eval=(window.__agents = [], window.__bgFail = true, "ok")`,
+  ...kitNote("Kit note three"), "click=#tSend", "wait=700",
+  check(KS.fail, `${TE} === "✖ Not sent: Workspace not trusted" && __review.tools().filter((x) => !x.sent).length === 1 && __bg.length === 1`),
+];
+const LEDGER = "# Change ledger\n\n## Rows\n| # | Request | Status | Where |\n|---|---|---|---|\n| 1 | First | DONE abc | x |\n| 2 | Second | FAILED | x |\n| 3 | Third | WORKING | x |\n| 4 | Fourth | DONE def | x |\n| 5 | Fifth | DROPPED | x |\n";
+const rows = `document.querySelectorAll("#reqList li").length`, RES = `document.getElementById("reqRes").textContent`;
+const waitNote = (t) => ["clicktext=Point and comment", "click=frame:#title", `type=#popText::${t}`, "click=#popGo", "key=Escape", "wait=300"];
+// 0.16.0: Requests, Clear finished and Cancel waiting (full access from an earlier visit).
+const shotSteps = () => ["size=833x573", "key=Escape", ...["light", "dark"].flatMap((th) => {
+  const f = (n) => `shot=${join(process.env.SHOTS, `${n}-${th}.png`)}`;
+  return [`click=#gearBtn`, "wait=300", `click=[data-lt="${th}"]`, "wait=400", f("settings-top"), "click=#agBtn", `eval=(document.getElementById("gearPop").scrollTop = 99999, "ok")`, "wait=300", f("settings-bottom-agent-menu"), `eval=(agOpen(false), "ok")`, "key=Escape", "key=Escape",
+    "click=#reqBtn", "wait=500", f("requests"), "key=Escape", "clicktext=Point and comment", "click=frame:#title", "wait=500", f("comment-box"), "key=Escape", "key=Escape"];
+})];
+const visit6 = [
+  `eval=(__review.sendWait = 600000, window.__ledger = ${JSON.stringify(LEDGER)}, "ok")`, "wait=400", "click=#reqBtn", "wait=600",
+  check(RQ.show, `${rows} === 5`),
+  "click=#reqClear", "wait=300",
+  check(RQ.clear, `${rows} === 1 && document.querySelector("#reqList .tx").textContent === "Third" && ${RES} === "✔ Cleared 4 finished requests from this list. changes.md is unchanged." && window.__ledger === ${JSON.stringify(LEDGER)} && !Object.keys(__mem).some((k) => k.endsWith("changes.md"))`),
+  "reload", "wait=800", `eval=(window.__ledger = ${JSON.stringify(LEDGER)}, "ok")`, "click=#reqBtn", "wait=600",
+  `eval=(window.__r1 = ${rows} + ":" + !document.getElementById("reqShow").hidden, "ok")`, "click=#reqShow", "wait=300",
+  check(RQ.persist, `__r1 === "1:true" && ${rows} === 5 && ${RES} === "✔ Showing 4 cleared requests again."`),
+  `eval=(__review.sendWait = 600000, "ok")`, "key=Escape",
+  ...waitNote("Waiting one"), ...waitNote("Waiting two"),
+  "click=#reqBtn", "wait=500", "click=#reqCancel", "wait=200",
+  check(RQ.ask, `${RES} === "Cancel 2 waiting notes? They will never be sent." && !document.getElementById("reqSure").hidden && document.getElementById("reqClear").hidden && __review.queue().length === 2`),
+  "click=#reqNo", "wait=200",
+  check(RQ.no, `__review.queue().length === 2 && ${RES} === "◐ Nothing cancelled." && document.getElementById("reqSure").hidden && !document.getElementById("reqCancel").hidden`),
+  "click=#reqCancel", "wait=200", "click=#reqSure", "wait=300",
+  check(RQ.sure, `__review.queue().length === 0 && ${RES} === "✔ Cancelled 2 waiting notes. They will not be sent." && __bg.length === 0 && __sizeAsks.length === 0 && document.getElementById("reqSure").hidden`),  ...(process.env.SHOTS ? shotSteps() : []), // SHOTS=<folder> also saves Settings, Requests and the comment box at 833x573, Light and Dark
+];
 const visit4 = [
   `eval=__review.sendWait = 600000, "ok"`, "wait=400",
   "clicktext=Point and comment", "click=frame:#title", "type=#popText::Notes file test", "click=#popGo", "key=Escape", "wait=900",
@@ -508,14 +636,16 @@ function runOnce(brk, granted = false, list = steps) { // the result lines of on
 let code = 0;
 try {
   if (BREAK) {
-    for (const brk of BREAKS.slice(+process.env.BREAK_FROM || 0, +process.env.BREAK_TO || undefined)) { // BREAK_FROM and BREAK_TO pick a slice of the breaks, to run slices in parallel
-      const fails = [...runOnce(brk), ...runOnce(brk, true, visit2), ...runOnce(brk, true, visit3), ...runOnce(brk, true, visit4)].filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+    // BREAK_FROM and BREAK_TO pick a slice of the breaks; BREAK_ONLY (a regex on the check name) and BREAK_RUNS (0 = the first page, 1 to 5 = visit2 to visit6) narrow a run to the breaks and visits that matter, to run them in parallel
+    const RUNS = [[false, steps], [true, visit2], [true, visit3], [true, visit4], [true, visit5], [true, visit6]], pick = (process.env.BREAK_RUNS || "0,1,2,3,4,5").split(",").map(Number);
+    for (const brk of BREAKS.slice(+process.env.BREAK_FROM || 0, +process.env.BREAK_TO || undefined).filter((b) => !process.env.BREAK_ONLY || new RegExp(process.env.BREAK_ONLY).test(b[2]))) {
+      const fails = pick.flatMap((i) => runOnce(brk, RUNS[i][0], RUNS[i][1])).filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
       const ok = fails.some((f) => f.startsWith(brk[2]));
       console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${brk[0].slice(0, 50)}" makes "${brk[2]}" fail`);
       code ||= ok ? 0 : 1;
     }
   } else {
-    const lines = [...runOnce(null), ...runOnce(null, true, visit2), ...runOnce(null, true, visit3), ...runOnce(null, true, visit4)], failed = lines.filter((l) => l.startsWith("✖"));
+    const lines = [...runOnce(null), ...runOnce(null, true, visit2), ...runOnce(null, true, visit3), ...runOnce(null, true, visit4), ...runOnce(null, true, visit5), ...runOnce(null, true, visit6)], failed = lines.filter((l) => l.startsWith("✖"));
     console.log(lines.join("\n"));
     console.log(`${failed.length ? "✖" : "✔"} ${lines.length - failed.length} PASS, ${failed.length} FAIL`);
     code = failed.length ? 1 : 0;

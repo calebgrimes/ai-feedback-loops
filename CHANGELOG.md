@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0 (2026-12-08)
+- **Send to Claude reaches the kit worker.** The tool notes list now delivers by itself. It saves the notes to `kit-notes.md` in the review folder, then sends them to ONE worker named "ai-feedback-loops kit change", started in the kit folder. It uses the same find, start, and attach path as site notes. The worker reads the notes, follows the repo's skills, works in a worktree, runs the tests, and marks each note done in `kit-notes.md`. It never touches the site's folder.
+  - Where the kit folder has no `.git` (an installed plugin copy), no worker starts. The page says "◐ Saved. These notes are about the kit itself: send them to its authors", shows the issues address, and a "Copy as issue" button. No network call.
+  - The result line is "✔ Sent to the kit worker (started)", "(messaged)", or "(already sent)", or "✖ Not sent: <reason>". A note that was sent goes once.
+  - `site_review.py make` embeds the kit folder in the page (`kitDir` in the SITE line).
+- **Requests can be cleared.** "Clear finished" hides DONE, FAILED, and DROPPED rows from the list (kept in this browser; `changes.md` is not touched). "Show cleared" brings them back. "Cancel waiting" asks once in the popover, then drops the notes that are not yet sent or collected. Each action says what it did.
+- **Settings.** A selected option shows a tint and bold text, with no underline. The Filled and Square button styles are gone. One switch, "Button outlines", replaces the Style row and the old Outlines switch: On puts a hairline outline on each bar button. An old saved Outline style or outlines setting loads as On, any other style as Off.
+- **Bar buttons are true circles.** An icon-only bar button has equal width and height at every button size and text size. With word labels on, a button may be a pill.
+- **AI agent is a dropdown.** One compact button shows the chosen logo (aria-label and tooltip name it). Its menu lists each agent with its logo and name.
+- **Comment box text size.** Settings > Text has "Comment box text" (12 to 28 px, with steppers). The comment box has A− and A+ buttons. It is saved with the look, and Reset look clears it.
+- **Scope.** The Settings, comment box, and Requests changes are in Site Review. The app page `templates/index.html` keeps its own Settings (Style row, Outlines switch) for now.
+- **Tests.** New checks with breaks in `scripts/site_clicks.mjs` for each item above, and a fake desktop layer that records the folder of each started worker (`__cwds`) and can fail a start (`__bgFail`).
+
 ## 0.15.0 (2026-12-08)
 - **A new look, picked by the owner from three researched directions.** The research note is in the local library (button design: Apple, Material 3, Radix, Linear, Figma).
   - The bar is one thin surface with hairline dividers. Its buttons are borderless icons from one icon family. A selected button shows a soft tint and a dot under the icon.
