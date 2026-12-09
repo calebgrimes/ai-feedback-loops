@@ -55,7 +55,6 @@ main{position:relative;flex:1;min-height:0}
 .pop.pcbox textarea::placeholder{color:var(--pc-ph)}
 .pop.pcbox .err{padding:0 15px}
 .pop.pcbox .row{padding:9px 13px 12px;align-items:center}
-.pop.pcbox .cbsz{padding:0;font-size:.85em;width:2.6em;height:2.6em;min-width:0;border-radius:50%;justify-content:center}
 .pop.pcbox .btn{border-radius:999px;font-weight:700;border-width:1.5px;padding:6px 15px}
 .pop.pcbox .btn.rnd{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:34px;height:34px;padding:0}.pop.pcbox .rnd .ic{width:16px;height:16px;flex:none}body.labels .pop.pcbox .btn.rnd{width:auto;padding:0 14px}
 .pop.pcbox .btn:not(.primary){border-color:var(--pc-gb);color:var(--pc-gt)}
@@ -219,7 +218,7 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){width:auto;asp
   <div class="hd"><span id="popLead">Comment on</span> <b id="popWhat"></b></div>
   <textarea id="popText" rows="1" aria-label="Your comment" placeholder="What should change? (⌘↩ to send)"></textarea>
   <p class="err" id="popErr"></p>
-  <div class="row"><button class="btn cbsz" id="popFontDn" type="button" aria-label="Smaller comment text" title="Smaller comment text">A−</button><button class="btn cbsz" id="popFontUp" type="button" aria-label="Larger comment text" title="Larger comment text">A+</button><button class="btn rnd" id="popCancel" type="button" aria-label="Cancel" title="Cancel (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="lb">Cancel</span></button><button class="btn primary rnd" id="popGo" type="button" aria-label="Send" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Send</span></button></div>
+  <div class="row"><button class="btn rnd" id="popCancel" type="button" aria-label="Cancel" title="Cancel (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="lb">Cancel</span></button><button class="btn primary rnd" id="popGo" type="button" aria-label="Send" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Send</span></button></div>
 </div>
 <div class="pop" id="qPop" hidden role="dialog" aria-label="Notes waiting to send">
   <ul id="qList"></ul>
@@ -1078,10 +1077,10 @@ $("reqSure").onclick = () => { const n = cancellable().length; queue = queue.fil
 // ---- Kit feedback (0.6): notes about this tool itself ------------------------------
 // Tool mode points at the kit's own parts in this page (never the framed site). Tool notes have their own list,
 // never go to the site worker, and never change the kit. Copy for Claude gives them as text; with full access they also join kit-notes.md.
-const KIT_VERSION = "0.16.0";
+const KIT_VERSION = "0.16.1";
 const KIT = { pointBtn: "Point button", toolBtn: "Tool note button", tChip: "Tool notes button", qSend: "Notes chip", askBtn: "Questions button", reqBtn: "Requests button", gearBtn: "Settings button", page: "Page menu",
   pop: "Comment box", popText: "Comment field", popGo: "Send button", popCancel: "Cancel button", qPop: "Notes popover", qNow: "Send now button", qCopy: "Copy all button", qClear: "Delete all button",
-  gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", reqClear: "Clear finished button", reqCancel: "Cancel waiting button", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", agBtn: "AI agent menu button", popFontDn: "Smaller comment text button", popFontUp: "Larger comment text button", tIssueCopy: "Copy as issue button", tCopy: "Copy for Claude button", tClear: "Clear button" };
+  gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", reqClear: "Clear finished button", reqCancel: "Cancel waiting button", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", agBtn: "AI agent menu button", tIssueCopy: "Copy as issue button", tCopy: "Copy for Claude button", tClear: "Clear button" };
 let toolMode = false, tools = load("tools", []); tools = Array.isArray(tools) ? tools.filter((x) => x && typeof x.text === "string") : [];
 const CTL = "button, input, select, textarea, label, h3, h4, .agl"; // the controls a tool note can name inside a popover
 function ctlName(c) { // a plain name for one control: its label, then what kind it is
@@ -1275,7 +1274,7 @@ function lookDoc() { // the pins in the page copy follow the look
 function segBtn(host, attr, k, name, on) { const b = document.createElement("button"); b.type = "button"; b.dataset[attr] = k; b.append(el("span", null, name)); host.append(b); b.onclick = on; return b; }
 for (const [k, name] of LOOK_THEMES) segBtn($("lookTheme"), "lt", k, name, () => { look.theme = k; applyLook(); });
 const cbNow = () => look.cb ?? Math.round(parseFloat(getComputedStyle($("popText")).fontSize));
-$("cbPtDn").onclick = $("popFontDn").onclick = () => { look.cb = clampCb(cbNow() - 1); applyLook(); }; $("cbPtUp").onclick = $("popFontUp").onclick = () => { look.cb = clampCb(cbNow() + 1); applyLook(); };
+$("cbPtDn").onclick = () => { look.cb = clampCb(cbNow() - 1); applyLook(); }; $("cbPtUp").onclick = () => { look.cb = clampCb(cbNow() + 1); applyLook(); };
 $("cbPt").onchange = () => { const n = Number($("cbPt").value); if ($("cbPt").value.trim() !== "" && Number.isFinite(n)) look.cb = clampCb(n); applyLook(); };
 $("lookPtDn").onclick = () => { look.pt -= 1; applyLook(); }; $("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };
 $("lookPt").onchange = () => { const n = Number($("lookPt").value); if ($("lookPt").value.trim() !== "" && Number.isFinite(n)) look.pt = n; applyLook(); }; // a typed value is clamped; an empty or bad one goes back to the old number
