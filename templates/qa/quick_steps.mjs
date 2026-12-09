@@ -32,7 +32,7 @@ export function quickSteps(check, c) {
     `eval=(window.__quickDelay = 0, ${ns}.quickWait = 8000, "ok")`,
     check(QUICK_NAMES.slow, `${plain("__r6")} && __r6.asks === 1`),
     // The agent mark: the real gear, then a click on each name.
-    `click=#${c.gear}`, "wait=300", `click=[data-ag="gemini"]`, "wait=200",
+    `click=#${c.gear}`, "wait=300", ...(c.v2 ? ["click=#agBtn"] : []), `click=[data-ag="gemini"]`, "wait=200",
     `eval=(window.__sig = {}, window.__white = {}, (async () => { for (const a of ["claude", "codex", "gemini", "other"]) { document.querySelector('[data-ag="' + a + '"]').click(); const b = ${$("pointBtn")}; __sig[a] = b.querySelector(".ic").innerHTML + "|" + b.dataset.agent + "|" + document.querySelector('[data-ag="' + a + '"]').getAttribute("aria-pressed") + document.querySelectorAll("[data-ag][aria-pressed='true']").length; b.click(); await new Promise((r) => setTimeout(r, 120)); const p = b.querySelector(".ic path"), s = getComputedStyle(p); __white[a] = [s.fill, s.stroke, b.getAttribute("aria-pressed")].join(" "); b.click(); await new Promise((r) => setTimeout(r, 120)); } return "ok"; })())`,
     "wait=900",
     check(QUICK_NAMES.marks, `Object.keys(__sig).length === 4 && new Set(Object.values(__sig).map((v) => v.split("|")[0])).size === 4 && Object.entries(__sig).every(([a, v]) => v.split("|")[1] === a && v.endsWith("true1")) && __white.claude.startsWith("rgb(217, 119, 87) none") && /^none rgb\\((61, 72, 82|184, 194, 204)\\)/.test(__white.other) && /^rgb\\((17, 17, 17|255, 255, 255)\\) none/.test(__white.codex) && __white.gemini.startsWith("rgb(66, 133, 244) none") && Object.values(__white).every((v) => v.endsWith("true")) && ${ns}.agent() === "other" && localStorage.getItem("kit.agent") === "other"`),

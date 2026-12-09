@@ -51,10 +51,11 @@ main{position:relative;flex:1;min-height:0}
 @keyframes pcBox{from{transform:scale(.92);opacity:0}35%{opacity:1}to{transform:scale(1);opacity:1}}
 .pop.pcbox .hd{padding:11px 15px 0;font:600 calc(13px*var(--ks)) var(--sans);color:var(--pc-quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pop.pcbox .hd b{color:var(--pc-label);font-weight:700}
-.pop.pcbox textarea{box-sizing:border-box;display:block;width:calc(100% - 26px);margin:7px 13px 0;padding:8px 11px;min-height:46px;resize:none;border:2px solid var(--pc-blue);border-radius:9px;background:var(--pc-field);caret-color:var(--pc-blue);font:600 calc(20px*var(--ks))/1.16 var(--sans);letter-spacing:-.01em;field-sizing:content;max-height:130px}
+.pop.pcbox textarea{box-sizing:border-box;display:block;width:calc(100% - 26px);margin:7px 13px 0;padding:8px 11px;min-height:46px;resize:none;border:2px solid var(--pc-blue);border-radius:9px;background:var(--pc-field);caret-color:var(--pc-blue);font:600 var(--kcb,calc(20px*var(--ks)))/1.16 var(--sans);letter-spacing:-.01em;field-sizing:content;max-height:130px}
 .pop.pcbox textarea::placeholder{color:var(--pc-ph)}
 .pop.pcbox .err{padding:0 15px}
 .pop.pcbox .row{padding:9px 13px 12px;align-items:center}
+.pop.pcbox .cbsz{padding:6px 10px;font-size:.92em;min-width:2.4em}
 .pop.pcbox .btn{border-radius:999px;font-weight:700;border-width:1.5px;padding:6px 15px}
 .pop.pcbox .btn.rnd{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:34px;height:34px;padding:0}.pop.pcbox .rnd .ic{width:16px;height:16px;flex:none}body.labels .pop.pcbox .btn.rnd{width:auto;padding:0 14px}
 .pop.pcbox .btn:not(.primary){border-color:var(--pc-gb);color:var(--pc-gt)}
@@ -105,13 +106,13 @@ main{position:relative;flex:1;min-height:0}
 .bar .dv{flex:none;width:1px;height:calc(16px*var(--ks));margin:0 calc(6px*var(--kd,1));background:rgb(var(--ink-rgb)/.14)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .bar select{height:calc(30px*var(--ks));padding:0 8px;border:1px solid rgb(var(--ink-rgb)/.16);border-radius:6px;background:transparent;color:var(--ink);font-size:.9em}
-.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-width:calc(40px*var(--ks)*var(--kb,1));width:auto;height:calc(40px*var(--ks)*var(--kb,1));min-height:0;padding:0;border:var(--kbd,0);border-radius:var(--kr,var(--krs,999px));background:var(--kbg,transparent);color:var(--kfg,rgb(var(--ink-rgb)/.78));box-shadow:none;font-weight:500;transition:background-color .08s,color .08s,transform .08s}
+.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;flex:none;width:calc(40px*var(--ks)*var(--kb,1));aspect-ratio:1;height:calc(40px*var(--ks)*var(--kb,1));min-height:0;padding:0;border:var(--kbd,0);border-radius:var(--kr,999px);background:var(--kbg,transparent);color:var(--kfg,rgb(var(--ink-rgb)/.78));box-shadow:none;font-weight:500;transition:background-color .08s,color .08s,transform .08s}
 .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn)::before{content:"";position:absolute;inset:-4px}
 .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn) .ic{width:calc(20px*var(--ks)*var(--kb,1));height:calc(20px*var(--ks)*var(--kb,1));flex:none}
 .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn):hover{background:rgb(var(--ink-rgb)/.08);color:var(--ink)}
 .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn):active{background:rgb(var(--ink-rgb)/.12);transform:scale(.96)}
 .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc(11px*var(--ks))}
+body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){width:auto;aspect-ratio:auto;min-width:calc(40px*var(--ks)*var(--kb,1));padding:0 calc(11px*var(--ks))}
 .bar .lb{font-size:.9em;font-weight:500}
 .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn) .badge{position:absolute;top:-2px;right:-3px;min-width:16px;margin:0;padding:0 4px;font-size:calc(11px*var(--ks));line-height:16px;pointer-events:none}
 /* selected = a soft tint, a heavier stroke, and a small dot under the icon (a shape, not only a color) */
@@ -121,16 +122,9 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 .bar :is(#qSend,#tChip){display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:0;min-height:0;height:calc(26px*var(--ks));margin:0 2px;padding:0 calc(10px*var(--ks));border:1px solid rgb(var(--ink-rgb)/.12);border-radius:var(--kr,999px);background:var(--ksurf);color:var(--ink);box-shadow:var(--shc);font-size:calc(12.5px*var(--ks));font-weight:600;font-variant-numeric:tabular-nums}
 .bar :is(#qSend,#tChip) .ic{width:calc(13px*var(--ks));height:calc(13px*var(--ks))}
 .bar :is(#qSend,#tChip):hover{background:rgb(var(--ink-rgb)/.06)}
-:root[data-kb="outline"]{--kbd:1px solid rgb(var(--ink-rgb)/.35)}
-:root[data-kb="filled"]{--kbg:var(--ink);--kfg:var(--kon);--ag-codex:var(--kon);--ag-other:var(--kon)}
-:root[data-kb="filled"] .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn):hover{background:var(--ink);filter:brightness(1.3)}
-:root[data-kb="square"]{--kbg:rgb(var(--ink-rgb)/.08);--krs:0px}
+
 :root[data-kh="0"]{--shp:none;--shc:none}
-:root[data-ko="1"]{--kbd:2px solid var(--ink)}
-:root[data-ko="1"] :is(#gearPop,#reqPop){border:2px solid var(--ink)}
-:root[data-ko="1"] #gearPop :is(.seg,.num){border:2px solid var(--ink)}
-:root[data-ko="1"] .bar select{border:2px solid var(--ink)}
-:root[data-ko="1"] :is(.bar,.pop) :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:root[data-ko="1"]{--kbd:1px solid rgb(var(--ink-rgb)/.35)}
 :root[data-km="0"] :is(.bar,.pop,.bar *,.pop *,#ripple,#claude-cursor,.bump){transition:none!important;animation:none!important}
 /* Settings: a compact inspector. One label column, one value column, quiet section headers. */
 #gearPop,#reqPop{box-sizing:border-box;font-size:calc(14px*var(--ks));line-height:1.33;padding:.33em 0;gap:0;border:1px solid var(--hair);border-radius:8px;background:var(--kcard);box-shadow:var(--shp)}
@@ -138,7 +132,7 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 .look{border:0;margin:0;padding:0;display:flex;flex-direction:column}
 .look .ks{padding:.17em 0;border-top:1px solid var(--hair)}.look .ks:first-child{border-top:0;padding-top:0}
 .look .ks h4{margin:0;padding:.5em 1em .17em;font-size:1em;font-weight:600;line-height:1.33;color:var(--muted)}
-.look .kr{display:grid;grid-template-columns:8em minmax(0,1fr);column-gap:.67em;align-items:center;min-height:2.33em;padding:0 1em}
+.look .kr{display:grid;grid-template-columns:9.4em minmax(0,1fr);column-gap:.67em;align-items:center;min-height:2.33em;padding:0 1em}
 .look .agl{font-weight:400;color:var(--muted);white-space:nowrap}
 .look .kr:hover .agl,.look .tg:hover .tl{color:var(--ink)}
 .look .sl{display:grid;grid-template-columns:minmax(0,1fr) 3.4em;column-gap:.33em;align-items:center}
@@ -162,10 +156,19 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 .look .seg{display:flex;box-sizing:border-box;height:2em;padding:.17em;border-radius:.5em;background:rgb(var(--ink-rgb)/.06)}
 .look .seg button{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:.33em;min-height:0;padding:0 .17em;border:0;border-radius:.33em;background:transparent;color:var(--muted);font-size:.96em;font-weight:500;white-space:nowrap;cursor:pointer;transition:background-color .08s}
 .look .seg button:hover{background:rgb(var(--ink-rgb)/.05);color:var(--ink)}.look .seg button:active{background:rgb(var(--ink-rgb)/.1)}
-.look .seg button[aria-pressed="true"]{background:var(--kthumb);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px rgb(var(--ink-rgb)/.12),0 1px 1px rgb(0 0 0/.05)}
-.look .seg button[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:1px;width:.83em;height:2px;margin-left:-.42em;border-radius:1px;background:var(--accent)}
+.look .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);font-weight:700;box-shadow:0 0 0 1px rgb(var(--ink-rgb)/.14)}
+.look .agdd{justify-self:start;min-width:0}
+.look .agbtn{display:inline-flex;align-items:center;gap:.5em;height:2em;padding:0 .67em;border:1px solid rgb(var(--ink-rgb)/.2);border-radius:5px;background:var(--ksurf);color:var(--ink);cursor:pointer}
+.look .agbtn .lg{width:1.3em;height:1.3em;flex:none}.look .agbtn .ca{width:.83em;height:.83em;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.look .kr:has(.agdd){align-items:start;padding-top:.17em}.look .kr:has(.agdd) .agl{padding-top:.33em}
+.look .agmenu{display:flex;flex-direction:column;gap:.17em;margin:.33em 0 0;padding:.17em;border-radius:.5em;background:rgb(var(--ink-rgb)/.06)}
+.look .agmenu[hidden]{display:none}
+.look .agmenu button{display:flex;align-items:center;gap:.67em;height:2em;padding:0 .67em;border:0;border-radius:.33em;background:transparent;color:var(--muted);text-align:left;cursor:pointer}
+.look .agmenu button:hover{background:rgb(var(--ink-rgb)/.06);color:var(--ink)}
+.look .agmenu button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--ink);font-weight:700;box-shadow:0 0 0 1px rgb(var(--ink-rgb)/.14)}
+.look .agmenu .lg{width:1.3em;height:1.3em;flex:none}
 .look .seg .lg{display:none;width:1.1em;height:1.1em;flex:none}.look .seg button[aria-pressed="true"] .lg{display:block}
-.look .tg{position:relative;display:grid;grid-template-columns:8em auto 1fr;column-gap:.67em;align-items:center;min-height:2.33em;padding:0 1em;cursor:pointer}
+.look .tg{position:relative;display:grid;grid-template-columns:9.4em auto 1fr;column-gap:.67em;align-items:center;min-height:2.33em;padding:0 1em;cursor:pointer}
 .look .tg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .look .tl{order:1;color:var(--muted)}
 .look .trk{order:2;position:relative;box-sizing:border-box;width:2.33em;height:1.33em;border-radius:999px;background:rgb(var(--ink-rgb)/.2);transition:background-color .12s}
@@ -193,6 +196,7 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 #tPop .btn:hover{background:rgb(var(--ink-rgb)/.12)}#tPop .btn:active{background:rgb(var(--ink-rgb)/.16);transform:scale(.97)}
 #tPop .btn.primary{background:var(--accent);color:var(--kon)}#tPop .btn.primary:hover{filter:brightness(1.12)}
 #reqPop .err{min-height:0;padding:0 1em}#reqPop .err:empty{display:none}
+#reqPop #reqRes{margin:0;padding:.33em 1em 0;min-height:0}#reqPop #reqRes:empty{display:none}#reqPop .row{padding:.5em 1em;gap:.5em;flex-wrap:wrap;align-items:center}
 </style>
 
 <header class="bar">
@@ -215,7 +219,7 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
   <div class="hd"><span id="popLead">Comment on</span> <b id="popWhat"></b></div>
   <textarea id="popText" rows="1" aria-label="Your comment" placeholder="What should change? (⌘↩ to send)"></textarea>
   <p class="err" id="popErr"></p>
-  <div class="row"><button class="btn rnd" id="popCancel" type="button" aria-label="Cancel" title="Cancel (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="lb">Cancel</span></button><button class="btn primary rnd" id="popGo" type="button" aria-label="Send" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Send</span></button></div>
+  <div class="row"><button class="btn cbsz" id="popFontDn" type="button" aria-label="Smaller comment text" title="Smaller comment text">A−</button><button class="btn cbsz" id="popFontUp" type="button" aria-label="Larger comment text" title="Larger comment text">A+</button><button class="btn rnd" id="popCancel" type="button" aria-label="Cancel" title="Cancel (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="lb">Cancel</span></button><button class="btn primary rnd" id="popGo" type="button" aria-label="Send" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Send</span></button></div>
 </div>
 <div class="pop" id="qPop" hidden role="dialog" aria-label="Notes waiting to send">
   <ul id="qList"></ul>
@@ -232,17 +236,18 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
   <div class="look" role="group" aria-label="Look and behavior">
     <section class="ks" aria-labelledby="khText"><h4 id="khText">Text</h4>
       <div class="kr"><span class="agl">Text size</span><div class="num" role="group" aria-label="Text size in pixels"><input class="pti" id="lookPt" type="number" min="10" max="24" step="1" inputmode="numeric" aria-label="Text size in pixels" autocomplete="off"><span class="un">px</span><span class="ar"><button class="stp" id="lookPtUp" type="button" aria-label="Larger text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button><button class="stp" id="lookPtDn" type="button" aria-label="Smaller text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span></div></div>
+      <div class="kr"><span class="agl">Comment box text</span><div class="num" role="group" aria-label="Comment box text size in pixels"><input class="pti" id="cbPt" type="number" min="12" max="28" step="1" inputmode="numeric" aria-label="Comment box text size in pixels" autocomplete="off"><span class="un">px</span><span class="ar"><button class="stp" id="cbPtUp" type="button" aria-label="Larger comment box text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button><button class="stp" id="cbPtDn" type="button" aria-label="Smaller comment box text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span></div></div>
     </section>
     <section class="ks" aria-labelledby="khButtons"><h4 id="khButtons">Buttons</h4>
-      <div class="kr"><span class="agl">Style</span><div class="seg" role="group" aria-label="Button style" id="lookStyle"></div></div>
       <div class="kr"><span class="agl">Size</span><div class="sl"><input type="range" id="kbSize" min="80" max="140" step="5" aria-label="Button size" autocomplete="off"><output id="kbSizeV" for="kbSize">100%</output></div></div>
       <div class="kr"><span class="agl">Roundness</span><div class="sl"><input type="range" id="kRound" min="0" max="100" step="5" aria-label="Corner roundness, 0 is square, 100 is a full pill" autocomplete="off"><output id="kRoundV" for="kRound">100</output></div></div>
       <label class="tg"><input type="checkbox" role="switch" id="lblChk" aria-label="Word labels on buttons" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Word labels</span><span class="tv" aria-hidden="true"></span></label>
+      <label class="tg"><input type="checkbox" role="switch" id="kOutline" aria-label="Button outlines" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Button outlines</span><span class="tv" aria-hidden="true"></span></label>
       <label class="tg"><input type="checkbox" role="switch" id="kShadow" aria-label="Shadows" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Shadows</span><span class="tv" aria-hidden="true"></span></label>
     </section>
     <section class="ks" aria-labelledby="khColor"><h4 id="khColor">Color</h4>
       <div class="kr"><span class="agl">Theme</span><div class="seg" role="group" aria-label="Theme" id="lookTheme"></div></div>
-      <div class="kr"><span class="agl">AI agent</span><div class="seg" role="group" aria-label="AI agent" id="lookAgent"></div></div>
+      <div class="kr"><span class="agl">AI agent</span><div class="agdd"><button class="agbtn" id="agBtn" type="button" aria-haspopup="true" aria-expanded="false"></button><div class="agmenu" id="agMenu" role="group" aria-label="AI agent" hidden></div></div></div>
     </section>
     <section class="ks" aria-labelledby="khLayout"><h4 id="khLayout">Layout</h4>
       <div class="kr"><span class="agl">Spacing</span><div class="sl"><input type="range" id="kSpace" min="50" max="150" step="5" aria-label="Spacing between bar buttons" autocomplete="off"><output id="kSpaceV" for="kSpace">100%</output></div></div>
@@ -250,7 +255,6 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
     </section>
     <section class="ks" aria-labelledby="khBehavior"><h4 id="khBehavior">Behavior</h4>
       <label class="tg"><input type="checkbox" role="switch" id="kMotion" aria-label="Motion and animations" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Motion</span><span class="tv" aria-hidden="true"></span></label>
-      <label class="tg"><input type="checkbox" role="switch" id="kOutline" aria-label="High contrast outlines" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Outlines</span><span class="tv" aria-hidden="true"></span></label>
     </section>
     <button class="linkbtn" id="lookReset" type="button">Reset look</button>
   </div>
@@ -258,6 +262,8 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 <div class="pop" id="reqPop" hidden role="dialog" aria-label="Requests">
   <ul id="reqList"></ul>
   <p class="err" id="reqErr"></p>
+  <p id="reqRes" role="status"></p>
+  <div class="row" id="reqAct"><button class="btn" id="reqClear" type="button">Clear finished</button><button class="btn" id="reqCancel" type="button">Cancel waiting</button><button class="btn" id="reqSure" type="button" hidden>Yes, cancel them</button><button class="btn" id="reqNo" type="button" hidden>No</button><button class="linkbtn" id="reqShow" type="button" hidden>Show cleared</button></div>
 </div>
 <div class="pop" id="wnCard" hidden role="dialog" aria-label="What's new from the worker">
   <h3>What's new from the worker</h3>
@@ -812,6 +818,7 @@ function paintAgentText() { // words that name the worker follow the AI setting;
 function paintMark() {
   const a = agentOf(); $("pointBtn").querySelector(".ic").innerHTML = MARKS[a]; $("pointBtn").dataset.agent = a;
   for (const b of document.querySelectorAll("[data-ag]")) b.setAttribute("aria-pressed", String(b.dataset.ag === a));
+  const nm = AGENTS.find((x) => x[0] === a)[1]; $("agBtn").replaceChildren(); $("agBtn").insertAdjacentHTML("afterbegin", `<svg class="lg" viewBox="0 0 24 24" aria-hidden="true">${MARKS[a]}</svg><svg class="ca" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`); $("agBtn").title = $("agBtn").ariaLabel = "AI agent: " + nm;
   paintAgentText();
 }
 window.__review.agent = agentOf;
@@ -1041,23 +1048,40 @@ function mark(status) {
   const [shape, word, tone] = /^DONE/i.test(status) ? ["✔", "DONE", "good"] : /^WORKING/i.test(status) ? ["◐", "WORKING", "good"] : /^(NEEDS|BLOCKED)/i.test(status) ? ["◆", "NEEDS YOU", "bad"] : /^FAIL/i.test(status) ? ["✖", "FAILED", "bad"] : ["○", "WAITING", ""];
   return el("span", "mark " + tone, shape + " " + word);
 }
+// Clear finished hides DONE, FAILED and DROPPED rows from this list only (kept in this browser); changes.md is never touched. Cancel waiting asks once, then drops the notes that are not sent or collected.
+let reqRows = [], reqHide = new Set((load("req-hidden", []) || []).map(String));
+const reqDone = (st) => /^(DONE|FAIL|DROPPED)/i.test(st), plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function renderReq() {
+  const rows = reqRows.filter((r) => !reqHide.has(r.n));
+  $("reqList").replaceChildren(...(rows.length ? rows.slice().reverse().map((r) => { const li = el("li"); li.append(el("span", "n", r.n), el("span", "tx", r.text), mark(r.status)); li.title = `${r.n}. ${r.text} (${r.status})`; return li; }) : [el("li", "muted", reqRows.length ? "No requests to show. Finished ones are cleared." : "No requests yet.")]));
+  $("reqShow").hidden = !reqHide.size || !$("reqSure").hidden;
+}
 async function showRequests() {
   $("reqErr").textContent = ""; $("reqList").replaceChildren(el("li", "muted", "◐ Reading…"));
   try {
     await connect();
-    const md = await D.fs.readFile(abs(SITE.dir) + "/changes.md", "utf8").catch(() => "");
-    const rows = parseLedger(md);
-    $("reqList").replaceChildren(...(rows.length ? rows.slice().reverse().map((r) => { const li = el("li"); li.append(el("span", "n", r.n), el("span", "tx", r.text), mark(r.status)); li.title = `${r.n}. ${r.text} (${r.status})`; return li; }) : [el("li", "muted", "No requests yet.")]));
+    reqRows = parseLedger(await D.fs.readFile(abs(SITE.dir) + "/changes.md", "utf8").catch(() => ""));
+    renderReq();
   } catch (e) { $("reqList").replaceChildren(); $("reqErr").textContent = "✖ " + String(e.message || e); }
 }
+const cancellable = () => queue.filter((x) => !isCollected(x));
+const reqAsk = (on) => { $("reqSure").hidden = $("reqNo").hidden = !on; $("reqClear").hidden = $("reqCancel").hidden = on; $("reqShow").hidden = !reqHide.size || on; };
+$("reqClear").onclick = () => {
+  const f = reqRows.filter((r) => reqDone(r.status) && !reqHide.has(r.n)); f.forEach((r) => reqHide.add(r.n)); save("req-hidden", [...reqHide]); renderReq();
+  $("reqRes").textContent = f.length ? `✔ Cleared ${plural(f.length, "finished request")} from this list. changes.md is unchanged.` : "◐ Nothing finished to clear.";
+};
+$("reqShow").onclick = () => { const n = reqHide.size; reqHide.clear(); save("req-hidden", []); renderReq(); $("reqRes").textContent = `✔ Showing ${plural(n, "cleared request")} again.`; };
+$("reqCancel").onclick = () => { const n = cancellable().length; if (!n) { $("reqRes").textContent = "◐ No waiting notes to cancel."; return; } $("reqRes").textContent = `Cancel ${plural(n, "waiting note")}? They will never be sent.`; reqAsk(true); $("reqNo").focus(); };
+$("reqNo").onclick = () => { reqAsk(false); $("reqRes").textContent = "◐ Nothing cancelled."; $("reqCancel").focus(); };
+$("reqSure").onclick = () => { const n = cancellable().length; queue = queue.filter(isCollected); if (!queue.length) { held = false; needClick = false; } $("qErr").textContent = ""; saveQueue(); reqAsk(false); $("reqRes").textContent = `✔ Cancelled ${plural(n, "waiting note")}. They will not be sent.`; $("reqCancel").focus(); };
 
 // ---- Kit feedback (0.6): notes about this tool itself ------------------------------
 // Tool mode points at the kit's own parts in this page (never the framed site). Tool notes have their own list,
 // never go to the site worker, and never change the kit. Copy for Claude gives them as text; with full access they also join kit-notes.md.
-const KIT_VERSION = "0.15.1";
+const KIT_VERSION = "0.16.0";
 const KIT = { pointBtn: "Point button", toolBtn: "Tool note button", tChip: "Tool notes button", qSend: "Notes chip", askBtn: "Questions button", reqBtn: "Requests button", gearBtn: "Settings button", page: "Page menu",
   pop: "Comment box", popText: "Comment field", popGo: "Send button", popCancel: "Cancel button", qPop: "Notes popover", qNow: "Send now button", qCopy: "Copy all button", qClear: "Delete all button",
-  gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", tIssueCopy: "Copy as issue button", tCopy: "Copy for Claude button", tClear: "Clear button" };
+  gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", reqClear: "Clear finished button", reqCancel: "Cancel waiting button", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", agBtn: "AI agent menu button", popFontDn: "Smaller comment text button", popFontUp: "Larger comment text button", tIssueCopy: "Copy as issue button", tCopy: "Copy for Claude button", tClear: "Clear button" };
 let toolMode = false, tools = load("tools", []); tools = Array.isArray(tools) ? tools.filter((x) => x && typeof x.text === "string") : [];
 const CTL = "button, input, select, textarea, label, h3, h4, .agl"; // the controls a tool note can name inside a popover
 function ctlName(c) { // a plain name for one control: its label, then what kind it is
@@ -1214,27 +1238,27 @@ $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.bod
 const LOOK_SIZES = [["s", "Small", 13], ["m", "Medium", 15], ["l", "Large", 18], ["xl", "Extra large", 21]]; // a size key names a number (px); the head script and the saved look use the key
 const LOOK_THEMES = [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]];
 const themeOf = (t) => (t === "dark" || t === "auto" ? t : "light"); // an older saved color theme (blue, teal, graphite, high contrast) is Light
-const LOOK_STYLES = [["soft", "Soft pill"], ["outline", "Outline"], ["filled", "Filled"], ["square", "Square"]]; // an older saved "ghost" is now the plain soft look
+const CB_MIN = 12, CB_MAX = 28, clampCb = (n) => Math.min(CB_MAX, Math.max(CB_MIN, Math.round(n))); // the comment box text size, px
 const LOOK_RANGE = { kb: [80, 140], round: [0, 100], kd: [50, 150], kp: [50, 200] }; // button size %, roundness, spacing %, bar height %
 const PT_MIN = 10, PT_MAX = 24, clampPt = (n) => Math.min(PT_MAX, Math.max(PT_MIN, Math.round(n))), inR = (k, v) => Math.min(LOOK_RANGE[k][1], Math.max(LOOK_RANGE[k][0], Math.round(Number(v))));
-const LOOK_DEF = { size: "s", pt: 13, theme: "light", style: "soft", kb: 100, round: null, kd: 100, kp: 100, shadow: true, motion: true, outline: false };
-let look = { ...LOOK_DEF }; // no saved choice = Small, Light, Soft pill
+const LOOK_DEF = { size: "s", pt: 13, theme: "light", cb: null, kb: 100, round: null, kd: 100, kp: 100, shadow: true, motion: true, outline: false };
+let look = { ...LOOK_DEF }; // no saved choice = Small, Light, no button outlines
 try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt)) && l.pt !== null && l.pt !== "") look.pt = clampPt(Number(l.pt)); else if (pr) look.pt = pr[2]; look.theme = themeOf(l.theme);
-  if (LOOK_STYLES.some((x) => x[0] === l.style)) look.style = l.style; // an older saved look has none of the new keys: they keep their defaults
+  if (l.cb != null && l.cb !== "" && Number.isFinite(Number(l.cb))) look.cb = clampCb(Number(l.cb)); // an older saved look has none of the new keys: they keep their defaults
   for (const k of Object.keys(LOOK_RANGE)) if (l[k] != null && l[k] !== "" && Number.isFinite(Number(l[k]))) look[k] = inR(k, l[k]);
-  look.shadow = l.shadow !== false; look.motion = l.motion !== false; look.outline = l.outline === true; } catch {}
+  look.shadow = l.shadow !== false; look.motion = l.motion !== false; look.outline = l.outline === true || l.style === "outline"; } catch {} // an older Outline style or high contrast outlines is Button outlines On
 function applyLook() {
   look.pt = clampPt(look.pt); look.size = LOOK_SIZES.find((x) => x[2] === look.pt)?.[0] || "c";
   const r = document.documentElement, S = r.style;
   S.setProperty("--ks", String(look.pt / 15)); r.dataset.ks = look.size; r.dataset.kt = look.theme;
-  r.dataset.kb = look.style; r.dataset.kh = look.shadow ? "1" : "0"; r.dataset.km = look.motion ? "1" : "0"; r.dataset.ko = look.outline ? "1" : "0";
+  r.dataset.kh = look.shadow ? "1" : "0"; r.dataset.km = look.motion ? "1" : "0"; r.dataset.ko = look.outline ? "1" : "0";
   S.setProperty("--kb", String(look.kb / 100)); S.setProperty("--kd", String(look.kd / 100)); S.setProperty("--kp", String(look.kp / 100));
   if (look.round == null) S.removeProperty("--kr"); else S.setProperty("--kr", look.round >= 100 ? "999px" : look.round * 0.25 + "px");
+  if (look.cb == null) S.removeProperty("--kcb"); else S.setProperty("--kcb", look.cb + "px");
   try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}
-  $("lookPt").value = String(look.pt);
+  $("lookPt").value = String(look.pt); $("cbPt").value = String(look.cb ?? Math.round(parseFloat(getComputedStyle($("popText")).fontSize)));
   for (const b of document.querySelectorAll("[data-lt]")) b.setAttribute("aria-pressed", String(b.dataset.lt === look.theme));
-  for (const b of document.querySelectorAll("[data-lb]")) b.setAttribute("aria-pressed", String(b.dataset.lb === look.style));
-  const rd = look.round == null ? (look.style === "square" ? 0 : 100) : look.round;
+  const rd = look.round == null ? 100 : look.round;
   for (const [id, v, u] of [["kbSize", look.kb, "%"], ["kRound", rd, ""], ["kSpace", look.kd, "%"], ["kBar", look.kp, "%"]]) { $(id).value = String(v); $(id + "V").textContent = v + u; }
   for (const e of document.querySelectorAll(".look input[type=range]")) e.style.setProperty("--p", ((e.value - e.min) / (e.max - e.min)) * 100 + "%"); // the filled part of each slider
   for (const [id, v] of [["kShadow", look.shadow], ["kMotion", look.motion], ["kOutline", look.outline]]) $(id).checked = v;
@@ -1249,15 +1273,19 @@ function lookDoc() { // the pins in the page copy follow the look
   r.style.setProperty("--rv-s", cs.getPropertyValue("--ks")); r.style.setProperty("--rv-b", cs.getPropertyValue("--pc-blue")); r.style.setProperty("--rv-on", cs.getPropertyValue("--on"));
 }
 function segBtn(host, attr, k, name, on) { const b = document.createElement("button"); b.type = "button"; b.dataset[attr] = k; b.append(el("span", null, name)); host.append(b); b.onclick = on; return b; }
-for (const [k, name] of LOOK_STYLES) segBtn($("lookStyle"), "lb", k, name, () => { look.style = k; look.round = null; applyLook(); }); // a new style shows its own corners: the roundness slider starts over
 for (const [k, name] of LOOK_THEMES) segBtn($("lookTheme"), "lt", k, name, () => { look.theme = k; applyLook(); });
+const cbNow = () => look.cb ?? Math.round(parseFloat(getComputedStyle($("popText")).fontSize));
+$("cbPtDn").onclick = $("popFontDn").onclick = () => { look.cb = clampCb(cbNow() - 1); applyLook(); }; $("cbPtUp").onclick = $("popFontUp").onclick = () => { look.cb = clampCb(cbNow() + 1); applyLook(); };
+$("cbPt").onchange = () => { const n = Number($("cbPt").value); if ($("cbPt").value.trim() !== "" && Number.isFinite(n)) look.cb = clampCb(n); applyLook(); };
 $("lookPtDn").onclick = () => { look.pt -= 1; applyLook(); }; $("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };
 $("lookPt").onchange = () => { const n = Number($("lookPt").value); if ($("lookPt").value.trim() !== "" && Number.isFinite(n)) look.pt = n; applyLook(); }; // a typed value is clamped; an empty or bad one goes back to the old number
 for (const [id, k] of [["kbSize", "kb"], ["kRound", "round"], ["kSpace", "kd"], ["kBar", "kp"]]) $(id).oninput = () => { look[k] = inR(k, $(id).value); applyLook(); };
 for (const [id, k] of [["kShadow", "shadow"], ["kMotion", "motion"], ["kOutline", "outline"]]) $(id).onchange = () => { look[k] = $(id).checked; applyLook(); };
-$("lookReset").onclick = () => { look = { ...LOOK_DEF }; $("lblChk").checked = false; $("lblChk").onchange(); applyLook(); }; // back to Small, Light, Soft pill, every control at its start
+$("lookReset").onclick = () => { look = { ...LOOK_DEF }; $("lblChk").checked = false; $("lblChk").onchange(); applyLook(); }; // back to Small, Light, every control at its start
 applyLook();
-for (const [k, name] of AGENTS) { const b = segBtn($("lookAgent"), "ag", k, name, () => setAgent(k)); b.insertAdjacentHTML("afterbegin", `<svg class="lg" viewBox="0 0 24 24" aria-hidden="true">${MARKS[k]}</svg>`); } // the chosen agent shows its own mark, in its own color
+for (const [k, name] of AGENTS) { const b = segBtn($("agMenu"), "ag", k, name, () => { setAgent(k); agOpen(false); }); b.insertAdjacentHTML("afterbegin", `<svg class="lg" viewBox="0 0 24 24" aria-hidden="true">${MARKS[k]}</svg>`); } // each item: the agent's own mark and its name
+function agOpen(on) { $("agMenu").hidden = !on; $("agBtn").setAttribute("aria-expanded", String(on)); }
+$("agBtn").onclick = () => agOpen($("agMenu").hidden);
 paintMark();
 $("gearBtn").onclick = () => { const on = $("gearPop").hidden; show($("gearPop"), on, $("gearBtn")); if (on) focusIn($("gearPop")); };
 const reqCount = async () => { if (!D?.fs || !ready) return; const st = await ledgerStat().catch(() => null); if (!st) return; $("reqBadge").hidden = !st.open; $("reqBadge").textContent = String(st.open); $("reqBtn").title = $("reqBtn").ariaLabel = st.open ? `Requests: ${st.open} open` : "Requests"; };
@@ -1287,7 +1315,7 @@ $("qCopy").onclick = () => {
   const t = queueText(queue);
   navigator.clipboard.writeText(t).then(() => toast(`✔ Copied. Paste it to ${agm()}.`)).catch(() => { $("qErr").textContent = "Copy did not work here. Select the list and copy it."; });
 };
-$("reqBtn").onclick = () => { const on = $("reqPop").hidden; show($("reqPop"), on, $("reqBtn")); if (on) { showRequests(); focusIn($("reqPop")); } };
+$("reqBtn").onclick = () => { const on = $("reqPop").hidden; show($("reqPop"), on, $("reqBtn")); if (on) { reqAsk(false); $("reqRes").textContent = ""; showRequests(); focusIn($("reqPop")); } };
 $("askBtn").onclick = () => { const on = $("askPanel").hidden; show($("askPanel"), on); if (on) focusIn($("askPanel")); };
 $("askX").onclick = () => { shut($("askPanel")); syncAria(); };
 addEventListener("keydown", (ev) => { if (ev.key === "Escape") escapeAll(); });
@@ -1298,5 +1326,5 @@ go(load("page", ""));
   D = d;
   if (D?.fs && D.permissions && (await D.permissions.state().catch(() => ({})))["full-access"] === "granted") connect().catch(() => {});
 }).catch(() => {});
-Object.assign(window.__review, { go, selOf, queue: () => queue, sent: () => sent, gitNote, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll, tools: () => tools, KIT_DIR });
+Object.assign(window.__review, { go, selOf, queue: () => queue, sent: () => sent, gitNote, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll, tools: () => tools, KIT_DIR, look: () => look });
 </script>
