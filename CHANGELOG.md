@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0 (2026-12-08)
+- **A new look, picked by the owner from three researched directions.** The research note is in the local library (button design: Apple, Material 3, Radix, Linear, Figma).
+  - The bar is one thin surface with hairline dividers. Its buttons are borderless icons from one icon family. A selected button shows a soft tint and a dot under the icon.
+  - Settings is a dense inspector: names in the left column, controls in the right. Text size is one number field with steppers.
+  - Requests is one line per request, with ✔ DONE, ◐ WORKING, ◆ NEEDS YOU, ✖ FAILED, or ○ WAITING.
+- **Color.** The five color themes are gone. The theme is Light, Dark, or Auto, with real dark colors. Blue is the one accent. The connected agent's brand color shows only on its own mark. An old saved theme loads as Light or Dark.
+
 ## 0.14.1 (2026-12-08)
 - **Tool note box on top.** With Settings (or any popover) open, the tool note box used to open behind it. Now the comment box is the top layer, and it opens beside an open popover when there is room, so it never hides its own part. It stays inside the window at 833 px and at 390 px wide.
 - **Point at one control in a popover.** In tool mode, a popover was one big part. Now the smallest control under the pointer is the part, with a plain name: "Button style: Outline", "Shadows switch", "Text size slider", "Smaller text button", a section heading. A tool-mode click or press does nothing to the control: the popover stays open, and no style, switch, or slider changes.
