@@ -13,7 +13,7 @@ export const QUICK_NAMES = {
 export function quickSteps(check, c) {
   const ns = c.ns, $ = (id) => `document.getElementById("${id}")`;
   const good = `JSON.stringify({ notes: [{ n: 1, size: "large" }, { n: 2, size: "small" }, { n: 3, size: "small" }], groups: [[2], [1, 3]] })`;
-  const scen = `window.__scen = async (ans) => { __haiku = ans; __bg.length = 0; __sizeAsks.length = 0; __runs.length = 0; const q = ${c.q}; for (let i = 1; i <= 3; i++) q.push({ text: "Change " + i, where: '/ · <h2#p' + i + '> "Part ' + i + '"', pins: [], sels: [], size: null, at: "" }); await ${c.sendNow}; return { asks: __sizeAsks.length, bg: __bg.length, brief: __bg[0] || "", runs: __runs.slice() }; }`;
+  const scen = `window.__scen = async (ans) => { __haiku = ans; __bg.length = 0; __sizeAsks.length = 0; __runs.length = 0; const q = ${c.q}; for (let i = 1; i <= 3; i++) q.push({ uid: "00000000-0000-4000-8000-00000000000" + i, text: "Change " + i, where: '/ · <h2#p' + i + '> "Part ' + i + '"', pins: [], sels: [], size: null, at: "" }); await ${c.sendNow}; return { asks: __sizeAsks.length, bg: __bg.length, brief: __bg[0] || "", runs: __runs.slice() }; }`;
   const run = (v, ans) => `eval=(async () => { window.${v} = await __scen(${ans}); return "ok"; })()`;
   const plain = (v) => `(r => r.bg === 1 && !r.brief.includes("Group") && !r.brief.includes("(large)") && !r.brief.includes("(small)") && r.brief.includes("Change 1") && r.brief.includes("Change 2") && r.brief.includes("Change 3"))(window.${v})`;
   const steps = [
@@ -21,7 +21,7 @@ export function quickSteps(check, c) {
     `eval=(${scen}, "ok")`,
     run("__r1", good),
     check(QUICK_NAMES.one, `__r1.asks === 1 && __r1.bg === 1`),
-    check(QUICK_NAMES.group, `(r => { const b = r.brief, a = b.indexOf("Group A (large): notes 1 and 3 belong together; make one change."), g = b.indexOf("Group B: note 2."); return a > 0 && g > a && b.indexOf("1. (large) Pointed at:") > a && b.indexOf("1. (large) Pointed at:") < g && b.indexOf("2. (small)") > g && b.includes("ask the person one question") && b.includes("large groups first"); })(__r1)`),
+    check(QUICK_NAMES.group, `(r => { const U = (i) => "00000000-0000-4000-8000-00000000000" + i, b = r.brief, a = b.indexOf("Group A (large): notes " + U(1) + " and " + U(3) + " belong together; make one change."), g = b.indexOf("Group B: note " + U(2) + "."), l = b.indexOf("Note " + U(1) + ": (large) Pointed at:"); return a > 0 && g > a && l > a && l < g && b.indexOf("Note " + U(2) + ": (small)") > g && b.includes("ask the person one question") && b.includes("large groups first") && b.includes("Ledger rule"); })(__r1)`),
     run("__r2", `"Sorry, I cannot do that."`),
     run("__r3", `JSON.stringify({ notes: [{ n: 1, size: "large" }, { n: 2, size: "small" }], groups: [[1], [2]] })`),
     run("__r4", `JSON.stringify({ notes: [{ n: 1, size: "large" }, { n: 2, size: "small" }, { n: 3, size: "small" }], groups: [[1, 2], [2, 3]] })`),

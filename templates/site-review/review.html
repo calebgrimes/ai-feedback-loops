@@ -68,6 +68,7 @@ main{position:relative;flex:1;min-height:0}
 .pop li{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:6px}
 .pop li > span{min-width:0;flex:1;overflow-wrap:anywhere}
 .pop li textarea{min-height:60px;width:100%;box-sizing:border-box}
+.pickup{font:500 calc(12px*var(--ks)) var(--mono);margin:0 0 6px}.pickup.good{color:var(--good)}.pickup.bad{color:var(--bad)}
 .qsz{display:block;font:500 calc(12px*var(--ks)) var(--mono);color:var(--muted)}
 .qacts{display:flex;gap:6px;flex:none}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;white-space:nowrap}
@@ -216,11 +217,12 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){width:auto;asp
 
 <div class="pop pcbox" id="pop" hidden role="dialog" aria-label="Comment">
   <div class="hd"><span id="popLead">Comment on</span> <b id="popWhat"></b></div>
-  <textarea id="popText" rows="1" aria-label="Your comment" placeholder="What should change? (⌘↩ to send)"></textarea>
+  <textarea id="popText" rows="1" maxlength="4000" aria-label="Your comment" placeholder="What should change? (⌘↩ to send)"></textarea>
   <p class="err" id="popErr"></p>
   <div class="row"><button class="btn rnd" id="popCancel" type="button" aria-label="Cancel" title="Cancel (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="lb">Cancel</span></button><button class="btn primary rnd" id="popGo" type="button" aria-label="Send" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Send</span></button></div>
 </div>
 <div class="pop" id="qPop" hidden role="dialog" aria-label="Notes waiting to send">
+  <p class="pickup" id="pickup" role="status" hidden></p>
   <ul id="qList"></ul>
   <p class="err" id="qErr"></p>
   <div class="row"><button class="btn" id="qCopy" type="button">Copy all</button><button class="btn" id="qClear" type="button">Delete all</button><button class="btn primary" id="qNow" type="button">Send now</button></div>
@@ -612,19 +614,22 @@ function drawPins() {
   sent.filter((x) => !x.done).forEach((x) => paint(x, x.no, true));
   queue.forEach((q) => paint(q, q.no, false));
 }
-// Notes that were sent wait here (saved) until the change is DONE: changes.md shows more DONE rows than at the send and no open row.
-// shortcut: a batch is matched to the ledger by counting, not by id (the worker briefs have no note id); upgrade if the brief gets a note id per row.
+// Notes that were sent wait here (saved) until THEIR row in changes.md says DONE. The row is found by the note id in its # column (the brief gives each note its id).
+// A row with no id marks no note. A note saved by an older kit has no uid: its id is its number, and it has no stale-row guard (pre is empty).
 // A saved note may come from an older kit or be damaged: keep what is usable, and give every note ONE number for its life.
 const cleanNote = (x) => x && typeof x.text === "string" ? { ...x, where: x.where == null ? "" : String(x.where), page: typeof x.page === "string" ? x.page : "",
   sels: Array.isArray(x.sels) ? x.sels.filter((c) => typeof c === "string") : [], pins: Array.isArray(x.pins) ? x.pins.filter((a) => Array.isArray(a) && isFinite(a[0]) && isFinite(a[1])) : x.x != null && isFinite(x.x) && isFinite(x.y) ? [[x.x, x.y]] : [],
-  b: Number(x.b) || 0, done0: Number.isFinite(x.done0) ? x.done0 : 1e9 } : null;
+  b: Number(x.b) || 0, pre: Array.isArray(x.pre) ? x.pre.map(String) : [], ...(typeof x.uid === "string" && x.uid ? { uid: x.uid } : {}) } : null;
+const nid = (x) => x.uid || String(x.no); // the note id: a UUID for a new note, the number for a note from an older kit
 let sent = load("sent", []); sent = Array.isArray(sent) ? sent.map(cleanNote).filter(Boolean) : [];
 // The number is the note id in notes.json and collected.json, so a number is never used twice, even after its note is gone (seq).
 const nextNo = () => { const n = Math.max(Number(load("seq", 0)) || 0, ...sent.map((x) => x.no || 0), ...queue.map((x) => x.no || 0)) + 1; return n; }; // the pick pin shows it before the note exists; the note saves it as seq
 function numberAll() { const seen = new Set(); for (const x of [...sent, ...queue]) { if (!Number.isInteger(x.no) || x.no < 1 || seen.has(x.no)) x.no = Math.max(0, ...seen, ...sent.map((y) => y.no || 0), ...queue.map((y) => y.no || 0)) + 1; seen.add(x.no); } }
+const ROWID = /^\S{1,80}$/; let lastRows = new Set();
 async function ledgerStat() {
   const rows = parseLedger(await D.fs.readFile(abs(SITE.dir) + "/changes.md", "utf8").catch(() => ""));
-  return { done: rows.filter((r) => /^DONE/i.test(r.status)).length, open: rows.filter((r) => !/^(DONE|FAIL|DROPPED)/i.test(r.status)).length };
+  lastRows = new Set(rows.filter((r) => ROWID.test(r.n)).map((r) => r.n)); // rows that carry an id: a note with a row was picked up
+  return { ids: rows.filter((r) => /^DONE/i.test(r.status) && ROWID.test(r.n)).map((r) => r.n), open: rows.filter((r) => !/^(DONE|FAIL|DROPPED)/i.test(r.status)).length };
 }
 // The DONE stamp lands on the changed part (2.2 to 1 in 0.3 s), then the marks fade. A note on another page lands when that page shows.
 function landPending() {
@@ -649,11 +654,33 @@ async function sentTick() {
   sentBusy = true;
   try {
     const st = await ledgerStat();
-    sent.forEach((x) => { if (!x.done && st.done > x.done0 && st.open === 0) x.done = true; });
+    sent.forEach((x) => { if (!x.done && st.ids.includes(nid(x)) && !x.pre.includes(nid(x))) x.done = true; }); // by id, never by count
     save("sent", sent); landPending();
   } catch {} finally { sentBusy = false; }
 }
 setInterval(sentTick, 1000);
+// ---- Last pickup (kit 0.18): the real signal is .kit/pickup.json. The MCP server writes it ({at, ok, error}) on EVERY collect_notes call, so it shows when the worker last really asked for notes, also when it found none.
+// A sent note the worker has not collected, with no ledger row of its own, is waiting. Waiting 3 minutes with no pickup since: ◐ Delayed. A failed pickup: ✖ Pickup failed, until a newer good pickup replaces it.
+let pk = null; const PICK_LATE = 180000;
+function pickupView(now = Date.now()) {
+  if (pk && !pk.ok) return { text: "✖ Pickup failed", bad: true };
+  const wait = waiting().filter((x) => !isCollected(x) && !lastRows.has(nid(x))), ref = Math.max(pk ? pk.at : 0, ...wait.map((x) => x.b));
+  if (wait.length && now - ref > PICK_LATE) return { text: pk ? `◐ Delayed — last pickup ${Math.max(1, Math.round((now - pk.at) / 60000))} min ago` : "◐ Delayed — no pickup yet", bad: true };
+  if (pk) { const s = Math.max(0, Math.round((now - pk.at) / 1000)); return { text: `✔ Picked up ${s < 60 ? s + " s" : Math.round(s / 60) + " min"} ago` }; }
+  return null;
+}
+function paintPickup() {
+  const v = pickupView(), p = $("pickup"), show = !!v && (sent.length || queue.length) > 0;
+  if (p.hidden === show) p.hidden = !show;
+  if (show && (p.textContent !== v.text || p.classList.contains("bad") !== !!v.bad)) { p.textContent = v.text; p.className = "pickup " + (v.bad ? "bad" : "good"); }
+}
+async function pickupTick() {
+  let r; try { r = JSON.parse(await D.fs.readFile(kitFile("pickup.json"), "utf8")); } catch { return; } // no file yet: nothing to show
+  const at = Date.parse(r?.at);
+  if (!Number.isFinite(at) || typeof r.ok !== "boolean" || (pk && at < pk.at)) return; // an older record never replaces a newer one, so healthy never follows an error until a new good check
+  pk = { at, ok: r.ok }; paintChip();
+}
+setInterval(() => { if (ready && D?.fs) pickupTick(); }, 1000);
 
 // ---- notes.json and collected.json (kit 0.10) ---------------------------------------------------------------
 // With full access the page writes <site folder>/.kit/notes.json on every change of the lists, so the MCP server's collect_notes can PULL them.
@@ -666,7 +693,7 @@ function protoNote(x, status) {
   const sid = surfaceId(), vw = Math.max(1, $("view").clientWidth), vh = Math.max(1, $("view").clientHeight);
   const parts = (x.parts?.length ? x.parts : [{ id: ((x.page || "") + " " + (x.sels?.[0] || "page")).slice(0, 200), name: "The page", kind: "page", location: "/" + (x.page || ""), selector: x.sels?.[0] || "body", // an older note has no box
     box: { x: 0, y: 0, w: 0, h: 0, unit: "css-px", viewport: { w: vw, h: vh } } }]).slice(0, 30).map((p) => ({ ...p, surface: sid }));
-  const n = { id: String(x.no), text: String(x.text).slice(0, 4000), parts, created: ISO.test(x.at) ? x.at : new Date(x.b || Date.now()).toISOString(), channel: "work", status };
+  const n = { id: nid(x), text: String(x.text).slice(0, 4000), parts, created: ISO.test(x.at) ? x.at : new Date(x.b || Date.now()).toISOString(), channel: "work", status };
   if (x.size === "small" || x.size === "large") n.size = x.size;
   return n;
 }
@@ -698,14 +725,14 @@ async function wnTick() {
 }
 $("wnOk").onclick = () => { wnShown = []; $("wnCard").hidden = true; };
 let collected = new Set(), collectedKey = "";
-const isCollected = (x) => collected.has(String(x.no));
+const isCollected = (x) => collected.has(nid(x));
 async function collectTick() {
   if (!ready || !D?.fs) return;
   let ids; try { ids = JSON.parse(await D.fs.readFile(kitFile("collected.json"), "utf8")).ids; } catch { return; }
   if (!Array.isArray(ids)) return;
   collected = new Set(ids.map(String));
   const mv = queue.filter(isCollected); // the worker already has these: they are with the worker, and the page's own push skips them
-  if (mv.length) { const st = await ledgerStat().catch(() => ({ done: 0 })), b = Date.now(); sent.push(...mv.map((x) => ({ ...x, b, done0: st.done }))); save("sent", sent); queue = queue.filter((x) => !mv.includes(x)); saveQueue(); }
+  if (mv.length) { const st = await ledgerStat().catch(() => ({ ids: [] })), b = Date.now(); sent.push(...mv.map((x) => ({ ...x, b, pre: st.ids }))); save("sent", sent); queue = queue.filter((x) => !mv.includes(x)); saveQueue(); }
   const k = [...collected].join(); if (k !== collectedKey) { collectedKey = k; renderQueue(); }
 }
 // ---- the waiting notes ------------------------------------------------------------
@@ -717,17 +744,18 @@ let queue = load("queue", []); queue = Array.isArray(queue) ? queue.map(cleanNot
 numberAll();
 let due = 0, sending = false, held = false, needClick = false;
 function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note or group marked (large) is a large change. Before you build it, ask the person one question in the page (ask.py, with --point) that names your plan, and wait for the answer." : ""; }
-const noteLine = (x, n) => `${n}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`;
+const LEDGER_RULE = "\n\nLedger rule: each note above has an id after the word Note. In changes.md, write that id, exactly as given, in the # column of the note's row. The page marks a note done only when the row with its id says DONE. A row with no id marks no note."; // the one place that tells the worker how the page finds its row
+const noteLine = (x) => `Note ${nid(x)}: ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`;
 function queueText(q, plan) { // plan (from the quick step) groups the notes; with no plan the list goes as it is, large first
   const head = `Batch of ${q.length} change request${q.length > 1 ? "s" : ""} for ${SITE.name}`;
   if (!plan) {
     const list = q.slice().sort((a, b) => (b.size === "large") - (a.size === "large"));
-    return `${head}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n` + list.map((x, i) => noteLine(x, i + 1)).join("\n\n") + largeRule(list);
+    return `${head}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n` + list.map(noteLine).join("\n\n") + largeRule(list) + LEDGER_RULE;
   }
-  const big = (g) => g.some((n) => q[n - 1].size === "large");
+  const big = (g) => g.some((n) => q[n - 1].size === "large"), idOf = (n) => nid(q[n - 1]);
   const gs = plan.groups.map((g, i) => [g, i]).sort((a, b) => big(b[0]) - big(a[0]) || a[1] - b[1]).map((e) => e[0]);
   return `${head}, in groups, large groups first:\n\n` + gs.map((g, i) => `Group ${i < 26 ? String.fromCharCode(65 + i) : i + 1}${big(g) ? " (large)" : ""}: `
-    + (g.length > 1 ? `notes ${g.slice(0, -1).join(", ")} and ${g.at(-1)} belong together; make one change.` : `note ${g[0]}.`) + "\n\n" + g.map((n) => noteLine(q[n - 1], n)).join("\n\n")).join("\n\n") + largeRule(q);
+    + (g.length > 1 ? `notes ${g.slice(0, -1).map(idOf).join(", ")} and ${idOf(g.at(-1))} belong together; make one change.` : `note ${idOf(g[0])}.`) + "\n\n" + g.map((n) => noteLine(q[n - 1])).join("\n\n")).join("\n\n") + largeRule(q) + LEDGER_RULE;
 }
 function saveQueue() { save("queue", queue); renderQueue(); drawPins(); }
 const arm = () => { due = queue.length ? Date.now() + window.__review.sendWait : 0; needClick = false; paintChip(); };
@@ -736,7 +764,10 @@ const waiting = () => sent.filter((x) => !x.done); // sent notes that wait for D
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`, stuck = waiting().filter((x) => Date.now() - x.b > window.__review.stuckAfter).length;
   const wk = waiting().filter(isCollected).length; // notes the worker already collected (0.10): the chip stays so the list can be opened
-  c.hidden = !n && !stuck && !wk; if (c.hidden) return;
+  paintPickup(); const pv = pickupView(), pb = !!pv?.bad && waiting().length > 0; // a delayed or failed pickup keeps the chip, so its line can be reached
+  c.hidden = !n && !stuck && !wk && !pb; if (c.hidden) return;
+  // a failure always shows; a delay waits for the older stuck and with-the-worker texts
+  if (!n && pb && (pv.text[0] === "✖" || (!wk && !stuck))) { const t = pv.text; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, t[0]), ` ${waiting().length}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; }
   if (!n) { const t = wk ? `◐ ${wk} note${wk === 1 ? "" : "s"} with the worker` : `◐ ${stuck} sent note${stuck === 1 ? "" : "s"} wait for DONE`; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, "◐"), ` ${wk || stuck}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; } // a note that waited too long shows the chip, so ✕ Clear can be reached
   const s = Math.max(0, Math.ceil((due - Date.now()) / 1000)), t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : needClick ? `● Click to send ${notes}` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${Math.max(0, Math.ceil((due - Date.now()) / 1000))} s`;
   const short = sending ? `◐ ${n} …` : held ? `✖ ${n}` : needClick ? `● ${n}` : waitStops() || !due ? `⏸ ${n}` : `◐ ${n}`; // the bar shows only the shape and the numbers; the words are the title
@@ -752,8 +783,8 @@ async function sendAll() { // 0.8: one quick call sizes and groups the batch jus
   if (sending || !queue.length) return;
   sending = true; due = 0; needClick = false; $("qErr").textContent = ""; paintChip();
   try {
-    await connect(); await collectTick(); const q = queue.slice(); if (!q.length) return; const plan = await quickStep(q); if (plan) q.forEach((x, i) => { x.size = plan.size[i]; }); const st = await ledgerStat().catch(() => ({ done: 0 })); const id = await startChange(queueText(q, plan));
-    const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done }))); save("sent", sent); // the pins keep ◐ until DONE
+    await connect(); await collectTick(); const q = queue.slice(); if (!q.length) return; const plan = await quickStep(q); if (plan) q.forEach((x, i) => { x.size = plan.size[i]; }); const st = await ledgerStat().catch(() => ({ ids: [] })); const id = await startChange(queueText(q, plan));
+    const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, pre: st.ids }))); save("sent", sent); // the pins keep ◐ until DONE
     queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue(); if (!queue.length) shut($("qPop")); toast(`✔ Sent to the change worker ${id}. Requests shows its progress.`); }
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); show($("qPop"), true, $("qSend")); }
   finally { sending = false; if (queue.length && !held) arm(); paintChip(); }
@@ -776,7 +807,7 @@ function renderQueue() {
     ed.onclick = () => {
       const ta = li.querySelector("textarea");
       if (ta) { const v = ta.value.trim(); if (v && v !== x.text) { x.text = v; x.size = null; } saveQueue(); return; }
-      const box = el("textarea"); box.value = x.text; box.setAttribute("aria-label", `Note ${i + 1}`);
+      const box = el("textarea"); box.value = x.text; box.maxLength = 4000; box.setAttribute("aria-label", `Note ${i + 1}`);
       txt.firstChild.replaceWith(box); ed.textContent = "Save"; box.focus();
     };
     acts.append(ed, rm); li.append(txt, acts); return li;
@@ -881,7 +912,7 @@ function changeBrief(text, git = "") {
     `These are comments from the Site Review page for ${SITE.name} (an artifact that shows copies of the site's pages). Each "Pointed at" gives the page path and the element.`,
     `Your folder is ${SITE.dir}. The served pages are in ${SITE.site}. First read the folder's CLAUDE.md, README.md, and intent.md if they exist, and ${SITE.review}/README.md and ${SITE.review}/intent.md. Read intent.md first; out-of-scope or big changes ask in the page before building.`,
     "Steps:",
-    "1. Add one row per comment to changes.md in your folder itself (create it if missing: a '## Rows' heading, then a table | # | Request | Status | Where |). Set each row WORKING, then DONE <commit>. Always edit this changes.md in the main folder, never a copy inside a git worktree: the review page reads only the main folder's file, so rows in a worktree never show. Write each status change (WORKING, DONE) there too.",
+    "1. Add one row per comment to changes.md in your folder itself (create it if missing: a '## Rows' heading, then a table | # | Request | Status | Where |). Put the note's id (the text after \"Note\" in the batch) in the # column of its row, exactly as given: the page marks a note done only when the row with its id says DONE. Set each row WORKING, then DONE <commit>. Always edit this changes.md in the main folder, never a copy inside a git worktree: the review page reads only the main folder's file, so rows in a worktree never show. Write each status change (WORKING, DONE) there too.",
     "2. Work in a git worktree on a new branch. If the served pages are built from other files, edit those sources and run the build that the folder's docs name. Keep the folder's own rules.",
     "3. Run the folder's own checks, if it has any. Screenshot each changed page at desktop and phone width and look at every shot.",
     "4. Merge the branch, then make the change live the way the folder's docs say. If they name no deploy step, stop at the merge and say so in your result.",
@@ -1077,7 +1108,7 @@ $("reqSure").onclick = () => { const n = cancellable().length; queue = queue.fil
 // ---- Kit feedback (0.6): notes about this tool itself ------------------------------
 // Tool mode points at the kit's own parts in this page (never the framed site). Tool notes have their own list,
 // never go to the site worker, and never change the kit. Copy for Claude gives them as text; with full access they also join kit-notes.md.
-const KIT_VERSION = "0.17.0";
+const KIT_VERSION = "0.18.0";
 const KIT = { pointBtn: "Point button", toolBtn: "Tool note button", tChip: "Tool notes button", qSend: "Notes chip", askBtn: "Questions button", reqBtn: "Requests button", gearBtn: "Settings button", page: "Page menu",
   pop: "Comment box", popText: "Comment field", popGo: "Send button", popCancel: "Cancel button", qPop: "Notes popover", qNow: "Send now button", qCopy: "Copy all button", qClear: "Delete all button",
   gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", reqClear: "Clear finished button", reqCancel: "Cancel waiting button", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", agBtn: "AI agent menu button", tIssueCopy: "Copy as issue button", tCopy: "Copy for Claude button", tClear: "Clear button" };
@@ -1294,6 +1325,16 @@ $("popText").addEventListener("input", () => { $("popErr").textContent = ""; });
 $("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); clearTGroup(); };
 // ⌘↩ or Ctrl+Enter in the comment box clicks Send. Plain Enter keeps its new line.
 document.addEventListener("keydown", (ev) => { if (ev.target.id === "popText" && !$("pop").hidden && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $("popGo").click(); } });
+// A note enters the list only through here. Over 4,000 characters of text or 65,536 bytes of note: refused. The same id with the same content is the note already there; the same id with other content is a conflict.
+const NOTE_MAX_BYTES = 65536;
+function addNote(x) {
+  if (x.text.length > 4000) throw new Error("the text is over 4,000 characters. Shorten it.");
+  const old = [...queue, ...sent].find((q) => nid(q) === nid(x));
+  if (old) { if (old.text === x.text && JSON.stringify(old.sels) === JSON.stringify(x.sels) && old.where === x.where) return old; throw new Error("conflict: a note with this id and other content exists."); }
+  const bytes = new TextEncoder().encode(JSON.stringify(protoNote(x, "waiting"))).length;
+  if (bytes > NOTE_MAX_BYTES) throw new Error(`the note is ${bytes} bytes; the limit is ${NOTE_MAX_BYTES}. Pick fewer parts or shorten it.`);
+  queue.push(x); return x;
+}
 $("popGo").onclick = () => {
   const text = $("popText").value.trim(); $("popText").value = "";
   if (!text) { $("popErr").textContent = "Write the comment first."; return; }
@@ -1302,9 +1343,11 @@ $("popGo").onclick = () => {
     tools.push({ text, part: target.part, state: target.state, at: new Date().toISOString() }); save("tools", tools); renderTools();
     $("pop").hidden = true; target = null; clearTGroup(); toast(`✔ Tool note ${tools.length} saved. Tool notes lists it; it never goes to the site worker.`); return;
   }
-  flashSent(text); x.no = nextNo(); save("seq", x.no);
-  queue.push(x); held = false; $("qErr").textContent = ""; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
-  $("pop").hidden = true; clearGroup();
+  x.uid = crypto.randomUUID(); x.no = nextNo();
+  try { addNote(x); } catch (e) { $("popErr").textContent = "✖ Note not saved: " + e.message; $("popText").value = text; return; } // the box stays open, with the words
+  flashSent(text); save("seq", x.no);
+  held = false; $("qErr").textContent = ""; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
+  $("pop").hidden = true; clearGroup(); setPointing(false); // Send ends point mode, so the wait starts and the note travels without a second click
   toast(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(window.__review.sendWait / 1000)} s after the last one.`);
 };
 $("qSend").onclick = () => { const on = $("qPop").hidden; show($("qPop"), on, $("qSend")); paintChip(); if (on) focusIn($("qPop")); }; // also with "● Click to send": the list opens, and Send now is its button
@@ -1325,5 +1368,5 @@ go(load("page", ""));
   D = d;
   if (D?.fs && D.permissions && (await D.permissions.state().catch(() => ({})))["full-access"] === "granted") connect().catch(() => {});
 }).catch(() => {});
-Object.assign(window.__review, { go, selOf, queue: () => queue, sent: () => sent, gitNote, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll, tools: () => tools, KIT_DIR, look: () => look });
+Object.assign(window.__review, { addNote, nid, nextNo, pickup: () => pk, go, selOf, queue: () => queue, sent: () => sent, gitNote, rewrite, ROOT, SITE, askTarget, askDir, sendNow: sendAll, tools: () => tools, KIT_DIR, look: () => look });
 </script>

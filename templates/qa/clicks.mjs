@@ -34,6 +34,23 @@ const LK = {
   cbReset: "Reset look returns the comment box text to its start",
   cbOld: "an older saved look maps: Outline style or outlines become Button outlines On, other styles Off, a bad comment size is the default",
 };
+// 0.18: the names of the checks for the pickup line, the note ids, the stricter notes, and Send ending point mode, shared by the checks and their breaks.
+const PK = {
+  sendEnds: "Send ends point mode: the Point button is off and the wait starts, with no second click",
+  byId: "with two open notes, a ledger row that marks only the second one DONE leaves the first open and stamps DONE for the second",
+  noId: "a DONE row with no id marks no note, and a row with a wrong id marks no note",
+  stale: "a DONE row that was already there at the send does not mark the new note done",
+  brief: "the brief gives each note its id and tells the worker to write it in the # column",
+  good: "a good pickup shows ✔ Picked up N s ago in blue, with the shape and the word",
+  late: "no pickup for over 3 minutes while a note waits shows ◐ Delayed — last pickup N min ago in orange",
+  fail: "a failed pickup shows the Pickup failed error in orange, and a good pickup shows again only after a newer good record",
+  dup: "a note sent again with the same id and the same content is the note already there: one note, no error",
+  conflict: "the same id with other content is refused as a conflict, and the list keeps one note",
+  big: "a note over 65,536 bytes is refused with a visible error and its size, and the comment box keeps the words",
+  cap: "the comment field stops at 4,000 characters",
+  uuid: "a new note has a UUID id, and an older note with a number id still loads and is marked done by that id",
+};
+const HDR = "# Change ledger\n\n## Rows\n| # | Request | Status | Where |\n|---|---|---|---|\n";
 const RQ = {
   show: "Requests lists every row of changes.md",
   clear: "Clear finished hides DONE, FAILED and DROPPED rows, says how many, and leaves changes.md untouched",
@@ -67,6 +84,8 @@ const steps = [
   "click=#pop-go",
   check("the hover box stays hidden after Send", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".ghost").hidden && document.getElementById("pop").hidden; })()`),
+  check(PK.sendEnds, `document.getElementById("pointBtn").getAttribute("aria-pressed") === "false" && !document.body.classList.contains("pointing") && /^◐ 1 note · send in \\d s$/.test(document.getElementById("qSend").title) && __bg.length === 0`),
+  "clicktext=Point and comment", "wait=400", // Point is turned on again, to test that the wait holds while Point is on
   check("one Send: the note waits while Point is on (the chip says ⏸), and a pin shows", `document.getElementById("qSend").title === "⏸ 1 note wait" && document.querySelectorAll(".pin").length === 1 && __bg.length === 0 && !document.getElementById("c-queue")`),
   "wait=1800",
   check("Point is on, so the wait is over its 1.5 s and still nothing starts, and no quick call runs while notes only wait", `__bg.length === 0 && __sizeAsks.length === 0 && document.getElementById("qSend").title === "⏸ 1 note wait"`),
@@ -92,7 +111,7 @@ const steps = [
   check("the brief holds the note, what it pointed at, and the large-change rule", `__bg[0].includes("(large) Pointed at: <h2") && __bg[0].includes("Make the title much bigger") && __bg[0].includes("ask the person one question in the app") && !__bg[0].includes("Delete me")`),
   check("the list clears after the send, and the pin keeps ◐ until the change is DONE", `document.getElementById("qSend").hidden && document.querySelectorAll(".pin").length >= 1 && [...document.querySelectorAll(".pin")].every((p) => p.querySelector("i")?.textContent === "◐")`),
   // The worker marks its row DONE: the stamp lands on the part, then the marks fade.
-  `eval=window.__ledger += "| 2 | Make the title much bigger | DONE abc1234 | |\\n", "ok"`, "wait=1600",
+  `eval=window.__ledger += "| " + __app.nid(__app.sent()[0] || {}) + " | Make the title much bigger | DONE abc1234 | |\\n", "ok"`, "wait=1600",
   check("when the change is DONE, a tilted ✔ DONE stamp lands on the changed part", `(() => { const s = document.querySelector(".pcstamp"); return !!s && s.textContent === "✔ DONE" && getComputedStyle(s).borderTopColor === "rgb(255, 255, 255)" && s.getBoundingClientRect().height > 0; })()`),
   "wait=2400",
   check("then the stamp and the pins are gone", `!document.querySelector(".pcstamp") && !document.querySelector(".pin") && !document.querySelector(".pcout")`),
@@ -204,8 +223,9 @@ const steps = [
   check("the comment field stays inside the card, with very long text", `(() => { const a = document.getElementById("pop-text").getBoundingClientRect(), b = document.getElementById("pop").getBoundingClientRect(); return a.width > 0 && a.right <= b.right + .5 && a.left >= b.left - .5; })()`),
   "key=Meta+Enter",
   check("Command+Enter in the comment box sends the note", `document.getElementById("pop").hidden && __app.notes.list().length === __n0 + 1 && !!document.querySelector(".pcsent")`),
-  "click=#starter p", "type=#pop-text::Ctrl key test", "key=Control+Enter",
+  "clicktext=Point and comment", "click=#starter p", "type=#pop-text::Ctrl key test", "key=Control+Enter",
   check("Ctrl+Enter in the comment box sends the note", `document.getElementById("pop").hidden && __app.notes.list().length === __n0 + 2`),
+  "clicktext=Point and comment", // Send ended Point; the next checks need it on
   // The whole page can be picked; its name must not carry the page's style text.
   `eval=(document.documentElement.prepend(Object.assign(document.createElement("style"), { textContent: ".zzmark{color:red}" })), "ok")`,
   `eval=(document.getElementById("hl").style.display = "block", document.documentElement.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 })), "ok")`,
@@ -213,6 +233,7 @@ const steps = [
   check("a picked page keeps its style text out of its name", `(() => { const w = document.getElementById("pop").dataset.what; return !document.getElementById("pop").hidden && w.includes("<html") && !w.includes("zzmark"); })()`),
   "type=#pop-text::Page note", "click=#pop-go",
   check("a picked page gets a valid selector: html", `(() => { const q = __app.notes.list().at(-1).sels[0]; return q === "html" && document.querySelector(q) === document.documentElement; })()`),
+  "clicktext=Point and comment", // Send ended Point; the next checks need it on
   // The hover box follows the pointer over a part, and goes when the pointer leaves the page.
   `eval=(document.querySelector("#starter h2").dispatchEvent(new PointerEvent("pointermove", { bubbles: true })), "ok")`,
   check("the hover box shows over a part while pointing", `getComputedStyle(document.getElementById("hl")).display === "block"`),
@@ -231,7 +252,7 @@ const steps = [
   ...lookSteps(check, { v2: true, def: "auto", gear: "gearBtn", pop: "gearPop", ta: "pop-text", boxId: "pop", app: ["#starter", "#starter h2", "#starter p", "#starter .muted"], open: ["clicktext=Point and comment", "click=#starter h2"] }),
   // 0.8: the wait pauses while Point is on, the quick step, and the agent mark.
   "reload", "wait=900", "click=#qSend", "click=#qClear", "key=Escape", `eval=__app.sendWait = 3000, "ok"`,
-  "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Pause test", "click=#pop-go", "wait=3600",
+  "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Pause test", "click=#pop-go", "clicktext=Point and comment", "wait=3600",
   `eval=window.__p1 = __bg.length + "|" + document.getElementById("qSend").title + "|" + document.body.classList.contains("pointing"), "ok"`,
   "key=Escape", "wait=1400",
   `eval=window.__p2 = __bg.length, "ok"`,
@@ -241,7 +262,7 @@ const steps = [
   // 0.11: the notes file in the app's folder, the collected notes, and What's new from the worker.
   `eval=(localStorage.clear(), "ok")`, "reload", "wait=900", `eval=__app.sendWait = 600000, "ok"`,
   "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Notes file test", "click=#pop-go", "key=Escape", "wait=900",
-  check(NF.write, `(() => { const f = JSON.parse(__mem[__app.kitFile("notes.json")]), n = f.notes[0], p = n.parts[0], b = p.box, v = b.viewport; return f.notes.length === 1 && /^[a-z0-9-]+$/.test(f.surface) && p.surface === f.surface && !isNaN(Date.parse(f.updated)) && n.id === String(__app.notes.list()[0].id) && n.status === "waiting" && n.text === "Notes file test" && p.kind === "heading" && document.querySelector(p.selector) === document.querySelector("#starter h2") && b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= v.w && b.y + b.h <= v.h && v.w === innerWidth; })()`),
+  check(NF.write, `(() => { const f = JSON.parse(__mem[__app.kitFile("notes.json")]), n = f.notes[0], p = n.parts[0], b = p.box, v = b.viewport; return f.notes.length === 1 && /^[a-z0-9-]+$/.test(f.surface) && p.surface === f.surface && !isNaN(Date.parse(f.updated)) && n.id === __app.nid(__app.notes.list()[0]) && n.status === "waiting" && n.text === "Notes file test" && p.kind === "heading" && document.querySelector(p.selector) === document.querySelector("#starter h2") && b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= v.w && b.y + b.h <= v.h && v.w === innerWidth; })()`),
   `eval=(window.__w0 = __mt[__app.kitFile("notes.json")], "ok")`,
   "click=#qSend", `click=[aria-label="Edit note 1"]`, `eval=(document.querySelector("#qList textarea").value = "Notes file edited", "ok")`, `click=[aria-label="Edit note 1"]`, "wait=900",
   `eval=(window.__e = JSON.parse(__mem[__app.kitFile("notes.json")]).notes, "ok")`,
@@ -249,7 +270,7 @@ const steps = [
   check(NF.rewrite, `__e.length === 1 && __e[0].text === "Notes file edited" && JSON.parse(__mem[__app.kitFile("notes.json")]).notes.length === 0 && __mt[__app.kitFile("notes.json")] > __w0`),
   "key=Escape",
   "clicktext=Point and comment", "click=#starter h2", "type=#pop-text::Collected note", "click=#pop-go", "key=Escape", "wait=900",
-  `eval=(__put(__app.kitFile("collected.json"), JSON.stringify({ ids: [String(__app.notes.list()[0].id)], updated: "2026-12-06T10:00:00Z" })), "ok")`, "wait=1600",
+  `eval=(__put(__app.kitFile("collected.json"), JSON.stringify({ ids: [__app.nid(__app.notes.list()[0])], updated: "2026-12-06T10:00:00Z" })), "ok")`, "wait=1600",
   check(NF.chip, `document.getElementById("qSend").title === "◐ 1 note with the worker" && !document.getElementById("qSend").hidden`),
   "click=#qSend",
   check(NF.shown, `document.getElementById("qList").textContent.includes("◐ with the worker") && __app.notes.list().length === 0 && __app.sent().length === 1`),
@@ -305,10 +326,55 @@ const steps = [
   check(RQ.no, `__app.notes.list().length === 2 && ${RES} === "◐ Nothing cancelled." && document.getElementById("reqSure").hidden && !document.getElementById("reqCancel").hidden`),
   "click=#reqCancel", "wait=200", "click=#reqSure", "wait=300",
   check(RQ.sure, `__app.notes.list().length === 0 && ${RES} === "✔ Cancelled 2 waiting notes. They will not be sent." && __bg.length === 0 && __sizeAsks.length === 0 && document.getElementById("reqSure").hidden`),
+  // 0.18: DONE by note id, the pickup line, and the stricter notes.
+  `eval=(localStorage.clear(), "ok")`, "reload", "wait=900",
+  `eval=(__app.sendWait = 600000, window.__haiku = "", window.__ledger = ${JSON.stringify(HDR)} + "| stale-1 | An old row | DONE abc1234 | |\\n", window.__n1 = __app.addNote("First open note", "", [], [], []).uid, window.__n2 = __app.addNote("Second open note", "", [], [], []).uid, __app.addNote("Stale note", "", [], [], [], "stale-1"), __app.addNote("Legacy", "", [], [], [], "legacy-x").uid = undefined, __app.notes.list().find((n) => n.text === "Legacy").id = 41, "ok")`,
+  check(PK.uuid + " (new note)", `/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(__n1) && __app.nid(__app.notes.list().find((n) => n.text === "Legacy")) === "41"`),
+  `eval=(__app.notes.sendNow(), "ok")`, "wait=1200",
+  check(PK.brief, `__bg.length === 1 && __bg[0].includes("Note " + __n1 + ":") && __bg[0].includes("Note " + __n2 + ":") && __bg[0].includes("Ledger rule") && __bg[0].includes("# column") && __app.sent().length === 4`),
+  check(PK.stale, `__app.sent().some((n) => n.text === "Stale note")`),
+  `eval=(window.__ledger += "|   | First open note | DONE zzz | |\\n| 99 | First open note | DONE zzz | |\\n| " + __n2 + " | Second open note | DONE abc1234 | |\\n| 41 | Legacy | DONE abc1234 | |\\n", "ok")`, "wait=1600",
+  check(PK.byId, `(() => { const t = __app.sent().map((n) => n.text); return t.includes("First open note") && !t.includes("Second open note") && !!document.querySelector(".pcstamp") && document.querySelector(".pcstamp").textContent === "✔ DONE"; })()`),
+  check(PK.noId, `__app.sent().some((n) => n.text === "First open note") && __app.sent().length === 2`),
+  check(PK.uuid + " (an older note with a number id is marked done by that id)", `!__app.sent().some((n) => n.text === "Legacy")`),
+  // The pickup line. Time only moves forward, so the old pickup comes first. A collected note keeps the chip; the popover shows the line.
+  `eval=(window.__iso = (ms) => new Date(Date.now() + ms).toISOString(), __put(__app.kitFile("pickup.json"), JSON.stringify({ at: __iso(-300000), ok: true })), __app.sent().forEach((n) => { n.b = Date.now() - 400000; }), "ok")`, "wait=1500", "click=#qSend",
+  check(PK.late, `(() => { const p = document.getElementById("pickup"), c = document.getElementById("qSend"); return !p.hidden && p.textContent === "◐ Delayed — last pickup 5 min ago" && p.classList.contains("bad") && c.title === p.textContent && !c.hidden; })()`),
+  `eval=(__app.sent().forEach((n) => { n.b = Date.now(); }), __put(__app.kitFile("collected.json"), JSON.stringify({ ids: [__n1] })), __put(__app.kitFile("pickup.json"), JSON.stringify({ at: __iso(0), ok: true })), "ok")`, "wait=1500",
+  check(PK.good, `(() => { const p = document.getElementById("pickup"); return !p.hidden && /^✔ Picked up \\d+ s ago$/.test(p.textContent) && p.classList.contains("good") && getComputedStyle(p).color !== getComputedStyle(document.getElementById("qErr")).color; })()`),
+  `eval=(__put(__app.kitFile("pickup.json"), JSON.stringify({ at: __iso(0), ok: false, error: "notes.json is damaged" })), "ok")`, "wait=1500",
+  `eval=(window.__f1 = document.getElementById("pickup").textContent + "|" + document.getElementById("pickup").className, __put(__app.kitFile("pickup.json"), JSON.stringify({ at: __iso(-60000), ok: true })), "ok")`, "wait=1500",
+  `eval=(window.__f2 = document.getElementById("pickup").textContent, __put(__app.kitFile("pickup.json"), JSON.stringify({ at: __iso(3000), ok: true })), "ok")`, "wait=1500",
+  check(PK.fail, `__f1 === "✖ Pickup failed|pickup bad" && __f2 === "✖ Pickup failed" && /^✔ Picked up \\d+ s ago$/.test(document.getElementById("pickup").textContent)`),
+  // Stricter notes: a resend, a conflict, a note that is too big, and the text cap.
+  `eval=(window.__c0 = __app.notes.list().length, window.__d = "", (() => { try { __app.addNote("Same words", "", [], [], [], "dup-1"); __app.addNote("Same words", "", [], [], [], "dup-1"); } catch (e) { window.__d = e.message; } })(), "ok")`,
+  check(PK.dup, `__d === "" && __app.notes.list().length === __c0 + 1`),
+  `eval=(window.__e1 = "", (() => { try { __app.addNote("Other words", "", [], [], [], "dup-1"); } catch (e) { window.__e1 = e.message; } })(), "ok")`,
+  check(PK.conflict, `/^conflict/.test(__e1) && __app.notes.list().length === __c0 + 1`),
+  `eval=(window.__e2 = "", (() => { try { __app.addNote("Big", "", [], [], [{ id: "a", name: "A part", kind: "other", location: "/", selector: "body", text: "x".repeat(70000), box: { x: 0, y: 0, w: 1, h: 1, unit: "css-px", viewport: { w: 10, h: 10 } } }]); } catch (e) { window.__e2 = e.message; } })(), "ok")`,
+  `key=Escape`, "clicktext=Point and comment", "click=#starter h2", `eval=(document.getElementById("pop-text").value = "y".repeat(4001), "ok")`, "click=#pop-go",
+  check(PK.big, `/bytes; the limit is 65536/.test(__e2) && __app.notes.list().length === __c0 + 1 && !document.getElementById("pop").hidden && /^✖ Note not saved: the text is over 4,000/.test(document.getElementById("pop-err").textContent) && document.getElementById("pop-text").value.length === 4001`),
+  check(PK.cap, `document.getElementById("pop-text").maxLength === 4000`),
+  "key=Escape",
   "key=Escape", "size=1000x700",
 ];
 // --break: each run damages one new look feature in a copy of the page; the check named on the right must then fail.
 const BREAKS = [
+  // 0.18 breaks
+  [`$("pop").hidden = true; clearGroup(); setPointing(false); // Send ends point mode`, `$("pop").hidden = true; clearGroup(); // Send ends point mode`, PK.sendEnds],
+  [".filter((x) => st.ids.includes(nid(x)) && !x.pre.includes(nid(x))).map((x) => x.b)", ".filter((x) => st.ids.length > 0).map((x) => x.b)", PK.byId, [["x.b === b && st.ids.includes(nid(x)) && !x.pre.includes(nid(x))", "x.b === b"]]],
+  [".filter((x) => st.ids.includes(nid(x)) && !x.pre.includes(nid(x))).map((x) => x.b)", ".filter((x) => st.ids.length > 0).map((x) => x.b)", PK.noId, [["x.b === b && st.ids.includes(nid(x)) && !x.pre.includes(nid(x))", "x.b === b"]]],
+  [".filter((x) => st.ids.includes(nid(x)) && !x.pre.includes(nid(x))).map((x) => x.b)", ".filter((x) => st.ids.includes(nid(x))).map((x) => x.b)", PK.stale, [["x.b === b && st.ids.includes(nid(x)) && !x.pre.includes(nid(x))", "x.b === b && st.ids.includes(nid(x))"]]],
+  ["const noteLine = (x) => `Note ${nid(x)}: ", "const noteLine = (x) => `Note ${x.id}: ", PK.brief],
+  ["const nid = (x) => x.uid || String(x.id);", "const nid = (x) => x.uid;", PK.uuid + " (an older note with a number id is marked done by that id)"],
+  ["now - ref > PICK_LATE", "now - ref > 1e12", PK.late],
+  ['`✔ Picked up ${s < 60', '`Picked up ${s < 60', PK.good],
+  ['{ text: "✖ Pickup failed", bad: true }', '{ text: "✔ Picked up 0 s ago" }', PK.fail],
+  ["(pk && at < pk.at)", "false", PK.fail],
+  ["if (old.text === x.text && JSON.stringify(old.sels) === JSON.stringify(x.sels) && old.where === x.where) return old;", "if (false) return old;", PK.dup],
+  ['throw new Error("conflict: a note with this id and other content exists.");', "{}", PK.conflict],
+  ["if (bytes > NOTE_MAX_BYTES) throw", "if (bytes > 1e9) throw", PK.big],
+  ['maxlength="4000" autocomplete="off"', 'autocomplete="off"', PK.cap],
   ['grow($("pop-text")); $("pop-err")', '$("pop-err")', "the comment field grows with its text"],
   ["body.labels .lb { display: inline; }", "body.labels .lb { display: none; }", "the toggle shows the words"],
   [".lb { display: none; }", ".lb { display: inline; }", "the bar shows no words by default"],
@@ -404,8 +470,10 @@ if (process.argv.includes("--break")) {
     if (![a, ...(more || []).map((m) => m[0])].every((x) => base.includes(x))) { console.log(`✖ FAIL break not found: ${a}`); code = 1; continue; }
     let broken = base.replace(a, b); for (const [x, y] of more || []) broken = broken.replace(x, y);
     writeFileSync(join(dir, "p.html"), broken);
-    const fails = desk(["--url", "file://" + join(dir, "p.html")]).split("\n").filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+    const out2 = desk(["--url", "file://" + join(dir, "p.html")]), fails = out2.split("\n").filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+    if (process.env.BREAK_DEBUG) writeFileSync(process.env.BREAK_DEBUG, out2);
     const ok = fails.some((f) => f.startsWith(name));
+    if (!ok) console.log("  failed instead: " + (fails.slice(0, 6).join(" | ") || "nothing"));
     console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${a.slice(0, 50)}" makes "${name}" fail`); code ||= ok ? 0 : 1;
   }
   rmSync(dir, { recursive: true, force: true }); process.exit(code);

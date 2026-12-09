@@ -182,6 +182,9 @@ body.labels .pcbox .btn.rnd { width: auto; padding: 0 14px; }
 @keyframes pcStamp { from { transform: translate(-50%, -50%) rotate(-5deg) scale(2.2); opacity: 0; } 30% { opacity: 1; } to { transform: translate(-50%, -50%) rotate(-5deg) scale(1); opacity: 1; } }
 /* The waiting notes: Edit, ✕ Delete, Send now */
 #qList li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pickup { font: 600 .72rem var(--mono); margin: 0 0 6px; }
+.pickup.good { color: var(--good); }
+.pickup.bad { color: var(--bad); }
 #qList .qsz { display: block; font: 600 .72rem var(--mono); color: var(--muted); }
 #qList textarea { min-height: 60px; }
 .qacts { display: flex; gap: 4px; flex: none; }
@@ -443,6 +446,7 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){width:auto;asp
 <!-- Notes that wait to send: they go by themselves 15 s after the last note. The wait stops while this list is open. -->
 <div class="pop" id="qPop" role="dialog" aria-label="Notes waiting to send" hidden>
   <h3>Notes waiting to send</h3>
+  <p class="pickup" id="pickup" role="status" hidden></p>
   <ul id="qList"></ul>
   <div class="err" id="qErr"></div>
   <div class="acts"><button class="linkbtn" id="qClear" type="button">Delete all</button><button class="btn" id="qNow" type="button">Send now</button></div>
@@ -459,7 +463,7 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){width:auto;asp
 <!-- Point and comment popover -->
 <div class="pop pcbox" id="pop" role="dialog" aria-label="Comment on this part" hidden>
   <h3>Comment on <b id="pop-what"></b></h3>
-  <textarea id="pop-text" rows="1" autocomplete="off" placeholder="What should change here? (⌘↩ to send)"></textarea>
+  <textarea id="pop-text" rows="1" maxlength="4000" autocomplete="off" placeholder="What should change here? (⌘↩ to send)"></textarea>
   <div class="err" id="pop-err"></div>
   <div class="acts"><button class="btn ghost rnd" id="pop-cancel" type="button" aria-label="Cancel" title="Cancel (Esc)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span class="lb">Cancel</span></button><button class="btn rnd" id="pop-go" type="button" aria-label="Send" title="Send (⌘↩ or Ctrl+Enter)" aria-keyshortcuts="Meta+Enter Control+Enter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Send</span></button></div>
 </div>
@@ -897,7 +901,7 @@ function changeBrief(text, where, mac) {
     "", text, "",
     `The app's folder is ${APP_DIR}. ${mac ? "" : "The artifact link is in README.md there. "}If the ai-feedback-loops plugin is installed, follow its app-change-worker skill.`,
     "Steps:",
-    "1. Read changes.md and intent.md first. Add or update one row in changes.md for this request. Edit changes.md in the app's folder itself, never a copy inside a git worktree, so the Requests list can read it. If it is outside intent.md, ask one question in the app (see Questions below) and wait.",
+    "1. Read changes.md and intent.md first. Add or update one row in changes.md for each note in this batch, and put the note's id (the text after \"Note\") in the # column of its row, exactly as given: the page marks a note done only when the row with its id says DONE. Edit changes.md in the app's folder itself, never a copy inside a git worktree, so the Requests list can read it. If it is outside intent.md, ask one question in the app (see Questions below) and wait.",
     "Scope: read intent.md first; out-of-scope or big changes ask in the app before building.",
     "2. One worker edits the page at a time. Make the change to index.html in a git worktree of the app's folder.",
     "3. Add a WHATS_NEW entry in index.html for every visible change, with a demo that moves the arrow to the new part.",
@@ -969,28 +973,40 @@ queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "strin
 let due = 0, sending = false, held = false;
 // The one rule for a note marked large. Change it here only.
 function largeRule(list) { return list.some((x) => x.size === "large") ? "\n\nA note or group marked (large) is a large change. Before you build it, ask the person one question in the app (tools/ask.py, with --point) that names your plan, and wait for the answer." : ""; }
-const noteLine = (x, n) => `${n}. ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`;
+const LEDGER_RULE = "\n\nLedger rule: each note above has an id after the word Note. In changes.md, write that id, exactly as given, in the # column of the note's row. The page marks a note done only when the row with its id says DONE. A row with no id marks no note."; // the one place that tells the worker how the page finds its row
+const noteLine = (x) => `Note ${nid(x)}: ${x.size ? `(${x.size}) ` : ""}${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`;
 function queueBrief(q, plan) { // plan (from the quick step) groups the notes; with no plan the list goes as it is, large first
   const head = `Batch of ${q.length} change request${q.length > 1 ? "s" : ""}`;
   if (!plan) {
     const list = q.slice().sort((a, b) => (b.size === "large") - (a.size === "large"));
-    return `${head}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n` + list.map((x, i) => noteLine(x, i + 1)).join("\n\n") + largeRule(list);
+    return `${head}${list.some((x) => x.size) ? ", large changes first" : ""}:\n\n` + list.map(noteLine).join("\n\n") + largeRule(list) + LEDGER_RULE;
   }
-  const big = (g) => g.some((n) => q[n - 1].size === "large");
+  const big = (g) => g.some((n) => q[n - 1].size === "large"), idOf = (n) => nid(q[n - 1]);
   const gs = plan.groups.map((g, i) => [g, i]).sort((a, b) => big(b[0]) - big(a[0]) || a[1] - b[1]).map((e) => e[0]);
   return `${head}, in groups, large groups first:\n\n` + gs.map((g, i) => `Group ${i < 26 ? String.fromCharCode(65 + i) : i + 1}${big(g) ? " (large)" : ""}: `
-    + (g.length > 1 ? `notes ${g.slice(0, -1).join(", ")} and ${g.at(-1)} belong together; make one change.` : `note ${g[0]}.`) + "\n\n" + g.map((n) => noteLine(q[n - 1], n)).join("\n\n")).join("\n\n") + largeRule(q);
+    + (g.length > 1 ? `notes ${g.slice(0, -1).map(idOf).join(", ")} and ${idOf(g.at(-1))} belong together; make one change.` : `note ${idOf(g[0])}.`) + "\n\n" + g.map((n) => noteLine(q[n - 1])).join("\n\n")).join("\n\n") + largeRule(q) + LEDGER_RULE;
 }
-function addNote(text, where, pins, sels, parts) {
-  const x = { id: nextId(), text, where, pins: pins || [], sels: sels || [], parts: parts || [], size: null, at: new Date().toISOString() };
+// A note enters the list only through here. Over 4,000 characters of text or 65,536 bytes of note: refused (an Error, which the caller shows). The same id with the same content is the note already there; the same id with other content is a conflict.
+const NOTE_MAX_BYTES = 65536;
+function addNote(text, where, pins, sels, parts, uid) {
+  const x = { id: nextId(), uid: uid || crypto.randomUUID(), text, where, pins: pins || [], sels: sels || [], parts: parts || [], size: null, at: new Date().toISOString() };
+  if (text.length > 4000) throw new Error("the text is over 4,000 characters. Shorten it.");
+  const old = [...queue, ...sent].find((q) => nid(q) === nid(x));
+  if (old) { if (old.text === x.text && JSON.stringify(old.sels) === JSON.stringify(x.sels) && old.where === x.where) return old; throw new Error("conflict: a note with this id and other content exists."); }
+  const bytes = new TextEncoder().encode(JSON.stringify(protoNote(x, "waiting"))).length;
+  if (bytes > NOTE_MAX_BYTES) throw new Error(`the note is ${bytes} bytes; the limit is ${NOTE_MAX_BYTES}. Pick fewer parts or shorten it.`);
   save("seq", x.id); queue.push(x); held = false; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");
+  return x;
 }
 function saveQueue() { save("queue", queue); renderQueue(); }
 const arm = () => { due = queue.length ? Date.now() + window.__app.sendWait : 0; paintChip(); };
 const waitStops = () => pointing || !$("qPop").hidden || !$("pop").hidden || $("chgDlg").open;
 function paintChip() {
   const n = queue.length, c = $("qSend"), notes = `${n} note${n === 1 ? "" : "s"}`, wk = sent.filter(isCollected).length; // wk: notes the worker already collected
-  c.hidden = !n && !wk; if (c.hidden) return;
+  paintPickup(); const pv = pickupView(), pb = !!pv?.bad && sent.length > 0; // a delayed or failed pickup keeps the chip, so its line can be reached
+  c.hidden = !n && !wk && !pb; if (c.hidden) return;
+  // a failure always shows; a delay waits for the older stuck and with-the-worker texts
+  if (!n && pb && (pv.text[0] === "✖" || !wk)) { const t = pv.text; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, t[0]), ` ${sent.length}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; }
   if (!n) { const t = `◐ ${wk} note${wk === 1 ? "" : "s"} with the worker`; if (c.title !== t) { c.title = c.ariaLabel = t; const qt = el("span", "qt"); qt.append(el("b", null, "◐"), ` ${wk}`); c.replaceChildren(qt, el("span", "lb", "Notes")); } return; }
   const s = Math.max(0, Math.ceil((due - Date.now()) / 1000));
   const t = sending ? `◐ Sending ${notes}` : held ? `✖ ${notes} not sent` : waitStops() || !due ? `⏸ ${notes} wait` : `◐ ${notes} · send in ${s} s`; // the words: title and aria-label
@@ -1009,9 +1025,9 @@ async function sendAll() { // 0.8: one quick call sizes and groups the batch jus
   try {
     await collectTick(); const q = queue.slice(); if (!q.length) return; // a note the worker already collected is not sent again
     const plan = await quickStep(q); if (plan) q.forEach((x, i) => { x.size = plan.size[i]; });
-    const st = await ledgerStat().catch(() => ({ done: 0 }));
+    const st = await ledgerStat().catch(() => ({ ids: [] }));
     sentNote(await startChange(queueBrief(q, plan), ""));
-    const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, done0: st.done, no: queue.indexOf(x) + 1 }))); save("sent", sent); // the pins keep ◐ until DONE
+    const b = Date.now(); sent.push(...q.map((x) => ({ ...x, b, pre: st.ids, no: queue.indexOf(x) + 1 }))); save("sent", sent); // the pins keep ◐ until DONE
     queue = queue.filter((x) => !q.includes(x)); held = false; saveQueue();
   } // clear only what went, only after it went
   catch (e) { held = true; $("qErr").textContent = "✖ Not sent: " + String(e.message || e); popToggle($("qPop"), $("qSend"), true); }
@@ -1028,7 +1044,7 @@ function renderQueue() {
     ed.onclick = () => {
       const ta = li.querySelector("textarea");
       if (ta) { const v = ta.value.trim(); if (v && v !== x.text) { x.text = v; x.size = null; } saveQueue(); return; }
-      const box = el("textarea"); box.value = x.text; box.setAttribute("aria-label", `Note ${i + 1}`); box.autocomplete = "off";
+      const box = el("textarea"); box.value = x.text; box.maxLength = 4000; box.setAttribute("aria-label", `Note ${i + 1}`); box.autocomplete = "off";
       txt.firstChild.replaceWith(box); ed.textContent = "Save"; box.focus();
     };
     acts.append(ed, rm); li.append(txt, acts); return li;
@@ -1053,9 +1069,10 @@ function drawPins() {
   sent.forEach((x) => paint(x, x.no, true));
   queue.forEach((x, i) => paint(x, i + 1, false));
 }
-// Notes that were sent wait here (saved) until the change is DONE. The change is DONE when changes.md shows more DONE rows than at the send and no open row.
-// shortcut: a batch is matched to the ledger by counting, not by id (the worker briefs have no note id); upgrade if the brief gets a note id per row.
-let sent = load("sent", []); sent = Array.isArray(sent) ? sent.filter((x) => x && typeof x.text === "string") : [];
+// Notes that were sent wait here (saved) until THEIR row in changes.md says DONE. The row is found by the note id in its # column (the brief gives each note its id).
+// A row with no id marks no note. A note saved by an older kit has no uid: its id is its number, and it has no stale-row guard (pre is empty).
+let sent = load("sent", []); sent = Array.isArray(sent) ? sent.filter((x) => x && typeof x.text === "string").map((x) => ({ ...x, pre: Array.isArray(x.pre) ? x.pre.map(String) : [] })) : [];
+const nid = (x) => x.uid || String(x.id); // the note id: a UUID for a new note, the number for a note from an older kit
 // Every note has ONE id for its life. It is the note id in notes.json and collected.json, so an id is never used twice, even after its note is gone (seq).
 const nextId = () => Math.max(Number(load("seq", 0)) || 0, ...[...sent, ...queue].map((x) => Number(x.id) || 0)) + 1;
 { const seen = new Set(); for (const x of [...sent, ...queue]) { if (!Number.isInteger(x.id) || x.id < 1 || seen.has(x.id)) { x.id = nextId(); save("seq", x.id); } seen.add(x.id); } } // a note from an older kit gets its id here
@@ -1081,7 +1098,7 @@ function protoNote(x, status) {
   const sid = surfaceId(), vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight);
   const parts = (x.parts?.length ? x.parts : [{ id: x.sels?.[0] || "app", name: "The app", kind: "page", location: "/", selector: x.sels?.[0] || "body", // a note with no picked part has no box
     box: { x: 0, y: 0, w: 0, h: 0, unit: "css-px", viewport: { w: vw, h: vh } } }]).slice(0, 30).map((p) => ({ ...p, surface: sid }));
-  const n = { id: String(x.id), text: String(x.text).slice(0, 4000), parts, created: ISO.test(x.at) ? x.at : new Date(x.b || Date.now()).toISOString(), channel: "work", status };
+  const n = { id: nid(x), text: String(x.text).slice(0, 4000), parts, created: ISO.test(x.at) ? x.at : new Date(x.b || Date.now()).toISOString(), channel: "work", status };
   if (x.size === "small" || x.size === "large") n.size = x.size;
   return n;
 }
@@ -1105,21 +1122,23 @@ async function wnTick() {
     .map((e) => ({ id: e.id.slice(0, 100), title: e.title.slice(0, 200), text: typeof e.text === "string" ? e.text.slice(0, 2000) : "", at: typeof e.at === "string" ? e.at : "" })).slice(-50);
   gdBadge();
 }
-Object.assign(window.__app, { kitFile, sent: () => sent }); // for the tests
+Object.assign(window.__app, { kitFile, sent: () => sent, addNote: (...a) => addNote(...a), nid, pickup: () => pk }); // for the tests
 let collected = new Set(), collectedKey = "";
-const isCollected = (x) => collected.has(String(x.id));
+const isCollected = (x) => collected.has(nid(x));
 async function collectTick() {
   if (!kitReady || !D?.fs) return;
   let ids; try { ids = JSON.parse(await D.fs.readFile(kitFile("collected.json"), "utf8")).ids; } catch { return; } // no file or bad JSON: nothing collected
   if (!Array.isArray(ids)) return;
   collected = new Set(ids.map(String));
   const mv = queue.filter(isCollected); // the worker already has these: they are with the worker, and the page's own push skips them
-  if (mv.length) { const st = await ledgerStat().catch(() => ({ done: 0 })), b = Date.now(); sent.push(...mv.map((x) => ({ ...x, b, done0: st.done }))); save("sent", sent); queue = queue.filter((x) => !mv.includes(x)); saveQueue(); }
+  if (mv.length) { const st = await ledgerStat().catch(() => ({ ids: [] })), b = Date.now(); sent.push(...mv.map((x) => ({ ...x, b, pre: st.ids }))); save("sent", sent); queue = queue.filter((x) => !mv.includes(x)); saveQueue(); }
   const k = [...collected].join(); if (k !== collectedKey) { collectedKey = k; renderQueue(); paintChip(); }
 }
+const ROWID = /^\S{1,80}$/; let lastRows = new Set();
 async function ledgerStat() {
   const rows = parseLedger(await D.fs.readFile(APP_DIR + "/changes.md", "utf8").catch(() => ""));
-  return { done: rows.filter((r) => ledgerState(r.status) === "done").length, open: rows.filter((r) => !["done", "failed"].includes(ledgerState(r.status))).length };
+  lastRows = new Set(rows.filter((r) => ROWID.test(r.n)).map((r) => r.n)); // rows that carry an id: a note with a row was picked up
+  return { ids: rows.filter((r) => ledgerState(r.status) === "done" && ROWID.test(r.n)).map((r) => r.n), open: rows.filter((r) => !["done", "failed"].includes(ledgerState(r.status))).length };
 }
 // The DONE stamp lands on the changed part (2.2 to 1 in 0.3 s), then the marks of that batch fade.
 async function landDone(notes) {
@@ -1136,13 +1155,34 @@ async function landDone(notes) {
   await sleep(rm ? 50 : 500); drawPins();
 }
 let sentBusy = false;
+// ---- Last pickup (kit 0.18): the real signal is .kit/pickup.json. The MCP server writes it ({at, ok, error}) on EVERY collect_notes call, so it shows when the worker last really asked for notes, also when it found none.
+// A sent note the worker has not collected, with no ledger row of its own, is waiting. Waiting 3 minutes with no pickup since: ◐ Delayed. A failed pickup: ✖ Pickup failed, until a newer good pickup replaces it.
+let pk = null; const PICK_LATE = 180000;
+function pickupView(now = Date.now()) {
+  if (pk && !pk.ok) return { text: "✖ Pickup failed", bad: true };
+  const wait = sent.filter((x) => !isCollected(x) && !lastRows.has(nid(x))), ref = Math.max(pk ? pk.at : 0, ...wait.map((x) => x.b));
+  if (wait.length && now - ref > PICK_LATE) return { text: pk ? `◐ Delayed — last pickup ${Math.max(1, Math.round((now - pk.at) / 60000))} min ago` : "◐ Delayed — no pickup yet", bad: true };
+  if (pk) { const s = Math.max(0, Math.round((now - pk.at) / 1000)); return { text: `✔ Picked up ${s < 60 ? s + " s" : Math.round(s / 60) + " min"} ago` }; }
+  return null;
+}
+function paintPickup() {
+  const v = pickupView(), p = $("pickup"), show = !!v && (sent.length || queue.length) > 0;
+  if (p.hidden === show) p.hidden = !show;
+  if (show && (p.textContent !== v.text || p.classList.contains("bad") !== !!v.bad)) { p.textContent = v.text; p.className = "pickup " + (v.bad ? "bad" : "good"); }
+}
+async function pickupTick() {
+  let r; try { r = JSON.parse(await D.fs.readFile(kitFile("pickup.json"), "utf8")); } catch { return; } // no file yet: nothing to show
+  const at = Date.parse(r?.at);
+  if (!Number.isFinite(at) || typeof r.ok !== "boolean" || (pk && at < pk.at)) return; // an older record never replaces a newer one, so healthy never follows an error until a new good check
+  pk = { at, ok: r.ok }; paintChip();
+}
 async function sentTick() { // true when a DONE stamp landed
   if (sentBusy || !sent.length || !D?.fs) return false;
   sentBusy = true;
   try {
     const st = await ledgerStat();
-    const batches = [...new Set(sent.filter((x) => st.done > x.done0 && st.open === 0).map((x) => x.b))];
-    for (const b of batches) await landDone(sent.filter((x) => x.b === b));
+    const batches = [...new Set(sent.filter((x) => st.ids.includes(nid(x)) && !x.pre.includes(nid(x))).map((x) => x.b))]; // by id, never by count
+    for (const b of batches) await landDone(sent.filter((x) => x.b === b && st.ids.includes(nid(x)) && !x.pre.includes(nid(x))));
     return batches.length > 0;
   } catch { return false; } finally { sentBusy = false; }
 }
@@ -1215,6 +1255,7 @@ function setupQueue() {
   $("qNow").onclick = () => { held = false; sendAll(); };
   if (queue.length) arm(); // notes from the last visit wait their full time again
   setInterval(sendTick, 250);
+  setInterval(() => { if (D?.fs) pickupTick(); }, 1000);
   setInterval(() => { sentTick().then((d) => { if (d) sleep(gdRM() ? 100 : 1900).then(gdAuto); }); }, 1000); // DONE: the stamp first, then the What's new tour
   renderQueue();
   window.__app.notes = { list: () => queue, sendNow: sendAll, due: () => due };
@@ -1383,9 +1424,9 @@ function setupPointing() {
   $("pop-go").onclick = () => {
     const text = $("pop-text").value.trim(), t = popTarget; $("pop-text").value = "";
     if (!text) { $("pop-err").textContent = "Write the comment first."; return; }
+    try { addNote(text, t.what, t.pins, t.sels, t.parts); } catch (e) { $("pop-err").textContent = "✖ Note not saved: " + e.message; $("pop-text").value = text; return; } // the box stays open, with the words
     flashSent(text);
-    addNote(text, t.what, t.pins, t.sels, t.parts);
-    $("pop").hidden = true; clearGroup();
+    $("pop").hidden = true; clearGroup(); setPointing(false); // Send ends point mode, so the wait starts and the note travels without a second click
     toast(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
   let pinRaf = 0; // the marks follow their parts when the page scrolls or resizes
@@ -1403,7 +1444,8 @@ function setupChange() {
     ev.preventDefault();
     const t = $("c-text").value.trim();
     if (!t) { $("c-err").textContent = "Write the change first."; return; }
-    addNote(t, $("chgDlg").dataset.where, []); $("c-text").value = ""; $("chgDlg").close();
+    try { addNote(t, $("chgDlg").dataset.where, []); } catch (e) { $("c-err").textContent = "✖ Note not saved: " + e.message; return; }
+    $("c-text").value = ""; $("chgDlg").close();
     toast(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(window.__app.sendWait / 1000)} s after the last one.`);
   };
 }

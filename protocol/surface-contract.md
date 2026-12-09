@@ -31,9 +31,17 @@ MUST is a hard rule. SHOULD is the normal rule: break it only for a reason you w
 - The sensor MUST wait `debounce_seconds` (20) after the last note before the batch goes.
 - Each new note MUST start the wait again.
 - The wait MUST stop while point mode, the comment box, the notes list, or a note in edit is open. The full wait starts again when the person leaves that view.
+- Send (the button and its keyboard shortcut) MUST end point mode. The wait then starts, and the note travels with no second click. The person turns point mode on again to add more notes.
 - The sensor MAY make ONE quick small-model call for the batch when the wait ends (sizes and groups). It MUST NOT block a send: on any error it sends ungrouped with no sizes.
 - The sensor MUST show the wait: a chip with the count and the seconds left.
 - One send at a time. A failed send MUST keep the notes and MUST NOT try again by itself.
+
+### Notes: id, size, resend
+- A new note MUST have a UUID as its id (the pages use `crypto.randomUUID`). The page may also keep a short number for its own pins.
+- An older note with another id (a number, or a ledger id) MUST still load, and MUST still be marked done by that id. Nothing renumbers it.
+- A note MUST NOT be larger than 65,536 bytes when written as JSON. The text MUST NOT be longer than 4,000 characters. A page MUST refuse a larger note with a visible "✖" and the reason, and keep the person's words.
+- A note with the same id and the same content as one that exists is that note: no duplicate, no error. The same id with other content MUST be refused as a conflict. The status, commit, assumed, and history fields are not content.
+- A note MUST NOT have a top-level field that `note.schema.json` does not name. The server lists such a note in `rejected` and does not return it.
 
 ### The notes list
 - The list MUST offer Edit and Delete for each note, Delete all, and Send now.
@@ -65,6 +73,7 @@ The back half gives the worker six operations. The MCP server (`mcp/server.py`) 
 | `state` | Read the state file, and write it again (30 lines or fewer). |
 
 - Each operation MUST work by note id, never by a count.
+- Every `collect` call SHOULD leave `.kit/pickup.json` (`{at, ok, error}`, written whole). It is the real time of the worker's last check, also when it found no note. The page shows it: `✔ Picked up N s ago` (blue), `◐ Delayed — last pickup N min ago` (orange, when a sent note waits over 3 minutes), or `✖ Pickup failed` (orange). A failed call is recorded with `ok: false`.
 - The back half MUST keep note text away from the wake. A wake carries the surface name and a count only.
 - The back half SHOULD keep the worker's library, `<project>/.kit/library/`, out of git too. The worker writes it (protocol Stage 8); the adapter only reads state.
 - The back half SHOULD keep questions and answers out of git (for example `ask/` in `.gitignore`).
@@ -73,7 +82,7 @@ The back half gives the worker six operations. The MCP server (`mcp/server.py`) 
 - The brief MUST be the same text for every agent. Only the start and wake commands differ.
 - The brief MUST tell the worker to:
   1. Read the state file first.
-  2. Add one ledger row for each note: WORKING, then DONE with the commit, or DROPPED.
+  2. Add one ledger row for each note, with the note's id (the text after "Note" in the batch) in the `#` column: WORKING, then DONE with the commit, or DROPPED. The page marks a note done only when the row with its id says DONE. A row with no id marks no note.
   3. Edit in a git worktree on a branch.
   4. Run the `checks` command, and look at the result.
   5. Ask questions only on the surface, one at a time, 10 to 20 words. When a question times out, take the most likely reading and record it in `assumed`.

@@ -66,7 +66,7 @@ Warning: never click a permission dialog for the person, and never use screen co
 
 ## The change worker
 The page gives the worker a brief with these steps, so the worker needs no skill:
-1. Add one row per comment to `changes.md` (WORKING, then DONE with the commit).
+1. Add one row per comment to `changes.md`, with the note's id (the text after "Note" in the batch) in the `#` column (WORKING, then DONE with the commit). The page marks a note done only when the row with its id says DONE. A row with no id marks no note.
 2. Edit in a git worktree. If the pages are built, edit the sources and run the build.
 3. Run the site's own checks. Screenshot each changed page at desktop and phone width.
 4. Merge, then deploy as the folder's docs say. If they name no deploy step, stop at the merge.

@@ -106,6 +106,18 @@ BREAKS = {
                       "whats_new keeps the last 50 entries, ids still increasing"),
     "intent status": ("server.intent_info = lambda s: {}",
                       "read_state returns the Status and title of intent.md when the project has one, and no intent key when it has none"),
+    "resend dedupe": ("import adapters.website as w; w.conformance.merge_notes = lambda e, i, new=False: (list(e) + list(i), [])",
+                      "a note sent twice with the same id and the same content is collected once, with no error"),
+    "conflict check": ("import adapters.website as w; w.conformance.merge_notes = lambda e, i, new=False: (list({n['id']: n for n in list(e) + list(i)}.values()), [])",
+                       "the same id with other content is rejected as a conflict and the first note stays"),
+    "size cap note": ("import adapters.website as w; w.conformance.NOTE_MAX_BYTES = 10 ** 9",
+                      "a note over 65,536 bytes is rejected with its size, and the other notes still come"),
+    "unknown field": ("import adapters.website as w; w.conformance.schema = lambda name: {'properties': {k: 1 for k in ('id', 'text', 'parts', 'created', 'channel', 'size', 'status', 'commit', 'history', 'assumed', 'colour')}}",
+                      "a note with an unknown top-level field is rejected and named"),
+    "legacy id": ("import adapters.website as w, re; w.conformance.LEGACY_ID_RE = re.compile(r'[0-9a-f]{8}-[0-9a-f-]{27}')",
+                  "a legacy non-UUID note still collects and is marked done by its id, like a UUID note"),
+    "pickup record": ("import adapters.website as w; w.Website.pickup = lambda self, ok, error='': None",
+                      "collect leaves .kit/pickup.json: ok true after a good call, ok false with the reason after a failed one"),
     "question length": ("server.question_ok = lambda text, choices: None",
                         "a question of 26 words is refused and writes no file"),
 }
@@ -280,6 +292,37 @@ def run(patch=None):
               and h["8"][0]["text"] == saved["notes"][3]["text"] and [x["status"] for x in h["8"]] == ["waiting", "sent", "working"])
         check("a note on a part with no earlier note has an empty history, and a changes.md row sets the status in history",
               lambda: h["9"] == [] and h["8"][2]["status"] == "working")
+        tmpl = saved["notes"][3]
+        u1, u2, u3, u4 = ("0b9f6c1e-3d4a-4f5b-8c7d-9e0a1b2c3d4" + c for c in "1234")
+        (web / "changes.md").write_text((web / "changes.md").read_text() + f"| {u1} | A UUID note | WORKING | |\n| L-9 | A legacy note | WORKING | |\n")
+        (kit / "notes.json").write_text(json.dumps({**saved, "notes": saved["notes"] + [
+            {**tmpl, "id": u1, "status": "waiting"}, {**tmpl, "id": u1, "status": "waiting"},
+            {**tmpl, "id": u2, "text": "First words"}, {**tmpl, "id": u2, "text": "Other words"},
+            {**tmpl, "id": u3, "history": [{"id": "1", "text": "x" * 70000, "status": "done"}]},
+            {**tmpl, "id": u4, "colour": "blue"}, {**tmpl, "id": "L-9", "status": "waiting"}]}))
+        sn, bad = c.call("collect_notes", {"surface": "test-site"})
+        rej = {r["id"]: r["error"] for r in sn.get("rejected", [])}
+        got = {n["id"]: n for n in sn["notes"]}
+        check(BREAKS["resend dedupe"][1], lambda: not bad and [n["id"] for n in sn["notes"]].count(u1) == 1 and u1 not in rej)
+        check(BREAKS["conflict check"][1], lambda: "conflict" in rej.get(u2, "") and got[u2]["text"] == "First words")
+        check(BREAKS["size cap note"][1], lambda: "bytes" in rej.get(u3, "") and u3 not in got and u1 in got)
+        check(BREAKS["unknown field"][1], lambda: "unknown field colour" in rej.get(u4, "") and u4 not in got)
+        d, bad = c.call("mark_done", {"surface": "test-site", "note_ids": ["L-9", u1], "commit": "4be91c0"})
+        md2 = (web / "changes.md").read_text()
+        check(BREAKS["legacy id"][1], lambda: "L-9" in got and not bad and f"| L-9 | A legacy note | DONE 4be91c0 |" in md2 and f"| {u1} | A UUID note | DONE 4be91c0 |" in md2)
+        def rj(f):
+            try:
+                return json.loads(f.read_text())
+            except OSError:
+                return {}
+        pk = rj(kit / "pickup.json")
+        (kit / "notes.json").write_text("{not json")
+        _, badc = c.call("collect_notes", {"surface": "test-site"})
+        pk2 = rj(kit / "pickup.json")
+        (kit / "notes.json").write_text(json.dumps(saved))
+        c.call("collect_notes", {"surface": "test-site"})
+        pk3 = rj(kit / "pickup.json")
+        check(BREAKS["pickup record"][1], lambda: pk.get("ok") is True and pk["at"].endswith("Z") and badc and pk2.get("ok") is False and pk2["error"] and pk3.get("ok") is True)
         (kit / "notes.json").write_text(json.dumps(saved))
         (kit / "notes.json").rename(kit / "gone.json")
         n4, bad = c.call("collect_notes", {"surface": "test-site"})

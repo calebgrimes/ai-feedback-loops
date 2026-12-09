@@ -27,7 +27,7 @@ The app makes ONE quick small-model call for each batch, when the wait ends. It 
 
 ## Steps
 1. **Read first.** In the app folder, read `changes.md` (rules and rows), `intent.md` (scope), and `README.md` (the artifact link, for an artifact).
-2. **Record the request.** Add one row to the Rows table in `changes.md` for each request: the person's words, short, and the status WORKING. If a request is unclear, set the row to NEEDS YOU and ask one question in the app (see above).
+2. **Record the request.** Add one row to the Rows table in `changes.md` for each request: the note's id (the text after "Note" in the batch) in the `#` column, the person's words, short, and the status WORKING. The app marks a note done only when the row with its id says DONE. A row with no id marks no note. If a request is unclear, set the row to NEEDS YOU and ask one question in the app (see above).
 2a. **Scope check.** Read `intent.md` before you edit (see the intent skill). If `intent.md` is missing, write a draft from the person's words, and ask in the app to accept it.
    - In scope and small: build it. Add no gate.
    - Out of scope, or it changes the scope or a constraint: ask ONE question in the app, with choices "Add it to the scope|Do it once, keep scope|Skip it". On "Add it to the scope", change `intent.md` and add a dated line to its Change log. On "Skip it", set the row to DROPPED.

@@ -7,7 +7,7 @@
   conformance.py --selftest --break  take each rule out and show that its bad sample then passes
 
 The folder holds surface.json (one manifest), notes.json (a list of notes, or {surface, updated, notes} as the Site Review page saves it), asks.json (a list of asks).
-Each file is checked against its schema, then against the rules R1 to R7 below.
+Each file is checked against its schema, then against the rules R1 to R8 below.
 Python 3 standard library only. The validator knows only the schema keywords that the schemas use;
 an unknown keyword is an error, so the schemas and this checker cannot drift apart without a sign.
 """
@@ -84,6 +84,53 @@ def validate(value, sch, path="$"):
     return errs
 
 
+# ---- note rules shared with the MCP server: id form, size, unknown fields, safe resend ----
+NOTE_MAX_BYTES = 65536
+NOTE_TEXT_MAX = 4000
+UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+LEGACY_ID_RE = re.compile(r"\S{1,80}")  # an id from an older page (a number or a time) or a ledger row: no spaces; still accepted and still marked done by id
+VOLATILE = {"status", "commit", "assumed", "history"}  # these change in a note's life; the rest is its content
+
+
+def note_problems(n, new=False):
+    """Problems with one note at a trust boundary. new=True is for a note being created now: its id MUST be a UUID."""
+    if not isinstance(n, dict):
+        return ["a note must be an object"]
+    out, nid = [], n.get("id")
+    allowed = set(schema("note.schema.json")["properties"])
+    out += [f"unknown field {k}" for k in sorted(set(n) - allowed)]
+    if not isinstance(nid, str) or not (UUID_RE.fullmatch(nid) if new else UUID_RE.fullmatch(nid) or LEGACY_ID_RE.fullmatch(nid)):
+        out.append(f"id {nid!r} is not a UUID" + ("" if new else " or a legacy id (no spaces)"))
+    if isinstance(n.get("text"), str) and len(n["text"]) > NOTE_TEXT_MAX:
+        out.append(f"text is longer than {NOTE_TEXT_MAX} characters")
+    size = len(json.dumps(n, ensure_ascii=False).encode("utf-8"))
+    if size > NOTE_MAX_BYTES:
+        out.append(f"the note is {size} bytes; the limit is {NOTE_MAX_BYTES}")
+    return out
+
+
+def same_content(a, b):
+    strip = lambda n: {k: v for k, v in n.items() if k not in VOLATILE}
+    return strip(a) == strip(b)
+
+
+def merge_notes(existing, incoming, new=False):
+    """Safe resend. Returns (notes, rejected). A note whose id exists with the same content returns the existing note
+    (no duplicate, no error). The same id with different content is a conflict. A bad note is rejected with its reason."""
+    notes, rejected = list(existing), []
+    for n in incoming:
+        bad = note_problems(n, new)
+        if bad:
+            rejected.append({"id": n.get("id") if isinstance(n, dict) else None, "error": "; ".join(bad)})
+            continue
+        old = next((x for x in notes if x.get("id") == n["id"]), None)
+        if old is None:
+            notes.append(n)
+        elif not same_content(old, n):
+            rejected.append({"id": n["id"], "error": "conflict: this id is used by a note with other content"})
+    return notes, rejected
+
+
 # ---- the rules (small functions, so --break can take each one out) ----
 
 def r1_debounce(s, notes, asks):
@@ -151,7 +198,14 @@ def r7_whats_new(s, notes, asks):
     return []
 
 
-RULES = {"R1": r1_debounce, "R2": r2_worker, "R3": r3_done_proof, "R4": r4_box_in_view, "R5": r5_same_surface, "R6": r6_ask_shape, "R7": r7_whats_new}
+def r8_notes(s, notes, asks):
+    """R8: each note has a UUID or legacy id, stays within 65,536 bytes and 4,000 characters of text, and has no unknown field; an id is not used by two different notes."""
+    out = [f"R8 note {n.get('id')}: {e}" for n in notes for e in note_problems(n)]
+    _, rej = merge_notes([], notes)
+    return out + [f"R8 note {r['id']}: {r['error']}" for r in rej if r["error"].startswith("conflict")]
+
+
+RULES = {"R1": r1_debounce, "R2": r2_worker, "R3": r3_done_proof, "R4": r4_box_in_view, "R5": r5_same_surface, "R6": r6_ask_shape, "R7": r7_whats_new, "R8": r8_notes}
 
 
 def check(s, notes, asks, rules=None):
@@ -211,6 +265,10 @@ def bad_samples():
     def m_choices(s, n, a): a[0]["choices"] = ["Only one"]
     def m_agent(s, n, a): s["agent"].pop("mark")
     def m_extra(s, n, a): n[0]["parts"][0]["colour"] = "blue"
+    def m_big(s, n, a): n[0]["history"] = [{"id": "9", "text": "x" * 70000, "status": "done"}]
+    def m_badid(s, n, a): n[0]["id"] = "has a space"
+    def m_conflict(s, n, a): n.append({**n[0], "text": "Another text with the same id."})
+    def m_topextra(s, n, a): n[0]["colour"] = "blue"
     return [
         ("no debounce_seconds", "R1", m_debounce),
         ("an empty worker name", "R2", m_worker),
@@ -219,11 +277,15 @@ def bad_samples():
         ("a part that names another surface", "R5", m_surface),
         ("a question of 26 words", "R6", m_words),
         ("a website that says no What's new store", "R7", m_whatsnew),
+        ("a note over 65,536 bytes", "R8", m_big),
+        ("a note id that is neither a UUID nor a legacy id", None, m_badid),
+        ("one id used by two notes with different content", "R8", m_conflict),
         ("a status word the protocol does not know", None, m_status),
         ("a note with no parts", None, m_noparts),
         ("a question with one choice", None, m_choices),
         ("an agent with no mark", None, m_agent),
         ("a part with an unknown field", None, m_extra),
+        ("a note with an unknown top-level field", None, m_topextra),
     ]
 
 
@@ -247,7 +309,7 @@ def selftest(brk=False):
             caught = bool(check(s, n, a, rest))
             print(("✖ FAIL " if not caught else "✔ PASS ") + f"(break {rule}) {label} is rejected")
             broke += not caught
-        print(f"◆ {broke} checks fail when their rule is taken out" + (" (expected: 7)" if broke != 7 else ""))
+        print(f"◆ {broke} checks fail when their rule is taken out" + (" (expected: 9)" if broke != 9 else ""))
         return 0 if broke >= 2 else 1
 
     s, n, a = good()
@@ -258,6 +320,15 @@ def selftest(brk=False):
         errs = check(s, n, a)
         hit = [e for e in errs if e.startswith(rule)] if rule else errs
         expect(f"{label} is rejected" + (f" by {rule}" if rule else " by the schema"), bool(hit))
+    u = "0b9f6c1e-3d4a-4f5b-8c7d-9e0a1b2c3d4e"
+    one = {**copy.deepcopy(good()[1][0]), "id": u}
+    expect("a UUID id is a good new note id, a legacy id is not a new id but still loads", not note_problems(one, True) and note_problems({**one, "id": "7"}, True) and not note_problems({**one, "id": "7"}))
+    got, rej = merge_notes([one], [copy.deepcopy(one)])
+    expect("safe resend: the same id with the same content gives one note and no error", len(got) == 1 and not rej)
+    got, rej = merge_notes([one], [{**one, "text": "Other words"}])
+    expect("the same id with other content is a conflict", len(got) == 1 and len(rej) == 1 and "conflict" in rej[0]["error"])
+    got, rej = merge_notes([one], [{**one, "status": "sent"}])
+    expect("a status change on the same id is not a conflict", len(got) == 1 and not rej)
     expect("an unknown schema keyword is an error", bool(validate("x", {"type": "string", "format": "email"})))
     expect("an integer is not a boolean", bool(validate(True, {"type": "integer"})))
     for ex in sorted(p for p in (HERE / "examples").iterdir() if p.is_dir()):
