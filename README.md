@@ -40,7 +40,7 @@ The skill is `intent`. The protocol part is in [protocol/README.md](protocol/REA
 5. **What's new.** A short tour starts: a glowing blue ring around each new part, and the arrow glides to it. ← and → move through the steps.
 6. **✔ DONE.** Requests lists every change you asked for, with ✔ DONE next to the finished ones.
 
-The gear also has Look settings: a text size and a color theme for the kit's own tools.
+The gear also has Look settings: a text size and a theme (Light, Dark, or Auto) for the kit's own tools.
 
 ## Install
 You need an agent that can run the worker. Claude Code is the first one supported, so the install lines below are Claude Code commands. In Claude Code:
@@ -73,7 +73,7 @@ When the worker needs a decision, it asks in the page and points at the part:
 
 ![A tool note on the notes chip, with the wrench on](docs/images/tool-note.png)
 
-**Look.** Open the gear to get the control panel, in five sections: Text (size as a number, a slider, or four presets), Buttons (style: Soft pill, Outline, Filled, Square, Ghost; size and roundness sliders; switches for word labels and shadows), Color (five themes, plus your own accent color), Layout (spacing and bar height sliders), and Behavior (switches for motion and high contrast outlines, and the AI agent). Every control shows at once and is saved on this computer. It changes only the kit's own tools, never your site or your app, and Reset look puts every control back. The app template has the same panel.
+**Look.** Open the gear to get the control panel, a compact inspector with one label column and one value column, in five sections: Text (size as one number with steppers), Buttons (style: Soft pill, Outline, Filled, Square; size and roundness sliders; switches for word labels and shadows), Color (Theme: Light, Dark, or Auto, with a real dark set of colors; and the AI agent, whose brand color shows only on its own mark), Layout (spacing and bar height sliders), and Behavior (switches for motion and high contrast outlines). Every control shows at once and is saved on this computer. The bar is one thin hairline strip of borderless icon buttons: a selected button shows a soft tint and a dot under its icon. The Requests list has one line for each request, with a shape and a word for its state. The panel changes only the kit's own tools, never your site or your app, and Reset look puts every control back. An older saved look still loads (an old Teal or Graphite theme becomes Light, an old Ghost style becomes Soft pill). The app template has the same panel.
 
 | | App | Website |
 |---|---|---|
