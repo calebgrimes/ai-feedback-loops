@@ -123,7 +123,7 @@ Both:
 2. Run `claude` once in the app folder and accept the trust question. Without it, the app cannot start its change worker ("Workspace not trusted").
 3. To ask for a change: click Point and comment, click a part (or drag a frame over parts), write a note, and click Send. The notes go 15 seconds after the last one. Or right-click and pick "Change this app…".
 4. When the worker has a question, a card opens at the bottom left. Answer with a button or a few words.
-5. To make the app's tools comfortable, open the gear: pick a text size, a button style, a color theme, and more. Reset look undoes it.
+5. To make the app's tools comfortable, open the gear: pick a text size, a button style, a theme (Light, Dark, or Auto), and more. Reset look undoes it.
 6. Optional, for a screen with no Claude on it (a TV, a kiosk): set up the doorbell so that screen can start or wake the worker by itself. See README > Doorbell.
 
 Warning: never click a permission dialog for the person, and never use screen control to press Allow. The permission is their decision.

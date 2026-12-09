@@ -2,13 +2,13 @@
 <meta charset="utf-8">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
-<script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement,P={s:13,m:15,l:18,xl:21},p=Math.min(24,Math.max(10,Math.round(Number(l.pt))||P[l.size]||13));h.style.setProperty("--ks",p/15);h.dataset.ks=Object.keys(P).find((k)=>P[k]===p)||"c";h.dataset.kt=l.theme||"blue"}catch{}</script>
+<script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement,P={s:13,m:15,l:18,xl:21},p=Math.min(24,Math.max(10,Math.round(Number(l.pt))||P[l.size]||13));h.style.setProperty("--ks",p/15);h.dataset.ks=Object.keys(P).find((k)=>P[k]===p)||"c";h.dataset.kt=["light","dark","auto"].includes(l.theme)?l.theme:l.theme&&l.theme!=="blue"?(l.theme==="teal"||l.theme==="graphite"||l.theme==="hc"?"light":"auto"):"auto"}catch{}</script>
 <style>
 /* {{APP_NAME}}: a desktop app made with ai-feedback-loops (a Claude artifact or a Mac app).
    Colors: Okabe-Ito based. Blue means good or working, orange means bad or needs you. Never red with green.
    Every state has a shape and a word first; color is the third signal. */
 /* The app's own palette. <main> re-declares it, so a Look theme (set on :root) changes only the kit's own parts. */
-:root { --ks: 1; }
+:root { --ks: 1; --ink-rgb: 28 36 48; --hair: rgb(var(--ink-rgb) / .10); --ksurf: var(--pc-surf); --kcard: var(--panel); --kon: var(--bg); --kthumb: #fff; --shp: 0 8px 24px #10182820; --shc: 0 1px 2px #1018280f; --ag-claude: #D97757; --ag-codex: #111; --ag-gemini: #4285F4; --ag-other: #3D4852; }
 :root, main {
   --app-bg: #F7F7F5;
   --bg: #F7F7F5; --panel: #FFFFFF; --ink: #1C2430; --muted: #556070; --line: #D5D9DE;
@@ -28,14 +28,14 @@
   --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
   --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
   --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620;
-  --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; } }
+  --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; --ink-rgb: 232 236 240; --kthumb: #4A5563; --ag-codex: #fff; --ag-other: #B8C2CC; } }
 :root[data-theme="dark"], :root[data-theme="dark"] main {
   --app-bg: #14181E;
   --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #323B46;
   --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
   --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
   --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620;
-  --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; }
+  --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; --ink-rgb: 232 236 240; --kthumb: #4A5563; --ag-codex: #fff; --ag-other: #B8C2CC; }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -49,7 +49,7 @@ button { cursor: pointer; }
 [hidden] { display: none !important; }
 
 /* Top bar. It is also the window's drag area; its controls are not. */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--kd, 1)) calc(10px * var(--kd, 1)); padding: calc(10px * var(--kp, 1)) 16px; border-bottom: 1px solid var(--line); background: var(--panel); app-region: drag; -webkit-app-region: drag; min-height: calc(52px * var(--kp, 1)); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4px * var(--kd, 1)); padding: calc(5px * var(--kp, 1)) 12px; border-bottom: 1px solid var(--hair); background: var(--panel); app-region: drag; -webkit-app-region: drag; }
 .bar.inset { padding-left: 84px; } /* room for the macOS window buttons of the installed artifact */
 .bar h1 { font-size: 1.05rem; font-weight: 600; margin: 0 8px 0 0; white-space: nowrap; }
 .bar .grow { flex: 1; }
@@ -110,7 +110,6 @@ dialog h3 { margin-top: 0; }
 /* The top bar shows icons, not words. aria-label and title carry the words; Settings > Word labels on buttons adds them beside each icon. */
 .ibtn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; }
 .ibtn .ic { width: calc(20px * var(--ks) * var(--kb, 1)); height: calc(20px * var(--ks) * var(--kb, 1)); flex: none; }
-.ibtn .qm { font: 800 calc(17px * var(--ks))/1 var(--font); }
 .lb { display: none; }
 body.labels .lb { display: inline; }
 /* Point and comment: the look of the reel film. Colors are the --pc-* tokens (film colors in light, Okabe-Ito in dark).
@@ -118,12 +117,8 @@ body.labels .lb { display: inline; }
 body.pointing, body.pointing * { cursor: crosshair !important; }
 body.pointing .bar * { app-region: no-drag; -webkit-app-region: no-drag; }
 body.pointing { user-select: none; -webkit-user-select: none; }
-#pointBtn, #reqBtn, #gearBtn, #toolBtn { background: var(--kbg, var(--pc-surf, var(--bg))); color: var(--kfg, var(--ink)); border: var(--kbd, 1px solid var(--line)); box-shadow: var(--ksh, 0 1px 2px rgb(16 24 40 / .06), 0 2px 8px rgb(16 24 40 / .08)); justify-content: center; min-width: calc(38px * var(--ks) * var(--kb, 1)); min-height: calc(38px * var(--ks) * var(--kb, 1)); }
-#gearBtn { width: calc(38px * var(--ks) * var(--kb, 1)); height: calc(38px * var(--ks) * var(--kb, 1)); }
-#askBtn { background: var(--kbg, transparent); color: var(--kfg, var(--ink)); border: var(--kbd, 1px solid var(--line)); box-shadow: var(--ksh, none); }
-.bar .btn { border-radius: var(--kr, var(--krs, 999px)); }
-#pointBtn[aria-pressed="true"] .ic path { stroke: #fff; } #pointBtn .ic path.f { stroke: none; } #pointBtn[aria-pressed="true"] .ic path.f { fill: #fff; }
-#pointBtn[aria-pressed="true"] { background: var(--pc-label); border-color: var(--pc-label); color: var(--pc-on-blue); font-weight: 700; }
+
+#pointBtn .ic path.f { stroke: none; }
 /* the hover hint */
 #hl { position: fixed; z-index: 25; pointer-events: none; border: 2px dashed var(--pc-blue); border-radius: 6px; background: rgb(var(--pc-blue-rgb) / .06); display: none; }
 /* the click ring: 25% to 125% and fade, 0.34 s */
@@ -178,7 +173,7 @@ body.labels .pcbox .btn.rnd { width: auto; padding: 0 14px; }
 .pcbox .btn:not(.ghost):not(.sent) { background: var(--pc-ink); border-color: var(--pc-ink); color: var(--pc-on-ink); }
 .pcbox .btn.sent { background: var(--pc-surf); border-color: var(--pc-waitb); color: var(--pc-wait); }
 /* the notes chip: white, with an orange ◐; it bumps when a note joins */
-#qSend { background: var(--pc-surf); color: var(--ink); border-color: var(--line); font-weight: 700; box-shadow: 0 4px 12px rgb(3 8 20 / .15); transform-origin: 0 50%; }
+#qSend { transform-origin: 0 50%; }
 #qSend b { color: var(--pc-wait); font-weight: 800; }
 /* the DONE stamp: white on blue, a white border, turned 5 degrees; it lands 2.2 to 1 in 0.3 s */
 .pcstamp { position: fixed; z-index: 2147483000; pointer-events: none; font: 900 calc(27px * var(--ks)) var(--font); letter-spacing: .02em; color: var(--pc-on-blue); background: var(--pc-label); border: 2.5px solid #fff; border-radius: 9px; padding: 4px 13px; white-space: nowrap; box-shadow: 0 8px 22px rgb(0 0 0 / .4); transform: translate(-50%, -50%) rotate(-5deg); animation: pcStamp .3s cubic-bezier(.2,.9,.3,1.2) both; }
@@ -273,56 +268,101 @@ body.touring .toast { bottom: 84px; }
 /* Connect Claude (Mac app only, optional) */
 #cnPanel { right: 12px; top: 64px; width: min(440px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 80px); overflow: auto; }
 
-/* Look (0.7): text size and colors for the kit's own UI. Set on the root; the app's own Theme still works. */
-/* The text size is a number (px, 10 to 24). --ks = the number / 15; the script sets it on the root (and the script in the head, before first paint). */
-.look .ptrow { align-items: center; } .look .ptb { width: calc(30px * var(--ks)); padding: 4px 0; text-align: center; }
-.look .pti { width: 3.6em; text-align: center; border: 1px solid var(--line); border-radius: 999px; padding: 3px 6px; background: var(--panel); color: var(--ink); -moz-appearance: textfield; appearance: textfield; } .look .pti::-webkit-inner-spin-button, .look .pti::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.look .grp { display: flex; flex-wrap: wrap; gap: 6px; } .look .btn { padding: 4px 10px; }
-.look .agl { font-weight: 700; align-self: center; margin-right: 2px; } .look .sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; margin-right: 6px; vertical-align: -2px; }
-/* the light themes stand alone: they set their own light base, so a dark system theme cannot mix in */
-:root[data-kt="teal"], :root[data-kt="graphite"], :root[data-kt="hc"] { --bg: #F7F7F5; --panel: #FFFFFF; --ink: #1C2430; --muted: #556070; --line: #D5D9DE; --bad: #B35900; --bad-bg: #F8E6D2; --calm: #5A6470; --calm-bg: #E8EAED; color-scheme: light;
-  --pc-or: #FF9F0A; --pc-wait: #B25000; --pc-waitb: #E08A2E; --pc-on-ink: #FFFFFF; --pc-on-blue: #FFFFFF; --pc-quiet: #5B6577; --pc-ph: #636E82; --pc-field: #F6F9FF; --pc-gb: #CFD6E2; --pc-gt: #39424F; --pc-hi: #FFF1D9; --pc-surf: #FFFFFF; --pc-or-rgb: 255 159 10; }
-:root[data-kt="teal"] { --good: #00695C; --good-bg: #D6EEE9; --accent: #00695C; --ring: #00695C; --ring-glow: rgb(0 105 92 / .6); --pc-blue: #00897B; --pc-label: #00695C; --pc-blue-rgb: 0 137 123; }
-:root[data-kt="graphite"] { --good: #3D4852; --good-bg: #E3E6E9; --accent: #3D4852; --ring: #3D4852; --ring-glow: rgb(61 72 82 / .6); --pc-blue: #5B6672; --pc-label: #3D4852; --pc-ink: #1B1F24; --pc-blue-rgb: 91 102 114; }
-:root[data-kt="hc"] { --bg: #fff; --panel: #fff; --ink: #000; --muted: #000; --line: #000; --good: #000; --good-bg: #fff; --calm: #000; --calm-bg: #fff; --accent: #000; --ring: #000; --ring-glow: rgb(0 0 0 / .6);
-  --pc-blue: #000; --pc-label: #000; --pc-ink: #000; --pc-quiet: #000; --pc-ph: #444; --pc-field: #fff; --pc-gb: #000; --pc-gt: #000; --pc-hi: #fff; --pc-wait: #8A3B00; --pc-waitb: #8A3B00; --pc-surf: #fff; --pc-blue-rgb: 0 0 0; }
-:root[data-kt="hc"] .btn, :root[data-kt="hc"] .pop, :root[data-kt="hc"] .bar { border-width: 2px; border-color: #000; } :root[data-kt="hc"] .pcbox textarea { border-width: 3px; }
-:root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #4A5563; --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36;
-  --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
-  --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620;
-  --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; }
-/* Controls (0.12): switches, joined button rows, sliders and a color picker. Each one changes only the kit's own bar and popovers, never the site or the app. */
-#gearPop{width:min(calc(400px*var(--ks)),calc(100vw - 16px));max-width:none;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}
-.look{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:0}
-.look .ks{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.look .ks:first-child{border-top:0;padding-top:2px}
-.look .ks h4{margin:0;font-size:1.05em;font-weight:700;color:var(--ink)}
-.look .kc{display:flex;flex-direction:column;gap:4px}.look .kc .agl{align-self:flex-start}
-.look .kr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.look .kr .agl{flex:0 1 7.6em;min-width:0;margin:0}
-.look .kr input[type=range]{flex:1 1 6em;min-width:0;accent-color:var(--accent);margin:0}
-.look .kr output{min-width:3.4em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-.look .kacc output{text-align:left;min-width:0;flex:1}
-.look input[type=color]{width:calc(40px*var(--ks));height:calc(28px*var(--ks));padding:0;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer}
-.look .seg{display:flex;flex-wrap:wrap}.look .seg .btn{flex:1 1 auto;border-radius:0;margin:0 -1px -1px 0;padding:4px 8px;text-align:center;white-space:nowrap}
-.look .seg .btn:first-child{border-radius:999px 0 0 999px}.look .seg .btn:last-child{border-radius:0 999px 999px 0;margin-right:0}
-.look .btn[aria-pressed="true"]::before{content:"✔ "}
-.look .btn[aria-pressed="true"]{position:relative;z-index:1}
-.look .tg{display:flex;align-items:center;gap:8px;position:relative;cursor:pointer;min-height:calc(26px*var(--ks))}
-.look .tg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.look .trk{flex:none;box-sizing:border-box;width:2.7em;height:1.5em;border-radius:999px;border:2px solid var(--ink);position:relative;transition:background-color .15s,border-color .15s}
-.look .trk::after{content:"";position:absolute;top:50%;left:.18em;width:.9em;height:.9em;margin-top:-.45em;border-radius:50%;background:var(--ink);transition:left .15s,background-color .15s}
-.look .tg input:checked+.trk{background:var(--accent);border-color:var(--accent)}.look .tg input:checked+.trk::after{left:1.3em;background:var(--pc-on-blue)}
-.look .tg input:focus-visible+.trk{outline:2px solid var(--good);outline-offset:2px}
-.look .tl{flex:1}.look .tv{font-weight:700;min-width:2.2em;text-align:right}.look .tv::after{content:"Off"}.look .tg input:checked~.tv::after{content:"On"}
-.bar .btn{transition:background-color .15s,border-color .15s,box-shadow .15s}
-:root[data-kb="outline"]{--kbg:transparent;--kbd:2px solid var(--ink);--ksh:none}
-:root[data-kb="filled"]{--kbg:var(--ink);--kbd:1px solid var(--ink);--ksh:none;--kfg:var(--bg)}
-:root[data-kb="filled"] .bar .btn{color:var(--bg)}
-:root[data-kb="square"]{--krs:0px}
-:root[data-kb="ghost"]{--kbg:transparent;--kbd:1px solid transparent;--ksh:none}
-:root[data-kh="0"]{--ksh:none}
+/* Look: Light, Dark or Auto for the kit's own bar and popovers. Dark is a real dark set of colors, not an inversion. Auto follows the app's own theme. <main> keeps the app's palette, so a Look theme never changes the app's content. */
+:root[data-kt="light"] { --bg: #F7F7F5; --panel: #FFFFFF; --ink: #1C2430; --muted: #556070; --line: #D5D9DE; --good: #0072B2; --good-bg: #DCEBF5; --bad: #B35900; --bad-bg: #F8E6D2; --calm: #5A6470; --calm-bg: #E8EAED; --accent: #0072B2; --ring: #0072B2; --ring-glow: rgb(0 114 178 / .6); color-scheme: light;
+  --pc-blue: #0A84FF; --pc-label: #0A6CFF; --pc-or: #FF9F0A; --pc-wait: #B25000; --pc-waitb: #E08A2E; --pc-ink: #10141C; --pc-on-ink: #FFFFFF; --pc-on-blue: #FFFFFF; --pc-quiet: #5B6577; --pc-ph: #636E82; --pc-field: #F6F9FF; --pc-gb: #CFD6E2; --pc-gt: #39424F; --pc-hi: #FFF1D9; --pc-surf: #FFFFFF; --pc-blue-rgb: 10 132 255; --pc-or-rgb: 255 159 10; --ink-rgb: 28 36 48; --kthumb: #fff; --ag-codex: #111; --ag-other: #3D4852; }
+:root[data-kt="dark"] { --bg: #14181E; --panel: #1C222A; --ink: #E8ECF0; --muted: #A3ADB8; --line: #4A5563; --good: #56B4E9; --good-bg: #173246; --bad: #E69F00; --bad-bg: #3A2C12; --calm: #A3ADB8; --calm-bg: #262D36; --accent: #56B4E9; --ring: #56B4E9; --ring-glow: rgb(86 180 233 / .7); color-scheme: dark;
+  --pc-blue: #56B4E9; --pc-label: #56B4E9; --pc-or: #E69F00; --pc-wait: #E69F00; --pc-waitb: #E69F00; --pc-ink: #E8ECF0; --pc-on-ink: #14181E; --pc-on-blue: #0B1620; --pc-quiet: #A3ADB8; --pc-ph: #7C8794; --pc-field: #14181E; --pc-gb: #4A5563; --pc-gt: #E8ECF0; --pc-hi: #3A2C12; --pc-surf: #1C222A; --pc-blue-rgb: 86 180 233; --pc-or-rgb: 230 159 0; --ink-rgb: 232 236 240; --kthumb: #4A5563; --ag-codex: #fff; --ag-other: #B8C2CC; }
+/* Look C (hairline bar) with A's buttons (borderless icons, one family, one stroke weight). Shared by the app and Site Review. */
+.bar .dv{flex:none;width:1px;height:calc(16px*var(--ks));margin:0 calc(6px*var(--kd,1));background:rgb(var(--ink-rgb)/.14)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar select{height:calc(30px*var(--ks));padding:0 8px;border:1px solid rgb(var(--ink-rgb)/.16);border-radius:6px;background:transparent;color:var(--ink);font-size:.9em}
+.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-width:calc(40px*var(--ks)*var(--kb,1));width:auto;height:calc(40px*var(--ks)*var(--kb,1));min-height:0;padding:0;border:var(--kbd,0);border-radius:var(--kr,var(--krs,999px));background:var(--kbg,transparent);color:var(--kfg,rgb(var(--ink-rgb)/.78));box-shadow:none;font-weight:500;transition:background-color .08s,color .08s,transform .08s}
+.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn)::before{content:"";position:absolute;inset:-4px}
+.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn) .ic{width:calc(20px*var(--ks)*var(--kb,1));height:calc(20px*var(--ks)*var(--kb,1));flex:none}
+.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn):hover{background:rgb(var(--ink-rgb)/.08);color:var(--ink)}
+.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn):active{background:rgb(var(--ink-rgb)/.12);transform:scale(.96)}
+.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc(11px*var(--ks))}
+.bar .lb{font-size:.9em;font-weight:500}
+.bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn) .badge{position:absolute;top:-2px;right:-3px;min-width:16px;margin:0;padding:0 4px;font-size:calc(11px*var(--ks));line-height:16px;pointer-events:none}
+/* selected = a soft tint, a heavier stroke, and a small dot under the icon (a shape, not only a color) */
+.bar :is(#pointBtn,#toolBtn)[aria-pressed="true"],.bar :is(#askBtn,#reqBtn,#gearBtn)[aria-expanded="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink)}
+.bar :is(#pointBtn,#toolBtn)[aria-pressed="true"] svg:not(.mk) path,.bar :is(#askBtn,#reqBtn,#gearBtn)[aria-expanded="true"] svg path{stroke-width:2.25}
+.bar :is(#pointBtn,#toolBtn)[aria-pressed="true"]::after,.bar :is(#askBtn,#reqBtn,#gearBtn)[aria-expanded="true"]::after{content:"";position:absolute;bottom:calc(3px*var(--ks));left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accent)}
+.bar :is(#qSend,#tChip){display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:0;min-height:0;height:calc(26px*var(--ks));margin:0 2px;padding:0 calc(10px*var(--ks));border:1px solid rgb(var(--ink-rgb)/.12);border-radius:var(--kr,999px);background:var(--ksurf);color:var(--ink);box-shadow:var(--shc);font-size:calc(12.5px*var(--ks));font-weight:600;font-variant-numeric:tabular-nums}
+.bar :is(#qSend,#tChip) .ic{width:calc(13px*var(--ks));height:calc(13px*var(--ks))}
+.bar :is(#qSend,#tChip):hover{background:rgb(var(--ink-rgb)/.06)}
+:root[data-kb="outline"]{--kbd:1px solid rgb(var(--ink-rgb)/.35)}
+:root[data-kb="filled"]{--kbg:var(--ink);--kfg:var(--kon);--ag-codex:var(--kon);--ag-other:var(--kon)}
+:root[data-kb="filled"] .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn):hover{background:var(--ink);filter:brightness(1.3)}
+:root[data-kb="square"]{--kbg:rgb(var(--ink-rgb)/.08);--krs:0px}
+:root[data-kh="0"]{--shp:none;--shc:none}
 :root[data-ko="1"]{--kbd:2px solid var(--ink)}
-:root[data-ko="1"] #gearPop .btn,:root[data-ko="1"] #gearPop .pti,:root[data-ko="1"] #gearPop input[type=color],:root[data-ko="1"] .bar select{border:2px solid var(--ink)}
+:root[data-ko="1"] :is(#gearPop,#reqPop){border:2px solid var(--ink)}
+:root[data-ko="1"] #gearPop :is(.seg,.num){border:2px solid var(--ink)}
+:root[data-ko="1"] .bar select{border:2px solid var(--ink)}
 :root[data-ko="1"] :is(.bar,.pop) :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+/* Settings: a compact inspector. One label column, one value column, quiet section headers. */
+#gearPop,#reqPop{box-sizing:border-box;font-size:calc(14px*var(--ks));line-height:1.33;padding:.33em 0;gap:0;border:1px solid var(--hair);border-radius:8px;background:var(--kcard);box-shadow:var(--shp)}
+#gearPop{width:min(calc(430px*var(--ks)),calc(100vw - 32px));max-width:none;max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}
+.look{border:0;margin:0;padding:0;display:flex;flex-direction:column}
+.look .ks{padding:.17em 0;border-top:1px solid var(--hair)}.look .ks:first-child{border-top:0;padding-top:0}
+.look .ks h4{margin:0;padding:.5em 1em .17em;font-size:1em;font-weight:600;line-height:1.33;color:var(--muted)}
+.look .kr{display:grid;grid-template-columns:8em minmax(0,1fr);column-gap:.67em;align-items:center;min-height:2.33em;padding:0 1em}
+.look .agl{font-weight:400;color:var(--muted);white-space:nowrap}
+.look .kr:hover .agl,.look .tg:hover .tl{color:var(--ink)}
+.look .sl{display:grid;grid-template-columns:minmax(0,1fr) 3.4em;column-gap:.33em;align-items:center}
+.look .sl output{text-align:right;font-size:.96em;color:var(--muted);font-variant-numeric:tabular-nums}
+.look input[type=range]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:1.67em;margin:0;background:transparent;cursor:pointer;--p:50%}
+.look input[type=range]::-webkit-slider-runnable-track{height:.33em;border-radius:.17em;background:linear-gradient(to right,var(--accent) var(--p),rgb(var(--ink-rgb)/.14) var(--p))}
+.look input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:1.17em;height:1.17em;margin-top:-.42em;border-radius:50%;background:var(--kthumb);border:1px solid rgb(var(--ink-rgb)/.3);box-shadow:0 1px 2px rgb(0 0 0/.15)}
+.look input[type=range]::-moz-range-track{height:.33em;border-radius:.17em;background:rgb(var(--ink-rgb)/.14)}
+.look input[type=range]::-moz-range-progress{height:.33em;border-radius:.17em;background:var(--accent)}
+.look input[type=range]::-moz-range-thumb{width:1.17em;height:1.17em;border-radius:50%;background:var(--kthumb);border:1px solid rgb(var(--ink-rgb)/.3)}
+.look .num{display:inline-flex;align-items:stretch;justify-self:start;height:2em;width:6.6em;border:1px solid rgb(var(--ink-rgb)/.2);border-radius:5px;background:var(--ksurf);overflow:hidden}
+.look .num:has(.pti:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.look .pti{flex:1;min-width:0;width:2.6em;border:0;border-radius:0;background:transparent;padding:0 0 0 .67em;text-align:left;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.look .pti:focus-visible{outline:0}
+.look .pti::-webkit-inner-spin-button,.look .pti::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.look .un{align-self:center;padding-right:.33em;color:var(--muted);font-size:.92em}
+.look .ar{display:flex;flex-direction:column;width:1.6em;border-left:1px solid rgb(var(--ink-rgb)/.12)}
+.look .stp{flex:1;display:grid;place-items:center;min-width:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;color:var(--muted);cursor:pointer}
+.look .stp:hover{background:rgb(var(--ink-rgb)/.08);color:var(--ink)}.look .stp:active{background:rgb(var(--ink-rgb)/.14)}
+.look .stp svg{width:.83em;height:.83em;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.look .seg{display:flex;box-sizing:border-box;height:2em;padding:.17em;border-radius:.5em;background:rgb(var(--ink-rgb)/.06)}
+.look .seg button{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:.33em;min-height:0;padding:0 .17em;border:0;border-radius:.33em;background:transparent;color:var(--muted);font-size:.96em;font-weight:500;white-space:nowrap;cursor:pointer;transition:background-color .08s}
+.look .seg button:hover{background:rgb(var(--ink-rgb)/.05);color:var(--ink)}.look .seg button:active{background:rgb(var(--ink-rgb)/.1)}
+.look .seg button[aria-pressed="true"]{background:var(--kthumb);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px rgb(var(--ink-rgb)/.12),0 1px 1px rgb(0 0 0/.05)}
+.look .seg button[aria-pressed="true"]::after{content:"";position:absolute;left:50%;bottom:1px;width:.83em;height:2px;margin-left:-.42em;border-radius:1px;background:var(--accent)}
+.look .seg .lg{display:none;width:1.1em;height:1.1em;flex:none}.look .seg button[aria-pressed="true"] .lg{display:block}
+.look .tg{position:relative;display:grid;grid-template-columns:8em auto 1fr;column-gap:.67em;align-items:center;min-height:2.33em;padding:0 1em;cursor:pointer}
+.look .tg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.look .tl{order:1;color:var(--muted)}
+.look .trk{order:2;position:relative;box-sizing:border-box;width:2.33em;height:1.33em;border-radius:999px;background:rgb(var(--ink-rgb)/.2);transition:background-color .12s}
+.look .trk::after{content:"";position:absolute;top:.17em;left:.17em;width:1em;height:1em;border-radius:50%;background:#fff;box-shadow:0 0 1px rgb(0 0 0/.3);transition:left .12s}
+.look .trk::before{content:"";position:absolute;z-index:1;top:.33em;left:.33em;width:.67em;height:.67em;background:var(--accent);opacity:0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat;transition:left .12s}
+.look .tg input:checked+.trk{background:var(--accent)}
+.look .tg input:checked+.trk::after{left:1.17em}.look .tg input:checked+.trk::before{left:1.33em;opacity:1}
+.look .tg input:focus-visible+.trk{outline:2px solid var(--accent);outline-offset:2px}
+.look .tv{order:3;font-size:.92em;font-weight:600;color:var(--muted)}.look .tv::after{content:"Off"}.look .tg input:checked~.tv::after{content:"On"}
+.look #lookReset{display:block;width:100%;margin:.17em 0 0;padding:.67em 1em;border-top:1px solid var(--hair);color:var(--muted);text-align:left;text-decoration:none}
+.look #lookReset{font-size:1em}
+.look #lookReset:hover{background:rgb(var(--ink-rgb)/.04);color:var(--ink)}
+/* Requests: one line for each request, a status mark at the end (a shape and a word; blue = good, orange = needs you) */
+#reqPop{width:min(calc(460px*var(--ks)),calc(100vw - 32px));max-width:none}
+#reqPop ul{gap:0;max-height:50vh;overflow:auto}
+#reqPop li{align-items:center;justify-content:flex-start;gap:.67em;min-height:2.33em;padding:0 1em;border:0;border-top:1px solid rgb(var(--ink-rgb)/.06)}
+#reqPop li:first-child{border-top:0}#reqPop li:hover{background:rgb(var(--ink-rgb)/.04)}
+#reqPop li .n{flex:none;min-width:1.4em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+#reqPop li .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reqPop li .mark{flex:none;display:inline-flex;align-items:center;height:1.7em;padding:0 .5em;border:0;border-radius:4px;background:transparent;font-family:inherit;font-size:.84em;font-weight:700;letter-spacing:.03em;box-shadow:inset 0 0 0 1px rgb(var(--ink-rgb)/.25);color:var(--muted)}
+#reqPop li .mark.good{color:var(--good);background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:none}
+#reqPop li .mark.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent);box-shadow:inset 0 0 0 1px var(--bad)}
+#reqPop .err{min-height:0;padding:0 1em}#reqPop .err:empty{display:none}
+.look .zm{display:flex;align-items:center;gap:.5em}.look .zm .stp{flex:none;width:1.8em;height:1.8em;border:1px solid rgb(var(--ink-rgb)/.2);border-radius:5px;background:var(--ksurf);font-size:1.1em;line-height:1}
+.look select{justify-self:start;height:2em;padding:0 .5em;border:1px solid rgb(var(--ink-rgb)/.2);border-radius:5px;background:var(--ksurf);color:var(--ink);font-size:.96em}
+#gearPop>.row{margin:0;padding:.5em 1em;gap:.5em 1em;border-top:1px solid var(--hair)}
 :root[data-km="0"] :is(.bar,.pop,.bar *,.pop *,#gdRing,#gdRipple,.claude-mark,.pcout,.pcout .dash,.selbox,.pin,.pcstamp,.bump,#claude-cursor){transition:none!important;animation:none!important}
 </style>
 
@@ -333,12 +373,13 @@ body.touring .toast { bottom: 84px; }
     <button id="winFs" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen (⌃⌘F)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
   </div>
   <h1 id="appName">{{APP_NAME}}</h1>
-  <span class="grow"></span>
-  <button class="btn ghost ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12L12.00 1.80 M12 12L16.04 4.41 M12 12L20.72 6.34 M12 12L20.99 11.69 M12 12L21.36 16.98 M12 12L16.57 19.04 M12 12L12.35 21.99 M12 12L7.54 20.05 M12 12L3.10 17.56 M12 12L3.21 12.31 M12 12L3.00 7.41 M12 12L7.02 4.03" fill="none" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/></svg><span class="lb">Point and comment</span></button>
-  <button class="btn ghost ibtn" id="reqBtn" type="button" aria-expanded="false" aria-label="Requests" title="Requests" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <i class="dv" aria-hidden="true"></i>
+  <button class="btn ghost ibtn" id="pointBtn" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="lb">Point and comment</span></button>
   <button class="btn ibtn" id="qSend" type="button" aria-expanded="false" aria-controls="qPop" aria-label="Notes" title="Notes" hidden></button>
-  <button class="btn ghost ibtn" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden><span class="qm" aria-hidden="true">?</span><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
-  <button class="btn ghost icon" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge" id="gdBadge" hidden>0</span></button>
+  <span class="grow"></span>
+  <button class="btn ghost ibtn" id="askBtn" type="button" aria-label="Claude asks" title="Claude asks: questions from the change worker (Q)" aria-expanded="false" aria-controls="askPanel" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Questions</span><span class="badge" id="askBadge" hidden>0</span></button>
+  <button class="btn ghost ibtn" id="reqBtn" type="button" aria-expanded="false" aria-label="Requests" title="Requests" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Requests</span><span class="badge" id="reqBadge" hidden>0</span></button>
+  <button class="btn ghost ibtn" id="gearBtn" type="button" aria-label="Settings" title="Settings" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lb">Settings</span><span class="badge" id="gdBadge" hidden>0</span></button>
 </header>
 
 <main id="main">
@@ -363,41 +404,30 @@ body.touring .toast { bottom: 84px; }
 
 <!-- Settings (gear) -->
 <div class="pop" id="gearPop" role="dialog" aria-label="Settings" hidden>
-  <h3>Settings</h3>
   <div class="look" role="group" aria-label="Look and behavior">
     <section class="ks" aria-labelledby="khText"><h4 id="khText">Text</h4>
-      <div class="row"><span class="agl">App zoom</span>
-        <button class="btn ghost icon" id="tsDown" type="button" aria-label="Zoom out">−</button>
-        <span id="tsVal">100%</span>
-        <button class="btn ghost icon" id="tsUp" type="button" aria-label="Zoom in">+</button>
-        <button class="linkbtn" id="tsReset" type="button">Reset</button>
-      </div>
-      <div class="grp ptrow" role="group" aria-label="Text size in pixels"><span class="agl">Text size</span><button class="btn ghost ptb" id="lookPtDn" type="button" aria-label="Smaller text">−</button><input class="pti" id="lookPt" type="number" min="10" max="24" step="1" inputmode="numeric" aria-label="Text size in pixels" autocomplete="off"><span>px</span><button class="btn ghost ptb" id="lookPtUp" type="button" aria-label="Larger text">+</button></div>
-      <div class="kr"><input type="range" id="lookPtR" min="10" max="24" step="1" aria-label="Text size slider" autocomplete="off"><output id="lookPtV" for="lookPtR">13 px</output></div>
-      <div class="seg" role="group" aria-label="Text size presets" id="lookSize"></div>
+      <div class="kr"><span class="agl">App zoom</span><div class="zm"><button class="stp" id="tsDown" type="button" aria-label="Zoom out">&minus;</button><span id="tsVal">100%</span><button class="stp" id="tsUp" type="button" aria-label="Zoom in">+</button><button class="linkbtn" id="tsReset" type="button">Reset</button></div></div>
+      <div class="kr"><span class="agl">Text size</span><div class="num" role="group" aria-label="Text size in pixels"><input class="pti" id="lookPt" type="number" min="10" max="24" step="1" inputmode="numeric" aria-label="Text size in pixels" autocomplete="off"><span class="un">px</span><span class="ar"><button class="stp" id="lookPtUp" type="button" aria-label="Larger text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button><button class="stp" id="lookPtDn" type="button" aria-label="Smaller text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span></div></div>
     </section>
     <section class="ks" aria-labelledby="khButtons"><h4 id="khButtons">Buttons</h4>
-      <div class="kc"><span class="agl">Button style</span><div class="seg" role="group" aria-label="Button style" id="lookStyle"></div></div>
-      <div class="kr"><span class="agl">Button size</span><input type="range" id="kbSize" min="80" max="140" step="5" aria-label="Button size" autocomplete="off"><output id="kbSizeV" for="kbSize">100%</output></div>
-      <div class="kr"><span class="agl">Roundness</span><input type="range" id="kRound" min="0" max="100" step="5" aria-label="Corner roundness, 0 is square, 100 is a full pill" autocomplete="off"><output id="kRoundV" for="kRound">100</output></div>
-      <label class="tg"><input type="checkbox" role="switch" id="lblChk" aria-label="Word labels on buttons" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Word labels on buttons</span><span class="tv" aria-hidden="true"></span></label>
+      <div class="kr"><span class="agl">Style</span><div class="seg" role="group" aria-label="Button style" id="lookStyle"></div></div>
+      <div class="kr"><span class="agl">Size</span><div class="sl"><input type="range" id="kbSize" min="80" max="140" step="5" aria-label="Button size" autocomplete="off"><output id="kbSizeV" for="kbSize">100%</output></div></div>
+      <div class="kr"><span class="agl">Roundness</span><div class="sl"><input type="range" id="kRound" min="0" max="100" step="5" aria-label="Corner roundness, 0 is square, 100 is a full pill" autocomplete="off"><output id="kRoundV" for="kRound">100</output></div></div>
+      <label class="tg"><input type="checkbox" role="switch" id="lblChk" aria-label="Word labels on buttons" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Word labels</span><span class="tv" aria-hidden="true"></span></label>
       <label class="tg"><input type="checkbox" role="switch" id="kShadow" aria-label="Shadows" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Shadows</span><span class="tv" aria-hidden="true"></span></label>
     </section>
     <section class="ks" aria-labelledby="khColor"><h4 id="khColor">Color</h4>
-      <div class="grp" role="group" aria-label="Color themes" id="lookTheme"></div>
-      <div class="row"><label class="agl" for="themeSel">Light or dark</label>
-        <select id="themeSel" autocomplete="off"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
-      </div>
-      <div class="kr kacc"><span class="agl">Accent color</span><input type="color" id="kAccent" aria-label="Custom accent color" value="#0072b2" autocomplete="off"><output id="kAccentV" for="kAccent">Theme color</output><button class="linkbtn" id="kAccentOff" type="button">Use theme color</button></div>
+      <div class="kr"><span class="agl">Theme</span><div class="seg" role="group" aria-label="Theme" id="lookTheme"></div></div>
+      <div class="kr"><span class="agl">AI agent</span><div class="seg" role="group" aria-label="AI agent" id="lookAgent"></div></div>
+      <div class="kr"><label class="agl" for="themeSel">App colors</label><select id="themeSel" autocomplete="off"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
     </section>
     <section class="ks" aria-labelledby="khLayout"><h4 id="khLayout">Layout</h4>
-      <div class="kr"><span class="agl">Spacing</span><input type="range" id="kSpace" min="50" max="150" step="5" aria-label="Spacing between bar buttons" autocomplete="off"><output id="kSpaceV" for="kSpace">100%</output></div>
-      <div class="kr"><span class="agl">Bar height</span><input type="range" id="kBar" min="50" max="200" step="10" aria-label="Bar height" autocomplete="off"><output id="kBarV" for="kBar">100%</output></div>
+      <div class="kr"><span class="agl">Spacing</span><div class="sl"><input type="range" id="kSpace" min="50" max="150" step="5" aria-label="Spacing between bar buttons" autocomplete="off"><output id="kSpaceV" for="kSpace">100%</output></div></div>
+      <div class="kr"><span class="agl">Bar height</span><div class="sl"><input type="range" id="kBar" min="50" max="200" step="10" aria-label="Bar height" autocomplete="off"><output id="kBarV" for="kBar">100%</output></div></div>
     </section>
     <section class="ks" aria-labelledby="khBehavior"><h4 id="khBehavior">Behavior</h4>
-      <label class="tg"><input type="checkbox" role="switch" id="kMotion" aria-label="Motion and animations" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Motion and animations</span><span class="tv" aria-hidden="true"></span></label>
-      <label class="tg"><input type="checkbox" role="switch" id="kOutline" aria-label="High contrast outlines" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">High contrast outlines</span><span class="tv" aria-hidden="true"></span></label>
-      <div class="kc"><span class="agl">AI agent</span><div class="seg" role="group" aria-label="AI agent" id="lookAgent"></div></div>
+      <label class="tg"><input type="checkbox" role="switch" id="kMotion" aria-label="Motion and animations" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Motion</span><span class="tv" aria-hidden="true"></span></label>
+      <label class="tg"><input type="checkbox" role="switch" id="kOutline" aria-label="High contrast outlines" autocomplete="off"><span class="trk" aria-hidden="true"></span><span class="tl">Outlines</span><span class="tv" aria-hidden="true"></span></label>
     </section>
     <button class="linkbtn" id="lookReset" type="button">Reset look</button>
   </div>
@@ -417,7 +447,6 @@ body.touring .toast { bottom: 84px; }
 
 <!-- Requests: the rows of changes.md -->
 <div class="pop" id="reqPop" role="dialog" aria-label="Requests" hidden>
-  <h3>Requests (changes.md)</h3>
   <ul id="reqList"></ul>
   <div class="err" id="reqErr"></div>
 </div>
@@ -550,55 +579,45 @@ function setupSettings() {
   { const on = load("labels", false) === true; $("lblChk").checked = on; document.body.classList.toggle("labels", on); } // word labels beside the icons (off by default)
   $("lblChk").onchange = () => { save("labels", $("lblChk").checked); document.body.classList.toggle("labels", $("lblChk").checked); };
   // Look: text size, buttons, color, layout and behavior for the kit's own UI. One key (kit.look); the head script applies the text size and theme before first paint.
-  const LOOK_SIZES = [["s", "Small", 13], ["m", "Medium", 15], ["l", "Large", 18], ["xl", "Extra large", 21]]; // the preset buttons set the number (px)
-  const LOOK_THEMES = [["blue", "Blue", "#0072B2"], ["teal", "Teal", "#00695C"], ["graphite", "Graphite", "#3D4852"], ["hc", "High contrast", "#000"], ["dark", "Dark", "#14181E"]];
-  const LOOK_STYLES = [["soft", "Soft pill"], ["outline", "Outline"], ["filled", "Filled"], ["square", "Square"], ["ghost", "Ghost"]];
+  const LOOK_SIZES = [["s", "Small", 13], ["m", "Medium", 15], ["l", "Large", 18], ["xl", "Extra large", 21]]; // a size key names a number (px); the head script and the saved look use the key
+  const LOOK_THEMES = [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]];
+  const themeOf = (t) => (t === "light" || t === "dark" || t === "auto" ? t : t === "teal" || t === "graphite" || t === "hc" ? "light" : "auto"); // an older saved color theme: teal, graphite and high contrast are Light; blue followed the app, so it is Auto
+  const LOOK_STYLES = [["soft", "Soft pill"], ["outline", "Outline"], ["filled", "Filled"], ["square", "Square"]]; // an older saved "ghost" is now the plain soft look
   const LOOK_RANGE = { kb: [80, 140], round: [0, 100], kd: [50, 150], kp: [50, 200] }; // button size %, roundness, spacing %, bar height %
   const PT_MIN = 10, PT_MAX = 24, clampPt = (n) => Math.min(PT_MAX, Math.max(PT_MIN, Math.round(n))), inR = (k, v) => Math.min(LOOK_RANGE[k][1], Math.max(LOOK_RANGE[k][0], Math.round(Number(v))));
-  const LOOK_DEF = { size: "s", pt: 13, theme: "blue", style: "soft", kb: 100, round: null, kd: 100, kp: 100, accent: "", shadow: true, motion: true, outline: false };
-  let look = { ...LOOK_DEF }; // no saved choice = Small, Blue, Soft pill
-  try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt)) && l.pt !== null && l.pt !== "") look.pt = clampPt(Number(l.pt)); else if (pr) look.pt = pr[2]; if (LOOK_THEMES.some((x) => x[0] === l.theme)) look.theme = l.theme;
+  const LOOK_DEF = { size: "s", pt: 13, theme: "auto", style: "soft", kb: 100, round: null, kd: 100, kp: 100, shadow: true, motion: true, outline: false };
+  let look = { ...LOOK_DEF }; // no saved choice = Small, Auto, Soft pill
+  try { const l = JSON.parse(localStorage.getItem("kit.look") || "{}"); const pr = LOOK_SIZES.find((x) => x[0] === l.size); if (Number.isFinite(Number(l.pt)) && l.pt !== null && l.pt !== "") look.pt = clampPt(Number(l.pt)); else if (pr) look.pt = pr[2]; look.theme = themeOf(l.theme);
     if (LOOK_STYLES.some((x) => x[0] === l.style)) look.style = l.style; // an older saved look has none of the new keys: they keep their defaults
     for (const k of Object.keys(LOOK_RANGE)) if (l[k] != null && l[k] !== "" && Number.isFinite(Number(l[k]))) look[k] = inR(k, l[k]);
-    if (/^#[0-9a-f]{6}$/i.test(l.accent)) look.accent = l.accent.toLowerCase(); look.shadow = l.shadow !== false; look.motion = l.motion !== false; look.outline = l.outline === true; } catch {}
-  const ACCENT_VARS = ["--accent", "--good", "--pc-blue", "--pc-label", "--ring"]; // the custom accent sets these on the root: the app's own palette is declared again below the root, so it never changes
+    look.shadow = l.shadow !== false; look.motion = l.motion !== false; look.outline = l.outline === true; } catch {}
   function applyLook() {
     look.pt = clampPt(look.pt); look.size = LOOK_SIZES.find((x) => x[2] === look.pt)?.[0] || "c";
     const r = document.documentElement, S = r.style;
-    document.documentElement.style.setProperty("--ks", String(look.pt / 15)); document.documentElement.dataset.ks = look.size; document.documentElement.dataset.kt = look.theme;
+    S.setProperty("--ks", String(look.pt / 15)); r.dataset.ks = look.size; r.dataset.kt = look.theme;
     r.dataset.kb = look.style; r.dataset.kh = look.shadow ? "1" : "0"; r.dataset.km = look.motion ? "1" : "0"; r.dataset.ko = look.outline ? "1" : "0";
     S.setProperty("--kb", String(look.kb / 100)); S.setProperty("--kd", String(look.kd / 100)); S.setProperty("--kp", String(look.kp / 100));
     if (look.round == null) S.removeProperty("--kr"); else S.setProperty("--kr", look.round >= 100 ? "999px" : look.round * 0.25 + "px");
-    if (look.accent) {
-      const n = parseInt(look.accent.slice(1), 16), R = n >> 16, G = (n >> 8) & 255, Bl = n & 255, on = (0.2126 * R + 0.7152 * G + 0.0722 * Bl) / 255 > 0.55 ? "#000" : "#fff";
-      for (const v of ACCENT_VARS) S.setProperty(v, look.accent);
-      S.setProperty("--pc-blue-rgb", `${R} ${G} ${Bl}`); S.setProperty("--ring-glow", `rgb(${R} ${G} ${Bl} / .6)`); S.setProperty("--good-bg", `color-mix(in srgb, ${look.accent} 16%, var(--panel))`); S.setProperty("--kon", on); S.setProperty("--pc-on-blue", on); r.dataset.kc = "1";
-    } else { for (const v of [...ACCENT_VARS, "--pc-blue-rgb", "--ring-glow", "--good-bg", "--kon", "--pc-on-blue"]) S.removeProperty(v); delete r.dataset.kc; }
     try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}
-    $("lookPt").value = String(look.pt); $("lookPtR").value = String(look.pt); $("lookPtV").textContent = look.pt + " px";
-    for (const b of document.querySelectorAll("[data-ls]")) b.setAttribute("aria-pressed", String(b.dataset.ls === look.size));
+    $("lookPt").value = String(look.pt);
     for (const b of document.querySelectorAll("[data-lt]")) b.setAttribute("aria-pressed", String(b.dataset.lt === look.theme));
     for (const b of document.querySelectorAll("[data-lb]")) b.setAttribute("aria-pressed", String(b.dataset.lb === look.style));
     const rd = look.round == null ? (look.style === "square" ? 0 : 100) : look.round;
     for (const [id, v, u] of [["kbSize", look.kb, "%"], ["kRound", rd, ""], ["kSpace", look.kd, "%"], ["kBar", look.kp, "%"]]) { $(id).value = String(v); $(id + "V").textContent = v + u; }
+    for (const e of document.querySelectorAll(".look input[type=range]")) e.style.setProperty("--p", ((e.value - e.min) / (e.max - e.min)) * 100 + "%"); // the filled part of each slider
     for (const [id, v] of [["kShadow", look.shadow], ["kMotion", look.motion], ["kOutline", look.outline]]) $(id).checked = v;
-    const th = getComputedStyle(r).getPropertyValue("--accent").trim(); const a = look.accent || (/^#[0-9a-f]{6}$/i.test(th) ? th.toLowerCase() : "#0072b2");
-    if ($("kAccent").value !== a) $("kAccent").value = a; $("kAccentV").textContent = look.accent || "Theme color"; $("kAccentOff").hidden = !look.accent;
     const g = document.getElementById("gearPop"); if (!g.hidden) { g.style.top = document.getElementById("gearBtn").getBoundingClientRect().bottom + 8 + "px"; g.style.left = Math.max(8, Math.min(parseFloat(g.style.left) || 0, innerWidth - g.offsetWidth - 8)) + "px"; fitGear(); } // the popover grows with the text size: keep it on screen
   }
-  const BTN_CLASS = "btn ghost";
-  for (const [k, name, pt] of LOOK_SIZES) { const b = document.createElement("button"); b.className = BTN_CLASS; b.type = "button"; b.textContent = name; b.dataset.ls = k; $("lookSize").append(b); b.onclick = () => { look.pt = pt; applyLook(); }; }
-  for (const [k, name] of LOOK_STYLES) { const b = document.createElement("button"); b.className = BTN_CLASS; b.type = "button"; b.textContent = name; b.dataset.lb = k; $("lookStyle").append(b); b.onclick = () => { look.style = k; look.round = null; applyLook(); }; } // a new style shows its own corners: the roundness slider starts over
+  const segBtn = (host, attr, k, name, on) => { const b = document.createElement("button"); b.type = "button"; b.dataset[attr] = k; b.append(el("span", null, name)); host.append(b); b.onclick = on; return b; };
+  for (const [k, name] of LOOK_STYLES) segBtn($("lookStyle"), "lb", k, name, () => { look.style = k; look.round = null; applyLook(); }); // a new style shows its own corners: the roundness slider starts over
+  for (const [k, name] of LOOK_THEMES) segBtn($("lookTheme"), "lt", k, name, () => { look.theme = k; applyLook(); });
   $("lookPtDn").onclick = () => { look.pt -= 1; applyLook(); }; $("lookPtUp").onclick = () => { look.pt += 1; applyLook(); };
   $("lookPt").onchange = () => { const n = Number($("lookPt").value); if ($("lookPt").value.trim() !== "" && Number.isFinite(n)) look.pt = n; applyLook(); }; // a typed value is clamped; an empty or bad one goes back to the old number
-  $("lookPtR").oninput = () => { look.pt = Number($("lookPtR").value); applyLook(); };
   for (const [id, k] of [["kbSize", "kb"], ["kRound", "round"], ["kSpace", "kd"], ["kBar", "kp"]]) $(id).oninput = () => { look[k] = inR(k, $(id).value); applyLook(); };
   for (const [id, k] of [["kShadow", "shadow"], ["kMotion", "motion"], ["kOutline", "outline"]]) $(id).onchange = () => { look[k] = $(id).checked; applyLook(); };
-  $("kAccent").oninput = () => { look.accent = $("kAccent").value.toLowerCase(); applyLook(); }; $("kAccentOff").onclick = () => { look.accent = ""; applyLook(); };
-  for (const [k, name, c] of LOOK_THEMES) { const b = document.createElement("button"); b.className = BTN_CLASS; b.type = "button"; b.dataset.lt = k; const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = c; sw.style.color = c === "#14181E" ? "#E8ECF0" : c; b.append(sw, name); $("lookTheme").append(b); b.onclick = () => { look.theme = k; applyLook(); }; }
-  $("lookReset").onclick = () => { look = { ...LOOK_DEF }; $("lblChk").checked = false; $("lblChk").onchange(); applyLook(); }; // back to Small, Blue, Soft pill, every control at its start
+  $("lookReset").onclick = () => { look = { ...LOOK_DEF }; $("lblChk").checked = false; $("lblChk").onchange(); applyLook(); }; // back to Small, Auto, Soft pill, every control at its start
   applyLook();
-  for (const [k, name] of AGENTS) { const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = name; b.dataset.ag = k; $("lookAgent").append(b); b.onclick = () => setAgent(k); }
+  for (const [k, name] of AGENTS) { const b = segBtn($("lookAgent"), "ag", k, name, () => setAgent(k)); b.insertAdjacentHTML("afterbegin", `<svg class="lg" viewBox="0 0 24 24" aria-hidden="true">${MARKS[k]}</svg>`); } // the chosen agent shows its own mark, in its own color
   paintMark();
   $("tourBtn").onclick = gdListOpen;
   $("guideBtn").onclick = () => { popToggle($("gearPop"), $("gearBtn"), false); gdGuideOpen(true); };
@@ -638,7 +657,7 @@ const GUIDE = [
   { id: "news", title: "What's new and this Guide", steps: [
     { sel: "#gearBtn", title: "Catch up", text: "⚙ › What's new lists every change you have not seen. The number on ⚙ counts them." },
     { sel: "#themeSel", title: "Your look", text: "Pick light, dark, or the system theme. The text size is above it.", needs: "settings" },
-    { sel: "#lookSize", title: "Look", text: "⚙ sets the text size, button style, colors, layout, and motion of the tools. Reset look undoes it.", needs: "settings" },
+    { sel: "#lookStyle", title: "Look", text: "⚙ sets the text size, button style, colors, layout, and motion of the tools. Reset look undoes it.", needs: "settings" },
   ] },
 ];
 // Show it: a hidden part can need a panel open first. Each "on" opens it and returns a function that closes it again.
@@ -1120,12 +1139,12 @@ async function sentTick() { // true when a DONE stamp landed
 // The AI setting picks the point button's mark and the quick step. The person's choice (saved) wins; the page maker may set
 // data-agent on <html> for the first choice; the default is claude. The worker start command is still Claude only.
 const AGENTS = [["claude", "Claude"], ["codex", "Codex"], ["gemini", "Gemini"], ["other", "Other"]];
-const f20 = (p, fill, k = .8333) => `<g transform="translate(${12 - 12 * k} ${12 - 12 * k}) scale(${k})"><path class="f" fill="${fill}" d="${p}"/></g>`; // the brand files fill all 24 units; Lucide strokes fill about 20, so k shrinks them; the thin Gemini star keeps k = 1
+const f20 = (p, fill, k = .8333) => `<g transform="translate(${12 - 12 * k} ${12 - 12 * k}) scale(${k})"><path class="f" style="fill:${fill}" d="${p}"/></g>`; // the brand files fill all 24 units; Lucide strokes fill about 20, so k shrinks them; the thin Gemini star keeps k = 1
 const MARKS = { // Simple Icons (CC0) for openai and googlegemini; the Claude spark and the neutral sparkle are drawn here
-  claude: `<path d="M12 12L12.00 1.80 M12 12L16.04 4.41 M12 12L20.72 6.34 M12 12L20.99 11.69 M12 12L21.36 16.98 M12 12L16.57 19.04 M12 12L12.35 21.99 M12 12L7.54 20.05 M12 12L3.10 17.56 M12 12L3.21 12.31 M12 12L3.00 7.41 M12 12L7.02 4.03" fill="none" stroke="#D97757" stroke-width="2.5" stroke-linecap="round"/>`,
-  codex: f20("M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z", "currentColor"),
-  gemini: f20("M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81", "#4285F4", 1),
-  other: `<path d="M12 3C12 8.5 14 10 21 12C14 14 12 15.5 12 21C12 15.5 10 14 3 12C10 10 12 8.5 12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`,
+  claude: f20("m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z", "var(--ag-claude)"),
+  codex: f20("M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z", "var(--ag-codex)"),
+  gemini: f20("M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81", "var(--ag-gemini)", 1),
+  other: `<path d="M12 3C12 8.5 14 10 21 12C14 14 12 15.5 12 21C12 15.5 10 14 3 12C10 10 12 8.5 12 3Z" fill="none" style="stroke:var(--ag-other)" stroke-width="2" stroke-linejoin="round"/>`,
 };
 // One row for each agent. {prompt} and {model} fill in. null = TO CONFIRM: that agent skips the quick step.
 // gemini needs a model name: the page maker sets data-quick-model on <html>. With no name, the quick step is skipped.
@@ -1396,7 +1415,7 @@ async function showRequests() {
   $("reqErr").textContent = "";
   try {
     const rows = parseLedger(await D.fs.readFile(APP_DIR + "/changes.md", "utf8"));
-    $("reqList").replaceChildren(...(rows.length ? rows.slice().reverse().map((r) => { const li = el("li"); li.append(el("span", null, `${r.n}. ${r.text}`), mark(ledgerState(r.status), (r.status.match(/^[A-Z][A-Z ]*[A-Z]/) || [""])[0].trim().slice(0, 12))); li.title = r.status + (r.where ? " · " + r.where : ""); return li; }) : [el("li", "muted", "No requests yet.")]));
+    $("reqList").replaceChildren(...(rows.length ? rows.slice().reverse().map((r) => { const li = el("li"); li.append(el("span", "n", r.n), el("span", "tx", r.text), mark(ledgerState(r.status), (r.status.match(/^[A-Z][A-Z ]*[A-Z]/) || [""])[0].trim().slice(0, 12))); li.title = r.status + (r.where ? " · " + r.where : ""); return li; }) : [el("li", "muted", "No requests yet.")]));
   } catch (e) { $("reqErr").textContent = "✖ Could not read changes.md: " + String(e.message || e); }
 }
 

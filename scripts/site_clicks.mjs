@@ -103,9 +103,9 @@ const BREAKS = [
   ["if (on) setPointing(false); else if (target?.tool)", "if (false) setPointing(false); else if (target?.tool)", "turning on tool mode turns page Point off"],
   ['await D.fs.rename(f + ".page.tmp", f);', "", "with full access, Copy for Claude also saves the notes to kit-notes.md"],
   // 0.7
-  ['document.documentElement.style.setProperty("--ks", String(look.pt / 15));', '', LOOK_NAMES.size],
+  ['S.setProperty("--ks", String(look.pt / 15));', '', LOOK_NAMES.size],
   ["width:min(calc(340px*var(--ks)),calc(100vw - 32px));border:0", "width:calc(340px*var(--ks));border:0", LOOK_NAMES.fit],
-  [':root[data-kt="teal"]{', ':root[data-kt="tealx"]{', LOOK_NAMES.vars],
+  [':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;--muted:#A3ADB8;--line:#4A5563;--card:#1C222A;', ':root[data-kt="darkx"]{--bg:#14181E;--ink:#E8ECF0;--muted:#A3ADB8;--line:#4A5563;--card:#1C222A;', LOOK_NAMES.vars],
   [':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;', ':root[data-kt="dark"]{--bg:#14181E;--ink:#5A6470;', LOOK_NAMES.contrast],
   ['try { localStorage.setItem("kit.look", JSON.stringify(look)); } catch {}', "", LOOK_NAMES.reload],
   ['$("lookReset").onclick = () => { look = { ...LOOK_DEF }; $("lblChk").checked = false; $("lblChk").onchange(); applyLook(); };', '$("lookReset").onclick = () => {};', LOOK_NAMES.reset],
@@ -131,20 +131,26 @@ const BREAKS = [
   // 0.11
   ['typeof e.id === "string" && e.id && typeof e.title', 'typeof e.id === "string" && typeof e.title', NF.news],
   ['&& !wnSeen.has(e.id) && !wnShown.some', '&& !wnShown.some', NF.once],
-  // 0.12 (BREAK_FROM = the index of the first of these fifteen)
-  [':root[data-kh="0"]{--ksh:none}', ':root[data-kh="0"]{--kshx:none}', LOOK_NAMES.shadow],
+  // 0.12 and 0.14 (BREAK_FROM = the index of the first of these)
+  [':root[data-kh="0"]{--shp:none;--shc:none}', ':root[data-kh="0"]{--shpx:none;--shc:none}', LOOK_NAMES.shadow],
   ['data-km="0"] :is(', 'data-km="9"] :is(', LOOK_NAMES.motion],
   [':root[data-ko="1"]{--kbd:2px solid var(--ink)}', ':root[data-ko="1"]{--kbd:1px solid var(--ink)}', LOOK_NAMES.outline],
-  [':root[data-kb="square"]{--krs:0px}', ':root[data-kb="square"]{--krs:9px}', LOOK_NAMES.styles],
-  ["min-width:calc(38px*var(--ks)*var(--kb,1));min-height:calc(38px*var(--ks)*var(--kb,1))", "min-width:calc(38px*var(--ks));min-height:calc(38px*var(--ks))", LOOK_NAMES.bsize],
-  ["#gearBtn{border-radius:var(--kr,var(--krs,999px));font-weight:600}", "#gearBtn{border-radius:999px;font-weight:600}", LOOK_NAMES.round],
-  ["gap:calc(8px*var(--kd,1)) calc(10px*var(--kd,1));", "gap:8px 10px;", LOOK_NAMES.space],
-  ["padding-block:calc(8px*var(--kp,1));", "padding-block:8px;", LOOK_NAMES.barh],
-  ["for (const v of ACCENT_VARS) S.setProperty(v, look.accent);", "", LOOK_NAMES.accent],
+  [':root[data-kb="square"]{--kbg:rgb(var(--ink-rgb)/.08);--krs:0px}', ':root[data-kb="square"]{--kbg:rgb(var(--ink-rgb)/.08);--krs:9px}', LOOK_NAMES.styles],
+  ["height:calc(40px*var(--ks)*var(--kb,1));min-height:0;padding:0;border:var(--kbd,0)", "height:calc(40px*var(--ks));min-height:0;padding:0;border:var(--kbd,0)", LOOK_NAMES.bsize],
+  ["border-radius:var(--kr,var(--krs,999px));background:var(--kbg,transparent)", "border-radius:999px;background:var(--kbg,transparent)", LOOK_NAMES.round],
+  ["gap:calc(4px*var(--kd,1));padding-block", "gap:4px;padding-block", LOOK_NAMES.space],
+  ["padding-block:calc(5px*var(--kp,1));", "padding-block:5px;", LOOK_NAMES.barh],
   ["look.shadow = l.shadow !== false;", "look.shadow = true;", LOOK_NAMES.persist],
-  ["look = { ...LOOK_DEF }; $(\"lblChk\").checked = false;", "look = { ...LOOK_DEF, accent: look.accent }; $(\"lblChk\").checked = false;", LOOK_NAMES.reset2],
+  ["look = { ...LOOK_DEF }; $(\"lblChk\").checked = false;", "look = { ...LOOK_DEF, kb: look.kb }; $(\"lblChk\").checked = false;", LOOK_NAMES.reset2],
   ["look.motion = l.motion !== false;", "look.motion = !!l.motion;", LOOK_NAMES.old],
-  ['S.setProperty("--kon", on);', 'S.setProperty("--kon", on); $("view").contentDocument.getElementById("title").style.color = look.accent;', LOOK_NAMES.ctlApp],
+  ['S.setProperty("--kb", String(look.kb / 100));', 'S.setProperty("--kb", String(look.kb / 100)); $("view").contentDocument.getElementById("title").style.color = look.kb > 120 ? "red" : "";', LOOK_NAMES.ctlApp],
+  // 0.14: the look of the bar and Settings (Hairline bar, Glass buttons)
+  ['const LOOK_THEMES = [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]];', 'const LOOK_THEMES = [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"], ["teal", "Teal"]];', LOOK_NAMES.themes],
+  [':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;--muted:#A3ADB8;--line:#4A5563;--card:#1C222A;', ':root[data-kt="dark"]{--bg:#14181E;--ink:#E8ECF0;--muted:#A3ADB8;--line:#4A5563;--card:#FFFFFF;', LOOK_NAMES.dark],
+  ["border:var(--kbd,0);border-radius", "border:1px solid var(--ink);border-radius", LOOK_NAMES.noborder],
+  ['[aria-expanded="true"]::after{content:"";position:absolute;bottom', '[aria-expanded="true"]::after{content:none;position:absolute;bottom', LOOK_NAMES.dot],
+  ['.look .seg button[aria-pressed="true"] .lg{display:block}', '.look .seg button[aria-pressed="true"] .lg{display:none}', LOOK_NAMES.agent],
+  ['const themeOf = (t) => (t === "dark" || t === "auto" ? t : "light");', 'const themeOf = (t) => t;', LOOK_NAMES.oldTheme],
   ['id="kbSize" min="80" max="140" step="5" aria-label="Button size"', 'id="kbSize" min="80" max="140" step="5"', LOOK_NAMES.names],
   ["overflow-y:auto;overscroll-behavior:contain", "overflow-y:visible;overscroll-behavior:contain", LOOK_NAMES.scroll],
 ];
@@ -362,7 +368,7 @@ const steps = [
   `eval=(document.getElementById("toolBtn").click(), "ok")`,
   check("turning on tool mode turns page Point off", `document.getElementById("toolBtn").getAttribute("aria-pressed") === "true" && document.getElementById("pointBtn").getAttribute("aria-pressed") === "false"`),
   "key=Escape",
-  ...lookSteps(check, { gear: "gearBtn", pop: "gearPop", ta: "popText", boxId: "pop", open: ["clicktext=Point and comment", "click=frame:#title"], appJs: `(() => { const e = document.querySelector("iframe").contentDocument.getElementById("title"), s = getComputedStyle(e); return s.color + s.backgroundColor + s.fontSize + getComputedStyle(e.ownerDocument.body).backgroundColor; })()` }),
+  ...lookSteps(check, { def: "light", autoSys: true, gear: "gearBtn", pop: "gearPop", ta: "popText", boxId: "pop", open: ["clicktext=Point and comment", "click=frame:#title"], appJs: `(() => { const e = document.querySelector("iframe").contentDocument.getElementById("title"), s = getComputedStyle(e); return s.color + s.backgroundColor + s.fontSize + getComputedStyle(e.ownerDocument.body).backgroundColor; })()` }),
 ];
 
 const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", out], { stdio: ["ignore", "pipe", "pipe"] });
