@@ -32,6 +32,9 @@ main{position:relative;flex:1;min-height:0}
 /* Kit feedback (0.6): the tool's own parts get a dashed orange outline and the word "Tool note"; page mode stays blue. */
 #thl{box-sizing:border-box;position:fixed;pointer-events:none;border:2px dashed var(--bad);border-radius:6px;background:#B84F000f;display:none;z-index:35}
 #thl.low::after{top:auto;bottom:-22px}
+#pop{z-index:36}
+.tsel{box-sizing:border-box;position:fixed;pointer-events:none;border:2px dashed var(--bad);border-radius:6px;background:#B84F001f;z-index:34}
+#tmq{box-sizing:border-box;position:fixed;pointer-events:none;border:1.5px solid var(--bad);background:#B84F0029;z-index:34}
 #thl::after{content:"Tool note";position:absolute;left:-2px;top:-22px;font:700 calc(11px*var(--ks))/calc(16px*var(--ks)) var(--sans);background:var(--bad);color:var(--on);border-radius:8px;padding:0 7px;white-space:nowrap}
 .pop.pcbox.tool{outline:2px dashed var(--bad);outline-offset:2px}.pop.pcbox.tool .hd b{color:var(--bad)}
 /* Point and comment: the look of the reel film (sizes are the film's divided by about 2.4). The parts inside the page copy are styled by DOC_CSS below. */
@@ -42,7 +45,7 @@ main{position:relative;flex:1;min-height:0}
 #qSend b{color:var(--pc-wait);font-weight:800}
 .bump{animation:pcBump .28s ease-out}
 @keyframes pcBump{40%{transform:scale(1.16)}}
-.gpill{position:fixed;z-index:25;pointer-events:none;font:700 calc(13px*var(--ks)) var(--sans);background:var(--pc-ink);color:var(--on);border-radius:21px;padding:5px 12px;white-space:nowrap;box-shadow:0 6px 16px #03081459;transform-origin:0 50%}
+.gpill,.tpill{position:fixed;z-index:25;pointer-events:none;font:700 calc(13px*var(--ks)) var(--sans);background:var(--pc-ink);color:var(--on);border-radius:21px;padding:5px 12px;white-space:nowrap;box-shadow:0 6px 16px #03081459;transform-origin:0 50%}
 .pop.pcbox{padding:0;gap:0;width:min(calc(340px*var(--ks)),calc(100vw - 32px));border:0;border-radius:15px;background:var(--surf);transform-origin:0 0;box-shadow:0 17px 38px #03081459,0 0 0 1px #0a142820;animation:pcBox .2s .1s cubic-bezier(.34,1.56,.64,1) both}
 .pop.pcbox.pcsent{animation:none;pointer-events:none}
 @keyframes pcBox{from{transform:scale(.92);opacity:0}35%{opacity:1}to{transform:scale(1);opacity:1}}
@@ -185,6 +188,10 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 #reqPop li .mark{flex:none;display:inline-flex;align-items:center;height:1.7em;padding:0 .5em;border:0;border-radius:4px;background:transparent;font-family:inherit;font-size:.84em;font-weight:700;letter-spacing:.03em;box-shadow:inset 0 0 0 1px rgb(var(--ink-rgb)/.25);color:var(--muted)}
 #reqPop li .mark.good{color:var(--good);background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:none}
 #reqPop li .mark.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent);box-shadow:inset 0 0 0 1px var(--bad)}
+/* the tool notes list: the same borderless buttons as the bar */
+#tPop .btn{border:0;border-radius:999px;background:rgb(var(--ink-rgb)/.07);color:var(--ink);font-weight:500;transition:background-color .08s,transform .08s}
+#tPop .btn:hover{background:rgb(var(--ink-rgb)/.12)}#tPop .btn:active{background:rgb(var(--ink-rgb)/.16);transform:scale(.97)}
+#tPop .btn.primary{background:var(--accent);color:var(--kon)}#tPop .btn.primary:hover{filter:brightness(1.12)}
 #reqPop .err{min-height:0;padding:0 1em}#reqPop .err:empty{display:none}
 </style>
 
@@ -217,7 +224,8 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){padding:0 calc
 </div>
 <div class="pop" id="tPop" hidden role="dialog" aria-label="Tool notes">
   <ul id="tList"></ul>
-  <div class="row"><button class="btn" id="tCopy" type="button">Copy for Claude</button><button class="btn" id="tClear" type="button">✕ Clear</button></div>
+  <p class="err" id="tErr" role="status"></p>
+  <div class="row"><button class="btn primary" id="tSend" type="button">Send to Claude</button><button class="btn" id="tCopy" type="button">Copy for Claude</button><button class="btn" id="tClear" type="button">✕ Clear</button></div>
 </div>
 <div class="pop" id="gearPop" hidden role="dialog" aria-label="Settings">
   <div class="look" role="group" aria-label="Look and behavior">
@@ -496,7 +504,7 @@ function clampBox() {
 }
 // The marks follow their parts when the window or the copy's layout changes.
 let raf = 0;
-function follow() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawBoxes(); drawPins(); clampBox(); }); }
+function follow() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawBoxes(); drawPins(); drawTGroup(); clampBox(); }); }
 addEventListener("resize", follow);
 function setPointing(on) {
   if (on) setTool(false);
@@ -1040,12 +1048,24 @@ async function showRequests() {
 // ---- Kit feedback (0.6): notes about this tool itself ------------------------------
 // Tool mode points at the kit's own parts in this page (never the framed site). Tool notes have their own list,
 // never go to the site worker, and never change the kit. Copy for Claude gives them as text; with full access they also join kit-notes.md.
-const KIT_VERSION = "0.14.0";
+const KIT_VERSION = "0.14.1";
 const KIT = { pointBtn: "Point button", toolBtn: "Tool note button", tChip: "Tool notes button", qSend: "Notes chip", askBtn: "Questions button", reqBtn: "Requests button", gearBtn: "Settings button", page: "Page menu",
   pop: "Comment box", popText: "Comment field", popGo: "Send button", popCancel: "Cancel button", qPop: "Notes popover", qNow: "Send now button", qCopy: "Copy all button", qClear: "Delete all button",
-  gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tCopy: "Copy for Claude button", tClear: "Clear button" };
+  gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", tCopy: "Copy for Claude button", tClear: "Clear button" };
 let toolMode = false, tools = load("tools", []); tools = Array.isArray(tools) ? tools.filter((x) => x && typeof x.text === "string") : [];
+const CTL = "button, input, select, textarea, label, h3, h4, .agl"; // the controls a tool note can name inside a popover
+function ctlName(c) { // a plain name for one control: its label, then what kind it is
+  const i = c.matches("label") ? c.querySelector("input") || c : c, w = (i.getAttribute("aria-label") || c.textContent || i.title || "").trim().replace(/\s+/g, " ").slice(0, 40), g = c.closest(".seg, #lookTheme");
+  if (i.type === "range") return /slider/i.test(w) ? w : w + " slider";
+  if (i.getAttribute("role") === "switch") return w + " switch";
+  if (c.matches("h3, h4")) return w + " heading";
+  if (g) return g.getAttribute("aria-label") + ": " + w;
+  return c.matches("button") ? w + " button" : w;
+}
 function kitPart(t) { // [element, plain name] of the kit part under t, or null (the site copy is never a kit part)
+  const pop = t.closest?.(".pop:not(#pop)"); let c = pop && t.closest(CTL); // inside a popover the smallest control wins
+  if (c) c = c.parentElement.closest("label") || c; // a switch is its whole label
+  if (c && pop.contains(c)) return [c, (c.id && KIT[c.id]) || ctlName(c)];
   for (let n = t; n && n !== document.body && n.classList; n = n.parentElement) {
     if (n.id && KIT[n.id]) return [n, KIT[n.id]];
     if (n.classList.contains("gpill")) return [n, "Group pill"]; if (n.classList.contains("toast")) return [n, "Toast"]; if (n.classList.contains("bar")) return [n, "Bar"];
@@ -1054,7 +1074,7 @@ function kitPart(t) { // [element, plain name] of the kit part under t, or null 
 }
 function setTool(on) {
   if (on === toolMode) return;
-  toolMode = on; $("toolBtn").setAttribute("aria-pressed", String(on)); $("thl").style.display = "none"; document.body.style.cursor = on ? "crosshair" : "";
+  toolMode = on; $("toolBtn").setAttribute("aria-pressed", String(on)); $("thl").style.display = "none"; clearTGroup(); document.body.style.cursor = on ? "crosshair" : "";
   $("toolBtn").title = on ? "✔ Click a part of this tool (Esc ends)" : "Comment on this tool"; $("toolBtn").setAttribute("aria-label", on ? "Commenting on this tool (Esc ends)" : "Comment on this tool");
   if (on) setPointing(false); else if (target?.tool) { $("pop").hidden = true; target = null; }
 }
@@ -1062,17 +1082,57 @@ function toolState() {
   const open = POPS.filter(([p]) => !$(p).hidden).map(([p]) => KIT[p].toLowerCase()), chip = $("qSend");
   return `${open.length ? open.join(" + ") + " open" : "no popover open"}; ${chip.hidden ? "chip hidden" : `chip '${chip.title.replace(/ · send in \d+ s$/, "")}'`}; ${innerWidth}x${innerHeight}; kit ${KIT_VERSION}`;
 }
+let tgroup = [], tdrag = null, tAte = false; // picked controls [element, name]; a drag frame; the click that ends a drag
+function drawTGroup() {
+  document.querySelectorAll(".tsel, .tpill").forEach((b) => b.remove());
+  tgroup = tgroup.filter(([e]) => e.isConnected && e.getClientRects().length);
+  if (!tgroup.length) return;
+  const rs = tgroup.map(([e]) => e.getBoundingClientRect());
+  for (const r of rs) { const b = el("div", "tsel"); Object.assign(b.style, { left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + 6 + "px", height: r.height + 6 + "px" }); document.body.append(b); }
+  const p = el("div", "tpill", tgroup.length === 1 ? "1 part" : `Group of ${tgroup.length}`);
+  Object.assign(p.style, { left: Math.max(4, Math.min(...rs.map((r) => r.left))) + "px", top: Math.max(4, Math.min(...rs.map((r) => r.top)) - 34) + "px" }); document.body.append(p);
+}
+const clearTGroup = () => { tgroup = []; tdrag = null; $("tmq")?.remove(); drawTGroup(); };
+const tAdd = (k) => { if (!tgroup.some(([e]) => e === k[0])) tgroup.push(k); };
+function toolFrame(m) { // the controls fully inside the frame m, in the bar and in open popovers; an input inside a label counts as the label
+  return [...document.querySelectorAll(".bar button, .bar select, .pop:not(#pop):not([hidden]) :is(button, input, select, textarea, label, h3, h4, .agl)")].filter((e) => {
+    const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom && !e.parentElement.closest("label");
+  }).slice(0, 30).map(kitPart).filter(Boolean);
+}
 function openToolPop(ev, part) {
   const state = toolState(); // taken before the box opens
   target = { tool: true, part, state };
   $("pop").dataset.what = "Tool: " + part; $("popLead").textContent = "Tool note on"; $("popWhat").textContent = part; $("pop").classList.add("tool");
   $("popErr").textContent = ""; $("popText").value = ""; $("thl").style.display = "none";
   const pop = $("pop"); pop.hidden = false;
-  pop.style.left = Math.max(16, Math.min(ev.clientX, innerWidth - pop.offsetWidth - 16)) + "px";
-  pop.style.top = Math.max(16, Math.min(ev.clientY + 14, innerHeight - pop.offsetHeight - 16)) + "px";
+  placeBox(pop, ev.clientX, ev.clientY + 14);
   grow($("popText")); clampBox(); $("popText").focus();
 }
+// Put the box at (x, y) if it fits in the window and does not cover an open popover; else beside, below, or above that popover; else at (x, y) (it is the top layer).
+function placeBox(pop, x, y) {
+  const w = pop.offsetWidth, h = pop.offsetHeight, ps = POPS.map(([p]) => $(p)).filter((p) => !p.hidden).map((p) => p.getBoundingClientRect());
+  const cl = (v, max) => Math.max(16, Math.min(v, max - 16)), at = (l, t) => [cl(l, innerWidth - w + 16), cl(t, innerHeight - h + 16)];
+  const free = ([l, t]) => ps.every((r) => l + w <= r.left || l >= r.right || t + h <= r.top || t >= r.bottom);
+  const o = [at(x, y), ...ps.flatMap((r) => [at(r.left - w - 12, y), at(r.right + 12, y), at(x, r.bottom + 12), at(x, r.top - h - 12)])];
+  const [l, t] = o.find((c) => free(c)) || o[0];
+  pop.style.left = l + "px"; pop.style.top = t + "px";
+}
+document.addEventListener("pointerdown", (ev) => { if (toolMode && $("pop").hidden && ev.button === 0 && !ev.target.closest?.("#toolBtn")) tdrag = { x: ev.clientX, y: ev.clientY, moved: false }; }, true);
+// In tool mode the press itself must do nothing (a slider would move, a field would take the focus, a list would open).
+document.addEventListener("mousedown", (ev) => { if (toolMode && $("pop").hidden && !ev.target.closest?.("#toolBtn")) ev.preventDefault(); }, true);
+document.addEventListener("pointerup", (ev) => {
+  const d = tdrag; tdrag = null; if (!toolMode || !d?.moved) return;
+  tAte = true; setTimeout(() => { tAte = false; }, 0); // the click that ends a drag is not a click on a part
+  const m = $("tmq").getBoundingClientRect(); $("tmq").remove();
+  for (const k of toolFrame(m)) tAdd(k);
+  drawTGroup(); if (tgroup.length && !ev.shiftKey) openToolPop(ev, tgroup.map((g) => g[1]).join(" + "));
+}, true);
 document.addEventListener("pointermove", (ev) => {
+  if (tdrag && (tdrag.moved || Math.hypot(ev.clientX - tdrag.x, ev.clientY - tdrag.y) > 6)) {
+    tdrag.moved = true; $("thl").style.display = "none"; if (!$("tmq")) { const q = el("div"); q.id = "tmq"; document.body.append(q); }
+    Object.assign($("tmq").style, { left: Math.min(tdrag.x, ev.clientX) + "px", top: Math.min(tdrag.y, ev.clientY) + "px", width: Math.abs(ev.clientX - tdrag.x) + "px", height: Math.abs(ev.clientY - tdrag.y) + "px" });
+    return;
+  }
   const k = toolMode && $("pop").hidden ? kitPart(ev.target) : null, h = $("thl");
   if (!k) { h.style.display = "none"; return; }
   const r = k[0].getBoundingClientRect(); Object.assign(h.style, { display: "block", left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + 6 + "px", height: r.height + 6 + "px" });
@@ -1081,7 +1141,10 @@ document.addEventListener("pointermove", (ev) => {
 document.addEventListener("click", (ev) => {
   if (!toolMode || !$("pop").hidden || ev.target.closest?.("#toolBtn")) return; // the tool button itself still turns the mode off
   ev.preventDefault(); ev.stopPropagation();
-  const k = kitPart(ev.target); if (k) openToolPop(ev, k[1]);
+  if (tAte) return;
+  const k = kitPart(ev.target); if (!k) return;
+  if (ev.shiftKey) { const i = tgroup.findIndex(([e]) => e === k[0]); if (i >= 0) tgroup.splice(i, 1); else tAdd(k); drawTGroup(); return; }
+  tAdd(k); drawTGroup(); openToolPop(ev, tgroup.map((g) => g[1]).join(" + "));
 }, true);
 const toolText = () => `Kit notes (${tools.length}) — kit ${KIT_VERSION}\n` + tools.map((x, i) => `${i + 1}. [Part: ${x.part}] [State: ${x.state}] ${x.text}`).join("\n");
 function renderTools() {
@@ -1090,22 +1153,33 @@ function renderTools() {
   $("tList").replaceChildren(...tools.map((x, i) => { const li = el("li"), txt = el("span"); txt.append(el("span", null, `${i + 1}. ${x.text}`), el("span", "qsz", `Tool note · ${x.part} · ${x.state}`)); li.append(txt); return li; }));
   if (!n) shut($("tPop"));
 }
-async function saveToolFile() { // atomic, like the answers: a temp file, then a rename. Skipped silently without the desktop capability.
-  if (!ready || !D?.fs) return;
+async function saveToolFile() { // atomic, like the answers: a temp file, then a rename. Gives the count written; 0 without full access. A failed write throws.
+  if (!ready || !D?.fs) return 0;
+  const f = abs(SITE.review) + "/kit-notes.md", old = await D.fs.readFile(f, "utf8").catch(() => "");
+  const fresh = tools.filter((x) => !x.saved); if (!fresh.length) return 0;
+  const add = `## ${new Date().toISOString()}\n` + fresh.map((x) => `- [Part: ${x.part}] [State: ${x.state}] ${x.text}`).join("\n") + "\n\n";
+  await D.fs.writeFile(f + ".page.tmp", String(old) + add, "utf8"); await D.fs.rename(f + ".page.tmp", f);
+  fresh.forEach((x) => { x.saved = true; }); save("tools", tools);
+  return fresh.length;
+}
+// Send to Claude: tool notes are about the kit, so they never go to the site worker. They go to kit-notes.md in the review folder (full access), and the result shows in the list.
+async function sendTools() {
+  const e = $("tErr"); e.textContent = "◐ Sending…";
   try {
-    const f = abs(SITE.review) + "/kit-notes.md", old = await D.fs.readFile(f, "utf8").catch(() => "");
-    const fresh = tools.filter((x) => !x.saved); if (!fresh.length) return;
-    const add = `## ${new Date().toISOString()}\n` + fresh.map((x) => `- [Part: ${x.part}] [State: ${x.state}] ${x.text}`).join("\n") + "\n\n";
-    await D.fs.writeFile(f + ".page.tmp", String(old) + add, "utf8"); await D.fs.rename(f + ".page.tmp", f);
-    fresh.forEach((x) => { x.saved = true; }); save("tools", tools);
-  } catch {}
+    if (!tools.length) throw new Error("There are no tool notes.");
+    await connect();
+    const n = await saveToolFile();
+    e.textContent = n ? `✔ Sent: ${n} note${n === 1 ? "" : "s"} saved to ${SITE.review}/kit-notes.md. Tell ${agm()} to read that file.` : "✔ Sent: these notes are already in kit-notes.md.";
+  } catch (x) { e.textContent = "✖ Not sent: " + String(x.message || x).replace("Copy all", "Copy for Claude"); }
 }
 $("toolBtn").onclick = () => setTool(!toolMode);
 $("tChip").onclick = () => { const on = $("tPop").hidden; show($("tPop"), on, $("tChip")); if (on) focusIn($("tPop")); };
-$("tClear").onclick = () => { tools = []; renderTools(); };
+const saveFail = (x) => toast("✖ Not saved to kit-notes.md: " + (x.message || x));
+$("tClear").onclick = () => { tools = []; $("tErr").textContent = ""; renderTools(); };
+$("tSend").onclick = sendTools;
 $("tCopy").onclick = () => {
   const t = toolText();
-  navigator.clipboard.writeText(t).then(() => { toast(`✔ Copied. Paste it to ${agm()}.`); saveToolFile(); }).catch(() => { toast("Copy did not work here. Select the list and copy it."); saveToolFile(); });
+  navigator.clipboard.writeText(t).then(() => { toast(`✔ Copied. Paste it to ${agm()}.`); saveToolFile().catch(saveFail); }).catch(() => { toast("Copy did not work here. Select the list and copy it."); saveToolFile().catch(saveFail); });
 };
 
 // ---- start --------------------------------------------------------------------
@@ -1168,7 +1242,7 @@ const reqCount = async () => { if (!D?.fs || !ready) return; const st = await le
 setInterval(reqCount, 3000);
 $("popText").addEventListener("input", () => { grow($("popText")); clampBox(); });
 $("popText").addEventListener("input", () => { $("popErr").textContent = ""; });
-$("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); };
+$("popCancel").onclick = () => { $("pop").hidden = true; clearGroup(); clearTGroup(); };
 // ⌘↩ or Ctrl+Enter in the comment box clicks Send. Plain Enter keeps its new line.
 document.addEventListener("keydown", (ev) => { if (ev.target.id === "popText" && !$("pop").hidden && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $("popGo").click(); } });
 $("popGo").onclick = () => {
@@ -1177,7 +1251,7 @@ $("popGo").onclick = () => {
   const x = { text, where: target.where, page: target.page, pins: target.pins, sels: target.sels, parts: target.parts, size: null, at: new Date().toISOString() };
   if (target.tool) { // a tool note: its own list, never the site queue, never a send
     tools.push({ text, part: target.part, state: target.state, at: new Date().toISOString() }); save("tools", tools); renderTools();
-    $("pop").hidden = true; target = null; toast(`✔ Tool note ${tools.length} saved. Tool notes lists it; it never goes to the site worker.`); return;
+    $("pop").hidden = true; target = null; clearTGroup(); toast(`✔ Tool note ${tools.length} saved. Tool notes lists it; it never goes to the site worker.`); return;
   }
   flashSent(text); x.no = nextNo(); save("seq", x.no);
   queue.push(x); held = false; $("qErr").textContent = ""; saveQueue(); arm(); $("qSend").classList.remove("bump"); void $("qSend").offsetWidth; $("qSend").classList.add("bump");

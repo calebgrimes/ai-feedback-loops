@@ -91,6 +91,7 @@ main { flex: 1; overflow: auto; padding: 20px 16px 40px; }
 
 /* Popovers and dialogs */
 .pop { position: fixed; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .18); max-width: min(calc(360px * var(--ks)), calc(100vw - 16px)); }
+#pop { z-index: 36; } /* the comment box is the top layer, over any open popover */
 #reqPop, #qPop, #gdList { width: min(calc(360px * var(--ks)), calc(100vw - 16px)); }
 .pop h3 { margin: 0 0 8px; font-size: .95rem; }
 .pop h4 { margin: 12px 0 4px; font-size: .8rem; color: var(--muted); }

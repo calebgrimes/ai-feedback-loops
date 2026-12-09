@@ -35,6 +35,7 @@ const steps = [
   check("Cancel and Send are round 34px icon buttons with an aria-label, a title, and an icon", `["pop-cancel", "pop-go"].every((id) => { const b = document.getElementById(id); return Math.abs(b.offsetWidth - 34 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ks"))) <= 1.5 && b.offsetHeight === b.offsetWidth && !!b.querySelector("svg") && !b.querySelector(".lb").offsetWidth && b.getAttribute("aria-label") === (id === "pop-cancel" ? "Cancel" : "Send") && b.title.length > 5; }) && document.getElementById("pop-go").getAttribute("aria-keyshortcuts") === "Meta+Enter Control+Enter"`),
   check("the comment field stays inside the card, with short text", `(() => { const a = document.getElementById("pop-text").getBoundingClientRect(), b = document.getElementById("pop").getBoundingClientRect(); return a.width > 0 && a.right <= b.right + .5 && a.left >= b.left - .5; })()`),
   check("the comment field grows with its text and shrinks back", `(() => { const t = document.getElementById("pop-text"), v = t.value, h0 = t.offsetHeight; t.value = v + "\\nline two\\nline three"; t.dispatchEvent(new Event("input")); const h1 = t.offsetHeight; t.value = v; t.dispatchEvent(new Event("input")); return h1 > h0 + 30 && h1 <= 131 && t.offsetHeight === h0; })()`),
+  check("the comment box is the top layer over a popover that covers it, and stays inside the window", `(() => { const b = document.getElementById("pop"), r = b.getBoundingClientRect(), g = document.createElement("div"); g.className = "pop"; Object.assign(g.style, { left: r.left - 8 + "px", top: r.top - 8 + "px", width: r.width + 16 + "px", height: r.height + 16 + "px" }); document.body.append(g); const ok = [[.5, .5], [.1, .1], [.9, .9]].every(([x, y]) => b.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))) && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; g.remove(); return ok; })()`),
   "click=#pop-go",
   check("the hover box stays hidden after Send", `getComputedStyle(document.getElementById("hl")).display === "none"`),
   check("Send shows ◐ SENT (Cancel hidden) in a copy of the box, while the real box is already closed", `(() => { const c = document.querySelector(".pcsent"); return !!c && c.textContent.includes("◐ SENT") && c.querySelector(".ghost").hidden && document.getElementById("pop").hidden; })()`),
@@ -288,6 +289,7 @@ const BREAKS = [
   ["sleep(__app.quickWait).then(() => null)", "new Promise(() => {})", QUICK_NAMES.slow],
   ['try { localStorage.setItem("kit.agent", a); } catch {} paintMark();', "paintMark();", QUICK_NAMES.marks],
   ["(a.model && !model)", "false", QUICK_NAMES.agent],
+  ["#pop { z-index: 36; }", "#pop { z-index: 1; }", "the comment box is the top layer over a popover that covers it"],
   // 0.12 (BREAK_FROM = the index of the first of these fifteen)
   [':root[data-kh="0"]{--shp:none;--shc:none}', ':root[data-kh="0"]{--shpx:none;--shc:none}', LOOK_NAMES.shadow],
   ['data-km="0"] :is(', 'data-km="9"] :is(', LOOK_NAMES.motion],
