@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.1 (2026-12-08)
+- **Tool note box on top.** With Settings (or any popover) open, the tool note box used to open behind it. Now the comment box is the top layer, and it opens beside an open popover when there is room, so it never hides its own part. It stays inside the window at 833 px and at 390 px wide.
+- **Point at one control in a popover.** In tool mode, a popover was one big part. Now the smallest control under the pointer is the part, with a plain name: "Button style: Outline", "Shadows switch", "Text size slider", "Smaller text button", a section heading. A tool-mode click or press does nothing to the control: the popover stays open, and no style, switch, or slider changes.
+- **Group and frame in tool mode.** Shift-click adds a control to a group ("Group of 2"), and a drag frame picks every control inside it. One note names the group.
+- **Send to Claude.** The tool notes list has a Send to Claude button. It saves the notes to `kit-notes.md` in the review folder (the kit's own notes, never the site worker) and shows "✔ Sent: ..." with the file, or "✖ Not sent: <reason>". Before, only Copy for Claude existed, and its file save failed without a sign.
+- **Tests.** 13 new click checks with breaks in `scripts/site_clicks.mjs`, and a comment-box-on-top check in `templates/qa/clicks.mjs`.
+
 ## 0.14.0 (2026-12-06)
 - **Settings is a real control panel.** Both pages now have five sections: Text, Buttons, Color, Layout, and Behavior.
   - Text: the px number with − and +, a slider, and 4 presets.
