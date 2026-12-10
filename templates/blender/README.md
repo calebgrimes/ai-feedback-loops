@@ -1,6 +1,6 @@
 # The Blender surface
 
-Select objects in the 3D viewport, write a note, and an AI worker gets it with the object names. The worker asks questions that show in Blender. It makes changes and marks the notes done. Blender then shows "✔ DONE" on those objects.
+Select objects in the 3D viewport, mark a point on a mesh, or select part of a mesh. Write a note, and an AI worker gets it with the object names and the spot. The worker asks questions that show in Blender. It makes changes and marks the notes done. Blender then shows "✔ DONE" on those objects.
 
 Needs Blender 4.2 or newer (tested in 5.3).
 
@@ -29,12 +29,22 @@ Put the same `name` and `token` in the add-on's preferences. The ring carries th
 3. Wait 20 s, or press Send now. A new note restarts the wait. Typing or editing pauses it.
 4. The panel shows "◐ SENT" until the worker marks the note DONE. Then it shows "✔ DONE". The same marks show on the objects in the viewport.
 5. A question from the worker shows in the panel. Press a choice, or type an answer.
+6. The panel shows "◐ WORKING" when the worker has picked the note up. The order is WAIT, SENT, WORKING, DONE.
+
+### Mark a point
+Press **Point** in the Feedback panel. Click on a mesh in the viewport: a pin (a diamond) goes on the spot. Click again for more pins. A click on empty space does nothing. Press Esc, or the Point button again, to end point mode. Point mode does not change your selection or your scene. The panel shows "2 points on Pillar" and a **Clear pins** button. Send puts all the pins in the note. The pin sticks to the object, so it moves with it. A pin can be the only thing in the note.
+
+### Mark part of a mesh
+Go into Edit Mode on a mesh and select faces (or vertices). Write the note and press Send. The selection is sent as one part, like "Pillar, 14 faces". It replaces the whole-object part of that mesh. The overlay shows its mark at the middle of the selection.
+
+### For the worker
+A part of kind `point` has `state.object_name`, `state.face_index`, and `state.local` (x, y, z in the object's own space: multiply by the object's `matrix_world` to get the scene position). A part of kind `region` has `state.element` ("faces" or "vertices"), `state.indices` (the first 500, sorted), `state.count`, and `state.local` (the middle of the selection, same space).
 
 ## Files the add-on writes
 - `<folder>/.kit/blender-queue.json`: notes that wait.
 - `<folder>/.kit/notes.json`: sent notes, in the same form as Site Review.
 - `<folder>/ask/<id>.json`: it adds `answer` and `answeredAt` to a question.
-The worker marks a note done by writing the note id and `DONE` in a row of `<folder>/changes.md`. The `mark_done` tool does it.
+When the worker collects a note, the adapter adds the row `| <note id> | <parts>: "<text>" | WORKING | |` to `<folder>/changes.md` (it makes the file if it is missing). The worker marks a note done with the `mark_done` tool, which changes that row to `DONE`.
 
 ## Check it
 ```
@@ -47,3 +57,5 @@ It uses a temp folder and a temp profile. It does not touch your real Blender se
 - One send at a time. A failed ring keeps the notes saved. Press Send now to ring again.
 - Edit works for a note that has not gone yet. Delete works for any note.
 - The overlay draws only in a visible 3D viewport.
+- A pin stores the face index of the shown mesh. If the object has modifiers, that index can differ from the base mesh. The local point is still right.
+- A pin is found by the object's `afl_id`, so a rename is fine. A deleted object has no overlay mark.

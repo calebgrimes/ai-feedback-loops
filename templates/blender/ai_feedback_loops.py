@@ -8,14 +8,15 @@ Python standard library plus bpy only. Nothing here blocks the interface: one ti
 bl_info = {
     "name": "AI Feedback Loops",
     "author": "ai-feedback-loops",
-    "version": (0, 21, 0),
+    "version": (0, 22, 0),
     "blender": (4, 2, 0),
     "location": "3D Viewport > Sidebar (N) > Feedback",
-    "description": "Select objects, write a note, send it to an AI worker. See its questions and DONE stamps.",
+    "description": "Select objects, mark points, or select part of a mesh. Write a note, send it to an AI worker. See its questions and DONE stamps.",
     "category": "Interface",
 }
 
 import datetime
+import hashlib
 import json
 import os
 import pathlib
@@ -26,6 +27,7 @@ import urllib.request
 import uuid
 
 import bpy
+import gpu
 from bpy.app.handlers import persistent
 
 ADDON = __name__
@@ -40,7 +42,10 @@ DEFAULTS = {"surface_id": "blender", "doorbell_url": "http://127.0.0.1:8787", "d
 OVERRIDE = {}  # tests set values here; they win over the add-on preferences
 
 DONE_SHOW = 8.0  # seconds a "✔ DONE" frame stays in the viewport, then it fades out by itself
-S = {"done_seen": {}, "queue": [], "notes": [], "done": set(), "questions": [], "marks": {}, "asks": set(), "edit": None,
+PIN_BOX = 12.0         # side of the small square around a projected point, in pixels
+INDEX_MAX = 500        # face or vertex indices kept in one region part
+S = {"done_seen": {}, "queue": [], "notes": [], "done": set(), "working": set(), "spots": [], "pins": [], "point_mode": False,
+     "questions": [], "marks": {}, "asks": set(), "edit": None,
      "wait_left": None, "paused": False, "last": 0.0, "n": 0, "msg": "", "ring": {"state": "idle"},
      "unrung": 0, "draw_err": None, "err": None, "loaded": None}
 
@@ -127,6 +132,69 @@ def part_of(obj, region, rv3d):
             "state": {"object_type": obj.type, "box_stored": region is not None and bool(box["w"] or box["h"])}}
 
 
+def project_point(obj, local, region, rv3d):
+    """The 2D point (origin bottom left) of a local-space point of obj, or None when it is behind the view."""
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    from mathutils import Vector
+    p = location_3d_to_region_2d(region, rv3d, obj.matrix_world @ Vector(local))
+    return (p.x, p.y) if p is not None else None
+
+
+def spot_box(obj, local, region, rv3d):
+    """A small square around the projected point, clamped inside the viewport (R4), and the viewport size."""
+    vw, vh = (region.width, region.height) if region is not None else (1920, 1080)
+    p = project_point(obj, local, region, rv3d) if region is not None else None
+    box = fit_box([(p[0] - PIN_BOX / 2, p[1] - PIN_BOX / 2), (p[0] + PIN_BOX / 2, p[1] + PIN_BOX / 2)], vw, vh) if p else None
+    return {**(box or {"x": 0, "y": 0, "w": 0, "h": 0}), "unit": "surface-px", "viewport": {"w": vw, "h": vh}}
+
+
+def spot_part(obj, pid, name, kind, local, state, region, rv3d):
+    box = spot_box(obj, local, region, rv3d)
+    return {"id": pid, "name": name[:80], "kind": kind, "surface": cfg("surface_id"), "location": bpy.context.scene.name,
+            "selector": "object:" + obj.name, "box": box,
+            "state": {"object_name": obj.name, "object_type": obj.type, "local": [round(v, 5) for v in local], **state,
+                      "box_stored": bool(box["w"] or box["h"])}}
+
+
+def pin_part(obj, face, local, short, region, rv3d):
+    """A pin: the object, the face it sits on, and the hit point in the object's own space (it follows the object when it moves)."""
+    return spot_part(obj, f"{obj_id(obj)}:p:{short}", f"{obj.name[:50]}, point on face {face}", "point", local,
+                     {"face_index": face}, region, rv3d)
+
+
+def region_part(obj, element, indices, centroid, region, rv3d):
+    """An Edit Mode selection as one part. The id comes from all the indices; the stored list stops at INDEX_MAX."""
+    idx = sorted(indices)
+    h = hashlib.sha1(",".join(map(str, idx)).encode()).hexdigest()[:10]
+    return spot_part(obj, f"{obj_id(obj)}:sel:{h}", f"{obj.name[:50]}, {len(idx)} {element if len(idx) > 1 else element[:-1] if element == 'faces' else 'vertex'}", "region", centroid,
+                     {"element": element, "indices": idx[:INDEX_MAX], "count": len(idx)}, region, rv3d)
+
+
+def ray_pin(scene, depsgraph, origin, direction):
+    """Cast one ray. Returns (object, face index, hit point in the object's local space), or None when it hits nothing."""
+    hit, loc, _n, face, obj, _m = scene.ray_cast(depsgraph, origin, direction)
+    if not hit or obj is None:
+        return None
+    obj = obj.original  # shortcut: the face index is from the evaluated mesh; with modifiers it can differ from the base mesh
+    return obj, face, tuple(obj.matrix_world.inverted() @ loc)
+
+
+def edit_selection(obj):
+    """(object, 'faces' or 'vertices', indices, local centroid) for the selection of a mesh in Edit Mode, or None."""
+    import bmesh
+    from mathutils import Vector
+    if obj is None or obj.type != "MESH" or obj.mode != "EDIT":
+        return None
+    bm = bmesh.from_edit_mesh(obj.data)
+    faces = [f for f in bm.faces if f.select]
+    element, items = ("faces", faces) if faces else ("vertices", [v for v in bm.verts if v.select])
+    if not items:
+        return None
+    verts = {v.index: v.co for f in faces for v in f.verts} if faces else {v.index: v.co for v in items}
+    c = sum(verts.values(), Vector()) / len(verts)
+    return obj, element, [i.index for i in items], tuple(c)
+
+
 # ---- stores -------------------------------------------------------------------------------------
 
 def kit():
@@ -137,13 +205,13 @@ def save_queue():
     write_atomic(kit() / "blender-queue.json", json.dumps({"queue": S["queue"]}, ensure_ascii=False, indent=1))
 
 
-def read_ledger_done(p):
-    """Ids of the changes.md rows (table under '## Rows') whose status starts with DONE."""
+def read_ledger(p):
+    """Two sets of ids from the changes.md rows (table under '## Rows'): status starts with DONE, and with WORKING, NEEDS, or BLOCKED."""
     try:
         lines = (p / "changes.md").read_text(encoding="utf-8").split("\n")
     except OSError:
-        return set()
-    out, on = set(), False
+        return set(), set()
+    out, work, on = set(), set(), False
     for line in lines:
         if re.match(r"^##\s+Rows", line, re.I):
             on = True
@@ -153,7 +221,9 @@ def read_ledger_done(p):
             c = [x.strip() for x in re.sub(r"^\||\|$", "", line.strip()).split("|")]
             if len(c) >= 3 and c[2].upper().startswith("DONE"):
                 out.add(c[0])
-    return out
+            elif len(c) >= 3 and c[2].upper().startswith(("WORKING", "NEEDS", "BLOCKED")):
+                work.add(c[0])
+    return out, work
 
 
 def read_questions(p):
@@ -169,34 +239,58 @@ def refresh():
     """Read every store once. Called by the timer and after each operator."""
     p = project()
     if p is None:
-        S.update(queue=[], notes=[], done=set(), questions=[], marks={}, asks=set(), loaded=None)
+        S.update(queue=[], notes=[], done=set(), working=set(), spots=[], pins=[], questions=[], marks={}, asks=set(), loaded=None)
         return
     if S["loaded"] != str(p):
         S["queue"] = read_json(p / ".kit" / "blender-queue.json", {}).get("queue", [])
         S["loaded"] = str(p)
         S["wait_left"] = WAIT if S["queue"] else None
     S["notes"] = read_json(p / ".kit" / "notes.json", {}).get("notes", [])
-    S["done"] = read_ledger_done(p)
+    S["done"], S["working"] = read_ledger(p)
+    if S.get("seen_for") != str(p):  # notes that were DONE before this file opened get no new stamp
+        S["seen_for"] = str(p)
+        for i in S["done"]:
+            S["done_seen"].setdefault(i, -1e9)
     S["questions"] = read_questions(p)
-    marks, now = {}, time.monotonic()
-    for n in S["notes"]:  # a later open note beats an earlier DONE one
-        st = "done" if n.get("id") in S["done"] else "sent"
+    marks, now, rank = {}, time.monotonic(), {"done": 0, "sent": 1, "working": 2}
+    for n in S["notes"]:  # a later open note beats an earlier DONE one; working beats sent
+        st = "done" if n.get("id") in S["done"] else "working" if n.get("id") in S["working"] else "sent"
         if st == "done" and now - S["done_seen"].setdefault(n["id"], now) > DONE_SHOW:
             continue  # the stamp has shown; the note stays in the panel list
         for part in n.get("parts", []):
-            if marks.get(part["id"]) != "sent":
+            if rank[st] > rank.get(marks.get(part["id"]), -1):
                 marks[part["id"]] = st
     for n in S["queue"]:
         for part in n["parts"]:
             marks[part["id"]] = "queued"
+    S["spots"] = list({part["id"]: (part, marks[part["id"]]) for n in [*S["notes"], *S["queue"]] for part in n.get("parts", [])
+                       if part.get("kind") in ("point", "region") and part["id"] in marks}.values())
+    if marks != S["marks"]:
+        redraw()
     S["marks"] = marks
     keys = {x for q in S["questions"] for x in [q.get("point")] if x}
     S["asks"] = {obj_id(o) for o in bpy.data.objects if o.name in keys or o.get("afl_id") in keys}
 
 
+WORDS = {"queued": "◐ WAIT", "sent": "◐ SENT", "working": "◐ WORKING", "done": "✔ DONE"}
+
+
+def redraw():
+    """Ask every 3D view to draw again (a mark changed)."""
+    for w in bpy.context.window_manager.windows:
+        for a in w.screen.areas:
+            if a.type == "VIEW_3D":
+                a.tag_redraw()
+
+
 def object_state(obj):
-    """The mark for one object: '◐ WAIT', '◐ SENT', '✔ DONE', or ''."""
-    return {"queued": "◐ WAIT", "sent": "◐ SENT", "done": "✔ DONE"}.get(S["marks"].get(obj.get("afl_id")), "")
+    """The mark for one object: '◐ WAIT', '◐ SENT', '◐ WORKING', '✔ DONE', or ''."""
+    return WORDS.get(S["marks"].get(obj.get("afl_id")), "")
+
+
+def note_word(n):
+    return "◐ WAIT" if n in S["queue"] else "✔ DONE" if n.get("id") in S["done"] else \
+        "◐ WORKING" if n.get("id") in S["working"] else "◐ SENT"
 
 
 # ---- actions ------------------------------------------------------------------------------------
@@ -206,20 +300,28 @@ def refuse(reason):
     return False
 
 
-def add_note(text, objs, region=None, rv3d=None):
-    """Put one note in the queue. A refusal keeps the text (the caller leaves the field alone)."""
+def add_note(text, objs, region=None, rv3d=None, pins=(), sel=None):
+    """Put one note in the queue. A refusal keeps the text (the caller leaves the field alone).
+    pins: (object name, face, local point, short id) for each pin. sel: edit_selection() of the mesh in Edit Mode."""
     if project() is None:
         return refuse("Save the file first")
     text = text.strip()
     if not text:
         return refuse("Write a note first")
-    if not objs:
-        return refuse("Select at least one object first")
+    if not objs and not pins and not sel:
+        return refuse("Select an object, mark a point, or select part of a mesh first")
     if len(text) > TEXT_MAX:
         return refuse(f"The note has {len(text)} characters. {TEXT_MAX} at most. Your words are kept")
-    if len(objs) > PARTS_MAX:
-        return refuse(f"{len(objs)} objects are selected. {PARTS_MAX} at most. Your words are kept")
-    note = {"id": str(uuid.uuid4()), "text": text, "parts": [part_of(o, region, rv3d) for o in objs],
+    if len(objs) + len(pins) + bool(sel) > PARTS_MAX:
+        return refuse(f"{len(objs) + len(pins) + bool(sel)} parts are marked. {PARTS_MAX} at most. Your words are kept")
+    gone = [name for name, *_ in pins if name not in bpy.data.objects]
+    if gone:
+        return refuse(f"The object of a pin is gone or renamed: {gone[0]}. Clear the pins and mark again")
+    parts = [part_of(o, region, rv3d) for o in objs]
+    parts += [pin_part(bpy.data.objects[name], face, local, short, region, rv3d) for name, face, local, short in pins]
+    if sel:
+        parts.append(region_part(*sel[:4], region, rv3d))
+    note = {"id": str(uuid.uuid4()), "text": text, "parts": parts,
             "created": now_iso(), "status": "waiting"}
     size = len(json.dumps(note, ensure_ascii=False).encode("utf-8"))
     if size > NOTE_MAX:
@@ -236,6 +338,7 @@ def add_note(text, objs, region=None, rv3d=None):
     return True
 
 
+# The same text is LEDGER_SEED in mcp/adapters/blender.py (this file cannot import it); scripts/blender_check.py compares them.
 LEDGER_SEED = """# Blender change ledger
 
 One row for each note from the Blender add-on. The worker adds the row when it collects the note,
@@ -399,14 +502,30 @@ def timer():
 
 # ---- the overlay --------------------------------------------------------------------------------
 
+def draw_spot(shader, blf, p, kind, word):
+    """A diamond at the 2D point p (shape) and the mark word beside it. Blue for DONE and a pending pin, orange for the rest."""
+    from gpu_extras.batch import batch_for_shader
+    if p is None:
+        return
+    col = BLUE if kind in ("done", "pin") else ORANGE
+    x, y = p
+    shader.bind()
+    shader.uniform_float("color", col)
+    gpu.state.line_width_set(2.0)
+    batch_for_shader(shader, "LINE_LOOP", {"pos": [(x, y - 7), (x + 7, y), (x, y + 7), (x - 7, y)]}).draw(shader)
+    blf.size(0, 14)
+    blf.color(0, *col)
+    blf.position(0, x + 11, y - 5, 0)
+    blf.draw(0, word)
+
+
 def draw_cb():
     try:
         import blf
-        import gpu
         from gpu_extras.batch import batch_for_shader
         ctx = bpy.context
         region, rv3d = ctx.region, ctx.region_data
-        if rv3d is None or not S["marks"] and not S["asks"]:
+        if rv3d is None or not S["marks"] and not S["asks"] and not S["pins"]:
             return
         shader = gpu.shader.from_builtin("UNIFORM_COLOR")
         for o in bpy.data.objects:
@@ -418,8 +537,8 @@ def draw_cb():
             if not b:
                 continue
             x0, y0, x1, y1 = b["x"], region.height - b["y"] - b["h"], b["x"] + b["w"], region.height - b["y"]
-            col = BLUE if kind == "done" else ORANGE if kind in ("queued", "sent", "ask") else BLUE
-            word = {"queued": "◐ WAIT", "sent": "◐ SENT", "done": "✔ DONE", "ask": "? ASKS"}[kind]
+            col = BLUE if kind == "done" else ORANGE
+            word = {**WORDS, "ask": "? ASKS"}[kind]
             shader.bind()
             shader.uniform_float("color", col)
             gpu.state.line_width_set(2.0)
@@ -431,6 +550,15 @@ def draw_cb():
             blf.color(0, *col)
             blf.position(0, x0 + 24, y1 + 6, 0)
             blf.draw(0, f"{word}  {o.name}")
+        by_id = {o.get("afl_id"): o for o in bpy.data.objects if o.get("afl_id")}
+        for part, kind in S["spots"]:  # a pin or an Edit Mode selection: a diamond at its point, and the mark word
+            o = by_id.get(part["id"].split(":")[0])
+            if o is not None and o.visible_get():
+                draw_spot(shader, blf, project_point(o, part["state"]["local"], region, rv3d), kind, WORDS[kind])
+        for name, face, local, _short in S["pins"]:  # pins not sent yet: blue, "◇ PIN"
+            o = bpy.data.objects.get(name)
+            if o is not None and o.visible_get():
+                draw_spot(shader, blf, project_point(o, local, region, rv3d), "pin", "◇ PIN")
     except Exception as e:
         S["draw_err"] = str(e)[:120]  # shown in the panel; one bad frame must not spam the console
 
@@ -454,9 +582,74 @@ class AFL_OT_send(bpy.types.Operator):
     def execute(self, context):
         wm = context.window_manager
         region, rv3d = view_ctx(context)
-        if add_note(wm.afl_text, list(context.selected_objects), region, rv3d):
+        sel = edit_selection(context.object)
+        objs = [o for o in context.selected_objects if not (sel and o is sel[0])]  # the selection replaces its object
+        if add_note(wm.afl_text, objs, region, rv3d, S["pins"], sel):
             wm.afl_text = ""
-            S["paused"] = False
+            S["paused"], S["pins"] = False, []
+        return {"FINISHED"}
+
+
+class AFL_OT_point(bpy.types.Operator):
+    bl_idname = "afl.point"
+    bl_label = "Point"
+    bl_description = "Click on a mesh in the viewport to put a pin on it. Esc, or this button again, ends it"
+
+    def invoke(self, context, event):
+        if S["point_mode"]:  # the button again: the running modal sees the flag and ends
+            S["point_mode"] = False
+            return {"FINISHED"}
+        if view_ctx(context)[0] is None:
+            say("✖ Point mode needs a 3D viewport")
+            return {"CANCELLED"}
+        S["point_mode"] = True
+        say("◐ Point mode: click on a mesh. Esc ends it")
+        context.window.cursor_modal_set("CROSSHAIR")
+        context.window_manager.modal_handler_add(self)
+        return {"RUNNING_MODAL"}
+
+    def end(self, context):
+        S["point_mode"] = False
+        context.window.cursor_modal_restore()
+        say("◐ Point mode ended")
+        return {"FINISHED"}
+
+    def modal(self, context, event):
+        if not S["point_mode"] or event.type == "ESC":
+            return self.end(context)
+        region, rv3d = view_ctx(context)
+        if event.type != "LEFTMOUSE" or region is None:
+            return {"PASS_THROUGH"}
+        x, y = event.mouse_x - region.x, event.mouse_y - region.y
+        if not (0 <= x < region.width and 0 <= y < region.height):
+            return {"PASS_THROUGH"}  # a click on the sidebar still works its buttons
+        if event.value == "PRESS":
+            self.click(context, region, rv3d, (x, y))
+        return {"RUNNING_MODAL"}  # the click never reaches the selection tool
+
+    def click(self, context, region, rv3d, xy):
+        from bpy_extras.view3d_utils import region_2d_to_origin_3d, region_2d_to_vector_3d
+        if len(S["pins"]) >= PARTS_MAX:
+            return refuse(f"{PARTS_MAX} pins at most. Send the note or clear the pins")
+        got = ray_pin(context.scene, context.evaluated_depsgraph_get(), region_2d_to_origin_3d(region, rv3d, xy),
+                      region_2d_to_vector_3d(region, rv3d, xy))
+        if got is None:
+            say("◐ Nothing under that click. No pin added")
+        else:
+            obj, face, local = got
+            S["pins"].append((obj.name, face, local, uuid.uuid4().hex[:8]))
+            say(f"◐ Pin on {obj.name}, face {face}")
+        redraw()
+
+
+class AFL_OT_clear_pins(bpy.types.Operator):
+    bl_idname = "afl.clear_pins"
+    bl_label = "Clear pins"
+    bl_description = "Remove the pins that are not sent yet"
+
+    def execute(self, context):
+        S["pins"] = []
+        redraw()
         return {"FINISHED"}
 
 
@@ -586,7 +779,19 @@ class AFL_PT_panel(bpy.types.Panel):
             lay.label(text="✖ Overlay failed: " + S["draw_err"])
         sel = [o.name for o in context.selected_objects]
         lay.label(text=("Selected: " + ", ".join(sel[:3]) + (f" +{len(sel) - 3}" if len(sel) > 3 else "")) if sel
-                  else "Select objects in the viewport")
+                  else "Select objects, or press Point")
+        ob = context.object
+        if ob is not None and ob.type == "MESH" and ob.mode == "EDIT":
+            m = ob.data
+            lay.label(text=f"Edit selection: {m.total_face_sel} faces" if m.total_face_sel else
+                      f"Edit selection: {m.total_vert_sel} vertices" if m.total_vert_sel else "Edit Mode: select faces or vertices to mark them")
+        if S["pins"]:
+            names = {}
+            for name, *_ in S["pins"]:
+                names[name] = names.get(name, 0) + 1
+            row = lay.row(align=True)
+            row.label(text="◇ " + ", ".join(f"{c} point{'s' if c > 1 else ''} on {n}" for n, c in list(names.items())[:3]))
+            row.operator("afl.clear_pins", text="Clear pins")
         lay.prop(wm, "afl_text", text="")
         row = lay.row(align=True)
         if S["edit"]:
@@ -594,6 +799,7 @@ class AFL_PT_panel(bpy.types.Panel):
             row.operator("afl.cancel_edit", text="Cancel")
         else:
             row.operator("afl.send", text="Send")
+            row.operator("afl.point", text="Point (Esc ends)" if S["point_mode"] else "Point", depress=S["point_mode"])
         if S["queue"]:
             left = "paused" if S["paused"] else f"{max(0, int(S['wait_left'] or 0))} s left"
             lay.label(text=f"◐ {len(S['queue'])} note(s) wait, {left}")
@@ -610,23 +816,71 @@ class AFL_PT_panel(bpy.types.Panel):
                 box.prop(wm, "afl_answer", text="")
                 op = box.operator("afl.answer", text="Answer")
                 op.qid, op.choice = q["id"], ""
-        box = lay.box()
-        box.label(text="Notes")
-        row = box.row(align=True)
-        row.operator("afl.send_now")
-        row.operator("afl.delete_all")
-        for n in [*S["queue"], *S["notes"]]:
-            st = "◐ WAIT" if n in S["queue"] else "✔ DONE" if n.get("id") in S["done"] else "◐ SENT"
-            r = box.row(align=True)
-            names = ", ".join(p["name"] for p in n.get("parts", [])[:2])
-            r.label(text=f"{st}  {n['text'][:28]}  [{names}]")
-            if n in S["queue"]:
-                r.operator("afl.edit", text="Edit").note_id = n["id"]
-            r.operator("afl.delete", text="Delete").note_id = n["id"]
 
 
-CLASSES = (AFL_Prefs, AFL_OT_send, AFL_OT_send_now, AFL_OT_edit, AFL_OT_save_edit, AFL_OT_cancel_edit,
-           AFL_OT_delete, AFL_OT_delete_all, AFL_OT_answer, AFL_PT_panel)
+def wrap(text, width=34, lines=3):
+    """Short lines for the narrow sidebar; the last line ends in ... when text is cut."""
+    words, out, cur = text.split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + 1 > width and cur:
+            out.append(cur)
+            cur = ""
+        cur = (cur + " " + w).strip()
+    out.append(cur)
+    return out[:lines - 1] + [out[lines - 1] + " ..."] if len(out) > lines else out
+
+
+class AFL_PT_notes(bpy.types.Panel):
+    """The notes list as its own sub-panel, so it collapses with its header arrow."""
+    bl_label = ""
+    bl_idname = "AFL_PT_notes"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Feedback"
+    bl_parent_id = "AFL_PT_panel"
+
+    @classmethod
+    def poll(cls, context):
+        return project() is not None
+
+    def draw_header(self, context):
+        open_n = len(S["queue"]) + sum(1 for n in S["notes"] if n.get("id") not in S["done"])
+        done_n = sum(1 for n in S["notes"] if n.get("id") in S["done"])
+        self.layout.label(text=f"Notes · {open_n} open · {done_n} done")
+
+    def draw(self, context):
+        lay, wm = self.layout, context.window_manager
+        open_notes = [*S["queue"], *[n for n in S["notes"] if n.get("id") not in S["done"]]]
+        done = [n for n in S["notes"] if n.get("id") in S["done"]]
+        if open_notes:
+            row = lay.row(align=True)
+            row.operator("afl.send_now")
+            row.operator("afl.delete_all")
+        else:
+            lay.label(text="No open notes")
+        for n in open_notes:
+            note_box(lay, n)
+        if done:
+            lay.prop(wm, "afl_show_done", text=f"Show {len(done)} done", toggle=True)
+            if wm.afl_show_done:
+                for n in done:
+                    note_box(lay, n)
+
+
+def note_box(lay, n):
+    box = lay.box()
+    col = box.column(align=True)
+    row = col.row(align=True)
+    names = ", ".join(p["name"] for p in n.get("parts", [])[:2]) + (" +" if len(n.get("parts", [])) > 2 else "")
+    row.label(text=f"{note_word(n)}  {names}")
+    if n in S["queue"]:
+        row.operator("afl.edit", text="", icon="GREASEPENCIL").note_id = n["id"]
+    row.operator("afl.delete", text="", icon="X").note_id = n["id"]
+    for line in wrap(n["text"]):
+        col.label(text=line)
+
+CLASSES = (AFL_Prefs, AFL_OT_send, AFL_OT_point, AFL_OT_clear_pins, AFL_OT_send_now, AFL_OT_edit, AFL_OT_save_edit, AFL_OT_cancel_edit,
+           AFL_OT_delete, AFL_OT_delete_all, AFL_OT_answer, AFL_PT_panel, AFL_PT_notes)
 _handle = None
 
 
@@ -642,6 +896,7 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.WindowManager.afl_text = bpy.props.StringProperty(name="Note", description="Your note about the selected objects")
     bpy.types.WindowManager.afl_answer = bpy.props.StringProperty(name="Answer")
+    bpy.types.WindowManager.afl_show_done = bpy.props.BoolProperty(name="Show done notes", default=False)
     bpy.app.handlers.load_post.append(on_load)
     bpy.app.timers.register(timer, first_interval=1.0, persistent=True)
     try:
@@ -659,7 +914,7 @@ def unregister():
         bpy.app.timers.unregister(timer)
     if on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(on_load)
-    del bpy.types.WindowManager.afl_text, bpy.types.WindowManager.afl_answer
+    del bpy.types.WindowManager.afl_text, bpy.types.WindowManager.afl_answer, bpy.types.WindowManager.afl_show_done
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)
 
