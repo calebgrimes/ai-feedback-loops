@@ -1,0 +1,214 @@
+// embed_clicks.mjs: click tests for the minimized feedback loop (templates/embed/feedback-embed.html), in real headless Chrome.
+// It builds a plain sample page, puts the block in with scripts/embed_feedback.py, and drives it with templates/qa/desk.mjs (--url file://...).
+//   node scripts/embed_clicks.mjs           Done means 0 FAIL. SHOTS=<folder> also saves eight screenshots there (833x573 and 390x800).
+//   node scripts/embed_clicks.mjs --break   One run per break: damage the block in one place; the named check must then fail.
+// Limit: the fake desktop layer (templates/qa/fake.js) and a fake comments capability stand in for the real ones. No real worker starts.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url)), kit = join(here, ".."), BREAK = process.argv.includes("--break");
+const t = mkdtempSync(join(tmpdir(), "embed-clicks-")), fake = readFileSync(join(kit, "templates", "qa", "fake.js"), "utf8").replace(/<\//g, "<\\/");
+
+// The sample page. Its own rules are plain on purpose: p is content-box with padding, and button has a style, so a leak from the block shows up.
+const PAGE = (extra = "", head = "") => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quarterly report</title>${head}
+<style>
+body{font:16px/1.5 Georgia,serif;margin:0;padding:24px;color:#222;background:#fafaf7}
+h1{font-size:28px;margin:0 0 8px}
+p{padding:8px;width:300px}
+button{background:#2b5d8a;color:#fff;border:0;padding:6px 10px;cursor:pointer}
+table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:4px 8px;text-align:left}
+</style>${extra}</head><body>
+<h1 id="title">Quarterly report</h1>
+<p id="lead">Revenue grew in every region this quarter, led by the west.</p>
+<p id="second">Costs stayed flat. The team plans two hires in the spring.</p>
+<table id="tbl"><tr><th>Region</th><th>Revenue</th></tr><tr><td>West</td><td>412</td></tr><tr><td>East</td><td>308</td></tr><tr><td>South</td><td>221</td></tr></table>
+<p><button id="hostBtn" type="button">Host button</button> <a id="lnk" href="#x">A link</a></p>
+</body></html>`;
+const FULL = '<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>';
+const COMMENTS = `<script>window.claude = { use: async (n) => { if (n === "comments") return { openComposer: async (o) => { window.__comp = { tag: o.element && o.element.id, text: o.text }; } }; throw new Error("no " + n); } };</script>`;
+const withEmbed = (html, brk) => {
+  const f = join(t, "build.html"); writeFileSync(f, html);
+  execFileSync("python3", [join(here, "embed_feedback.py"), f], { stdio: "ignore" });
+  let s = readFileSync(f, "utf8");
+  if (brk) for (const [a, b] of [[brk[0], brk[1]]]) { if (s.split(a).length !== 2) throw new Error("break text not found exactly once: " + a); s = s.replace(a, b); }
+  return s;
+};
+let n = 0;
+const write = (html) => { const f = join(t, `p${n++}.html`); writeFileSync(f, html); return f; };
+const check = (name, js) => `eval=(() => { try { return (${js}) ? "✔ PASS ${name}" : "✖ FAIL ${name}"; } catch (e) { return "✖ FAIL ${name} (" + e.message + ")"; } })()`;
+function desk(file, steps, size = "833x573") {
+  let txt = "";
+  try { txt = execFileSync("node", [join(kit, "templates", "qa", "desk.mjs"), "--size", size, "--hash", "qa", "--url", "file://" + file, ...steps], { encoding: "utf8" }); }
+  catch (e) { txt = String(e.stdout || "") + `\n✖ desk.mjs stopped (exit ${e.status})`; }
+  return txt.split("\n").filter((l) => /^(✔ PASS|✖ |SNAP )/.test(l));
+}
+
+// Names of the checks, shared by the checks and their breaks.
+const N = {
+  collapsed: "starts collapsed: only one small button is visible, in the corner, and the bar is hidden",
+  host1: "the host page's own styles and layout are the same with the block in (collapsed)",
+  expand: "one click on the small button shows the bar: Point, Requests, Settings, Collapse",
+  collapse: "the Collapse button hides the bar and shows the small button again",
+  remember: "the expanded state is remembered after a reload, and so is collapsed",
+  host2: "the host page's own styles and layout are the same with the bar open and Point on",
+  pointOn: "Point and comment turns on with a shape and a word: ✔ Pointing",
+  box: "a click on a paragraph opens the comment box inside the window, with a plain name and no code",
+  noSend: "with no way to send, Send shows ✖ Cannot send here and a Copy button, and the words stay in the box",
+  esc: "Escape ends point mode",
+  queued: "on the desktop route a note waits: the chip shows ◐ 1 and a pin marks the part",
+  auto: "the note goes by itself after the wait: ONE worker starts in the kit folder of the page with the note id in its brief",
+  file: "the notes file .kit/notes.json holds the note with a part box inside its viewport",
+  notDone: "a DONE row with another id does not mark the note done",
+  done: "a DONE row with the note's id shows ✔ DONE in Requests",
+  fail: "a failed start shows ✖ Not sent with the reason, and the note stays",
+  comp: "on the comments route Send opens the comment composer on the pointed element with the note text",
+  compList: "Requests lists the note as ◐ in the comment box",
+  shift: "Shift-click on two parts, then a click, makes a group of 3 with one comment box",
+  dragOut: "a drag frame over two parts picks both, with eight handles on each, and opens the box",
+  dark: "Settings > Dark turns the kit dark, and it stays dark after a reload",
+  agent: "choosing an agent changes the mark and the agent color, which shows only on the mark",
+  menu: "each agent mark in the menu shows its own color, not the chosen agent's",
+  front: "the comment box sits above the outlines of the picked part",
+  go: "Cancel closes the comment box and drops the pins",
+};
+const SNAP = `(() => { const P = ["display","position","fontFamily","fontSize","fontWeight","lineHeight","color","backgroundColor","marginTop","marginLeft","paddingTop","paddingLeft","borderTopWidth","boxSizing","width","height","cursor","outlineStyle"], o = {}; for (const s of ["body","#title","#lead","#second","#tbl","#tbl td","#hostBtn","#lnk"]) { const e = document.querySelector(s), c = getComputedStyle(e), r = e.getBoundingClientRect(); o[s] = P.map((k) => c[k]).concat([r.x, r.y, r.width, r.height]).join("|"); } o.doc = [document.documentElement.scrollWidth, document.documentElement.scrollHeight].join("x"); return "SNAP " + JSON.stringify(o); })()`;
+const vis = (sel) => `[...document.querySelectorAll(${JSON.stringify(sel)})].filter((x) => x.getClientRects().length)`;
+const same = (a, b, name) => { try { const x = JSON.parse(a.slice(5)), y = JSON.parse(b.slice(5)), bad = Object.keys(x).filter((k) => x[k] !== y[k]); return bad.length ? `✖ FAIL ${name} (${bad.join(", ")})` : `✔ PASS ${name}`; } catch { return `✖ FAIL ${name} (no snapshot)`; } };
+
+const RUNS = [
+  // 0: collapsed, expand, collapse, remember, and the host page unchanged
+  (brk) => {
+    const bare = desk(write(PAGE()), [`eval=${SNAP}`]).find((l) => l.startsWith("SNAP "));
+    const out = desk(write(withEmbed(PAGE(), brk)), [`eval=${SNAP}`,
+      check(N.collapsed, `(() => { const f = document.getElementById("aflFab"), r = f.getBoundingClientRect(), v = ${vis("#aflKit button")}; return document.getElementById("aflKit").dataset.open === "0" && v.length === 1 && v[0] === f && r.width <= 34 && r.height <= 34 && r.right > innerWidth - 30 && r.bottom > innerHeight - 30 && !document.getElementById("aflBar").getClientRects().length && f.getAttribute("aria-expanded") === "false"; })()`),
+      "click=#aflFab",
+      check(N.expand, `(() => { const v = ${vis("#aflKit button")}.map((x) => x.id); return document.getElementById("aflKit").dataset.open === "1" && v.join() === "aflPoint,aflReq,aflSet,aflMin" && !document.getElementById("aflFab").getClientRects().length; })()`),
+      "click=#aflPoint", "wait=200", `eval=${SNAP}`,
+      "key=Escape", "click=#aflMin",
+      check(N.collapse, `document.getElementById("aflKit").dataset.open === "0" && !document.getElementById("aflBar").getClientRects().length && document.getElementById("aflFab").getClientRects().length > 0`),
+      "click=#aflFab", "reload", `eval=(sessionStorage.o1 = document.getElementById("aflKit").dataset.open + "|" + document.getElementById("aflBar").getClientRects().length, "ok")`,
+      "click=#aflMin", "reload",
+      check(N.remember, `sessionStorage.o1 === "1|1" && document.getElementById("aflKit").dataset.open === "0" && !document.getElementById("aflBar").getClientRects().length`),
+    ]);
+    const snaps = out.filter((l) => l.startsWith("SNAP "));
+    return [...out.filter((l) => !l.startsWith("SNAP ")), snaps[0] ? same(bare || "", snaps[0], N.host1) : `✖ FAIL ${N.host1} (no snapshot)`, snaps[1] ? same(bare || "", snaps[1], N.host2) : `✖ FAIL ${N.host2} (no snapshot)`];
+  },
+  // 1: point and comment with no way to send
+  (brk) => desk(write(withEmbed(PAGE(), brk)), ["click=#aflFab", "click=#aflPoint",
+    check(N.pointOn, `document.getElementById("aflPoint").getAttribute("aria-pressed") === "true" && document.getElementById("aflSay").textContent.startsWith("✔ Pointing")`),
+    "click=#lead",
+    check(N.box, `(() => { const b = document.getElementById("aflBox"), r = b.getBoundingClientRect(), w = document.getElementById("aflWhat").textContent; return !b.hidden && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && w.length > 0 && !/[<#>]/.test(w) && b.dataset.what.includes("#lead"); })()`),
+    "type=#aflText::Make this sentence shorter", "click=#aflGo", "wait=300",
+    check(N.noSend, `(() => { const e = document.getElementById("aflBoxErr"); return !document.getElementById("aflBox").hidden && e.textContent.startsWith("✖ Cannot send here") && !document.getElementById("aflCopy").hidden && document.getElementById("aflText").value === "Make this sentence shorter"; })()`),
+    check(N.front, `(() => { const b = document.getElementById("aflBox"), s = document.querySelector("#aflKit .gsel"), z = (e) => parseInt(getComputedStyle(e).zIndex) || 0; return z(b) > z(s) && b.compareDocumentPosition(s) !== 0; })()`),
+    "click=#aflCancel",
+    check(N.go, `document.getElementById("aflBox").hidden && !document.querySelector("#aflKit .gsel")`),
+    "click=#aflPoint", "click=#aflPoint", "key=Escape",
+    check(N.esc, `document.getElementById("aflPoint").getAttribute("aria-pressed") === "false"`),
+  ]),
+  // 2: the desktop route
+  (brk) => {
+    const D = "/Users/example/ai-feedback-loops/quarterly-report";
+    return desk(write(withEmbed(PAGE(FULL, `<script>window.__afl_pre = 1;</script>`).replace("<head>", "<head><script>" + fake + "</script>"), brk)), [
+      `eval=(window.__ledger = "# L\\n\\n## Rows\\n| # | Request | Status | Where |\\n|---|---|---|---|\\n", "ok")`,
+      `eval=(__afl.sendWait = 1500, "ok")`,
+      "click=#aflFab", "click=#aflPoint", "click=#lead", "type=#aflText::Shorten this sentence", "click=#aflGo", "wait=300",
+      check(N.queued, `__afl.route() === "desktop" && __afl.queue().length === 1 && /◐ 1/.test(document.getElementById("aflChip").textContent) && !document.getElementById("aflChip").hidden && [...document.querySelectorAll("#aflKit .pin")].some((p) => p.textContent === "1")`),
+      "wait=3500",
+      check(N.auto, `__bg.length === 1 && __bg[0].includes("Note " + __afl.sent()[0].uid + ":") && __cwds[0] === "${D}" && __afl.sent().length === 1 && __afl.queue().length === 0 && __bg[0].includes("Shorten this sentence")`),
+      check(N.file, `(() => { const j = JSON.parse(__mem["${D}/.kit/notes.json"]), n = j.notes[0], b = n.parts[0].box; return j.notes.length === 1 && n.status === "sent" && n.text === "Shorten this sentence" && b.w > 0 && b.x + b.w <= b.viewport.w && b.y + b.h <= b.viewport.h; })()`),
+      `eval=(window.__mem["${D}/changes.md"] = window.__ledger + "| other-id | x | DONE abc | |\\n", "ok")`, "wait=2600", "click=#aflReq",
+      check(N.notDone, `!document.getElementById("aflList").textContent.includes("✔ DONE") && document.getElementById("aflList").textContent.includes("◐ sent")`),
+      `eval=(window.__mem["${D}/changes.md"] += "| " + __afl.sent()[0].uid + " | x | DONE abc | |\\n", "ok")`, "wait=2600",
+      check(N.done, `document.getElementById("aflList").textContent.includes("✔ DONE")`),
+      "click=#aflReq", "click=#aflPoint", "click=#second", "type=#aflText::Second note", "click=#aflGo", "wait=300",
+      `eval=(window.__bgFail = true, window.__agents = [], __afl.sendNow(), "ok")`, "wait=900",
+      check(N.fail, `(() => { const e = document.getElementById("aflErr"); return !e.hidden && e.textContent.startsWith("✖ Not sent: Workspace not trusted") && __afl.queue().length === 1; })()`),
+    ]);
+  },
+  // 3: the comments route
+  (brk) => desk(write(withEmbed(PAGE(COMMENTS), brk)), ["click=#aflFab", "click=#aflPoint", "click=#second", "type=#aflText::Please add a chart here", "click=#aflGo", "wait=400",
+    check(N.comp, `__afl.route() === "comments" && __comp && __comp.tag === "second" && __comp.text === "Please add a chart here" && !window.__bg && document.getElementById("aflSay").textContent.includes("comment box opened")`),
+    "click=#aflReq",
+    check(N.compList, `document.getElementById("aflList").textContent.includes("◐ in the comment box") && document.getElementById("aflList").textContent.includes("Please add a chart here")`),
+  ]),
+  // 4: group select and drag select
+  (brk) => desk(write(withEmbed(PAGE(), brk)), ["click=#aflFab", "click=#aflPoint", "shiftclick=#title", "shiftclick=#lead", "click=#second",
+    check(N.shift, `(() => { const p = document.querySelector("#aflKit .gpill"); return p && p.textContent === "Group of 3" && document.getElementById("aflWhat").textContent === "3 parts" && !document.getElementById("aflBox").hidden && document.querySelectorAll("#aflKit .gsel").length === 3; })()`),
+    "click=#aflCancel", "drag=#lead::#second",
+    check(N.dragOut, `(() => { const s = [...document.querySelectorAll("#aflKit .gsel")]; return s.length === 2 && s.every((b) => b.querySelectorAll("i").length === 8) && document.querySelector("#aflKit .gpill").textContent === "2 selected" && !document.getElementById("aflBox").hidden; })()`),
+  ]),
+  // 5: settings
+  (brk) => desk(write(withEmbed(PAGE(), brk)), ["click=#aflFab", "click=#aflSet", "clicktext=Dark", "wait=200",
+    `eval=(sessionStorage.bgDark = getComputedStyle(document.getElementById("aflBar")).backgroundColor, "ok")`, "reload", "wait=300",
+    check(N.dark, `document.getElementById("aflKit").dataset.theme === "dark" && sessionStorage.bgDark === "rgb(28, 34, 42)" && getComputedStyle(document.getElementById("aflBar")).backgroundColor === "rgb(28, 34, 42)"`),
+    "click=#aflSet", "click=[data-ag=gemini]",
+    check(N.agent, `(() => { const k = document.getElementById("aflKit"), c = (e) => getComputedStyle(e).getPropertyValue("--ag").trim(); return k.dataset.agent === "gemini" && c(k) === "#4285F4" && document.querySelector("#aflPoint .mk path.f").getAttribute("d").startsWith("M11.04") && getComputedStyle(document.getElementById("aflReq")).color !== "rgb(66, 133, 244)"; })()`),
+    check(N.menu, `(() => { const c = (a) => getComputedStyle(document.querySelector("#aflKit .seg [data-ag=" + a + "]")).getPropertyValue("--ag").trim(); return c("claude") === "#D97757" && c("codex") === "#E8ECF0" && c("gemini") === "#4285F4" && c("other") === "#E8ECF0"; })()`),
+  ]),
+];
+
+// Each break damages one place in the block; the check on the right must then fail. [old, new, check name, runs to repeat]
+const BREAKS = [
+  ['<div id="aflKit" data-open="0"', '<div id="aflKit" data-open="1"', N.collapsed, [0]],
+  ['$("aflFab").onclick = () => setOpen(true);', '$("aflFab").onclick = () => {};', N.expand, [0]],
+  ['$("aflMin").onclick = () => setOpen(false);', '$("aflMin").onclick = () => {};', N.collapse, [0]],
+  ['ROOT.dataset.open = on ? "1" : "0"; save("open", on);', 'ROOT.dataset.open = on ? "1" : "0";', N.remember, [0]],
+  ["#aflKit *{box-sizing:border-box}", "*{box-sizing:border-box}", N.host1, [0]],
+  ["#aflKit button{all:unset;", "button{all:unset;", N.host2, [0]],
+  ['if (on) say("✔ Pointing: click', 'if (on) say("Pointing: click', N.pointOn, [1]],
+  ["drawBoxes(); openBox(ev.clientX, ev.clientY);\n}, true);", "drawBoxes();\n}, true);", N.box, [1]],
+  ['$("aflBoxErr").textContent = "✖ Cannot send here. Copy the note and paste it to Claude."; $("aflCopy").hidden = false; return; }', '$("aflBoxErr").textContent = "Sent"; $("aflText").value = ""; return; }', N.noSend, [1]],
+  ['if (ev.key === "Escape" && ROOT.dataset.open === "1") { if (!$("aflBox").hidden) { $("aflBox").hidden = true; clearGroup(); } else if (pointing) setPointing(false); else closePops(); }', "", N.esc, [1]],
+  ['#aflKit .box{position:fixed;z-index:3;', '#aflKit .box{position:fixed;', N.front, [1]],
+  ['$("aflCancel").onclick = () => { $("aflBox").hidden = true; clearGroup(); };', '$("aflCancel").onclick = () => { $("aflBox").hidden = true; };', N.go, [1]],
+  ['return (route = "desktop");', 'return (route = "none");', N.queued, [2]],
+  ["if (due && !sending && route === \"desktop\" && Date.now() >= due) sendAll();", "", N.auto, [2]],
+  ["const r = await run(CLAUDE, [\"--bg\", \"-n\", WORKER(), brief(q)], DIR)", "const r = await run(CLAUDE, [\"--bg\", \"-n\", WORKER(), brief(q)], \"~/\")", N.auto + " (the folder)", [2]],
+  ["const noteLine = (x) => `Note ${x.uid}:", "const noteLine = (x) => `Note ${x.at}:", N.auto + " (the id)", [2]],
+  ["await D.fs.rename(f + \".page.tmp\", f);", "", N.file, [2]],
+  ["ids.includes(x.uid) && !(x.pre || []).includes(x.uid)", "ids.length > 0 && !(x.pre || []).includes(x.uid)", N.notDone, [2]],
+  ["ids.includes(x.uid) && !(x.pre || []).includes(x.uid)", "false", N.done, [2]],
+  ['"✖ Not sent: " + String(e.message || e)', '"Sent"', N.fail, [2]],
+  ["await C.openComposer({ element: t.els[0], text, prefill: text });", "await C.openComposer({ text });", N.comp, [3]],
+  ['const x = { uid: crypto.randomUUID ? crypto.randomUUID() : "n" + Date.now(), text, where: t.what, sels: t.sels, parts: t.parts, at: new Date().toISOString(), via: "comments" }; sent.push(x); persist();', "", N.compList, [3]],
+  ["if (ev.shiftKey) { if (i >= 0)", "if (false) { if (i >= 0)", N.shift, [4]],
+  ["if (group.length && !ev.shiftKey) openBox(ev.clientX, ev.clientY);", "", N.dragOut, [4]],
+  ["[[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]]", "[[0, 0], [1, 0], [1, 1], [0, 1]]", N.dragOut + " (handles)", [4]],
+  ['#aflKit .seg [data-ag="claude"]{--ag:#D97757}', '', N.menu, [5]],
+  ['save("theme", b.dataset.th); paintLook();', "paintLook();", N.dark, [5]],
+  ['agent = b.dataset.ag; save("agent", agent); paintLook();', "", N.agent, [5]],
+];
+const failsOf = (lines) => lines.filter((l) => l.startsWith("✖")).map((l) => l.replace(/^✖ (FAIL )?/, ""));
+const SHOTS = process.env.SHOTS;
+let code = 0;
+try {
+  if (BREAK) {
+    for (const b of BREAKS.filter((x) => !process.env.BREAK_ONLY || new RegExp(process.env.BREAK_ONLY).test(x[2]))) { // BREAK_ONLY (a regex on the check name) runs a part of the breaks
+      const want = b[2].replace(/ \((the folder|the id|handles)\)$/, "");
+      const lines = b[3].flatMap((i) => RUNS[i](b)); if (process.env.SHOW) console.log(lines.join("\n"));
+      const fails = lines.filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
+      const ok = fails.some((f) => f.startsWith(want));
+      console.log(`${ok ? "✔ PASS" : "✖ FAIL"} break "${b[0].slice(0, 46).replace(/\n/g, " ")}" makes "${want}" fail`);
+      code ||= ok ? 0 : 1;
+    }
+  } else {
+    const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
+    const lines = RUNS.flatMap((r, i) => (!only || only.includes(String(i)) ? r(null) : []));
+    console.log(lines.join("\n"));
+    const failed = failsOf(lines);
+    console.log(`${failed.length ? "✖" : "✔"} ${lines.length - failed.length} PASS, ${failed.length} FAIL`);
+    code = failed.length ? 1 : 0;
+    if (SHOTS) {
+      mkdirSync(SHOTS, { recursive: true });
+      const f = write(withEmbed(PAGE()));
+      for (const size of ["833x573", "390x800"]) desk(f, [`shot=${join(SHOTS, "collapsed-" + size + ".png")}`, "click=#aflFab", `shot=${join(SHOTS, "expanded-" + size + ".png")}`, "click=#aflPoint", "click=#lead", "type=#aflText::Make this sentence shorter", `shot=${join(SHOTS, "comment-" + size + ".png")}`], size).forEach((l) => console.log(l));
+      for (const size of ["833x573", "390x800"]) desk(f, ["click=#aflFab", "click=#aflSet", "clicktext=Dark", `shot=${join(SHOTS, "settings-dark-" + size + ".png")}`], size).forEach((l) => console.log(l));
+    }
+  }
+} finally { rmSync(t, { recursive: true, force: true }); }
+process.exit(code);
