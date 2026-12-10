@@ -9,7 +9,7 @@
   "properties": {
     "id": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Stable within the surface. The same part gets the same id on the next visit."},
     "name": {"type": "string", "minLength": 1, "maxLength": 80, "description": "Plain human words, for example 'Our team heading'. Never code."},
-    "kind": {"type": "string", "enum": ["heading", "text", "button", "link", "image", "card", "tile", "list", "field", "region", "page", "tool-part", "other"]},
+    "kind": {"type": "string", "enum": ["heading", "text", "button", "link", "image", "card", "tile", "list", "field", "region", "page", "object", "tool-part", "other"]},
     "surface": {"type": "string", "minLength": 1, "description": "The id of the surface manifest."},
     "location": {"type": "string", "minLength": 1, "description": "Where the part lives: a page path, a route, or a screen name."},
     "box": {

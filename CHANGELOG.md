@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0 (2026-12-10)
+The owner's decision: the feedback loop lives inside Blender.
+- **Blender add-on.** `templates/blender/ai_feedback_loops.py` (one file; Edit > Preferences > Add-ons > Install from disk). A "Feedback" tab in the 3D viewport sidebar. Select objects, write a note, and Send. Each selected object is a part (kind `object`, id = a UUID kept in the custom property `afl_id`, so a rename keeps it). The note waits 20 s (restarts on each note, pauses while you type or edit), then goes to `<folder of the .blend>/.kit/notes.json` and the add-on rings the doorbell with the surface name and a count. The panel lists notes (Edit, Delete, Delete all, Send now), shows the worker's questions with choice buttons or a text field, and shows "◐ SENT" and "✔ DONE" on each object, in the panel and as a viewport overlay (blue and orange, shape and word).
+- **Adapter `blender`.** `mcp/adapters/blender.py` is a three-line subclass of the website adapter. Nothing needed an override.
+- **Protocol.** `part.schema.json` adds the kind `object`. New sample set `protocol/examples/blender/`.
+- **Check.** `scripts/blender_check.py` runs inside Blender (`--background --factory-startup`): 34 checks, from the unsaved file to the adapter's `collect`, `mark_done`, `ask`, and `answers`. Four breaks were proven to fail it.
+- **Docs.** `templates/blender/README.md`; a help-wanted section for Maya, Cinema 4D, and Houdini in `docs/help-wanted-agents.md`.
+- **Not checked.** The live viewport drawing (the overlay) and the sidebar layout: the check has no GPU and no window. A real Blender session must confirm them. The "✔" and "◐" glyphs need the Blender font to have them. The doorbell ring was tested against a fake local server only.
+
 ## 0.20.0 (2026-12-10)
 The owner's decision: the minimized loop sends to Claude from our own comment box, not from Anthropic's.
 - **Direct send.** With the full grant `{"comments": {}}` the block calls `sendToClaude` (one call per batch, never one per note). Send in the box is the viewer's click and sends at once (`anchorFor` is the first call in the handler). The timer never sends: a note left waiting shows "◐ Ready: click Send" and a click on the chip (or Send now in Requests) sends it. One comment per send: a short header and each note numbered with its part and group, anchored on the first note's part, split only if over 4 KiB. Later notes in the same visit go to the same thread (`threadId`). Claude replies in the thread.

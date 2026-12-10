@@ -1,0 +1,32 @@
+[
+ {
+  "id": "q-20261210-100100-ab12",
+  "text": "Thinner by half, or by a quarter?",
+  "note": "6f1c2f0e-3b8a-4d6e-9a7e-1b2c3d4e5f60",
+  "choices": [
+   "Half",
+   "A quarter"
+  ],
+  "created": "2026-12-10T10:01:00Z",
+  "timeout": 540,
+  "part": {
+   "id": "0b6a1d4e-5c1f-4a3e-8e0a-7d9f2a1c3b44",
+   "name": "Chair leg 1",
+   "kind": "object",
+   "surface": "blender",
+   "location": "Scene",
+   "box": {
+    "x": 420,
+    "y": 180,
+    "w": 160,
+    "h": 200,
+    "unit": "surface-px",
+    "viewport": {
+     "w": 1100,
+     "h": 700
+    }
+   },
+   "selector": "object:Chair leg 1"
+  }
+ }
+]

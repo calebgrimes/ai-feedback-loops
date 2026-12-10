@@ -4,7 +4,7 @@ An AI feedback loop for any surface: a website, an app, a TV screen, a CAD view,
 
 The loop is a small protocol, not a product tied to one tool. Each kind of surface gets an adapter that speaks the protocol. Each kind of AI gets a setting that says which command to run. Today the kit ships these:
 
-- **Surfaces:** a Claude artifact app, a Mac app of its own, a static website (Site Review), and a TV home screen through the doorbell. A new kind of surface needs one adapter ([protocol/surface-contract.md](protocol/surface-contract.md)).
+- **Surfaces:** a Claude artifact app, a Mac app of its own, a static website (Site Review), a TV home screen through the doorbell, and Blender (an add-on in the 3D viewport; see [templates/blender/README.md](templates/blender/README.md)). A new kind of surface needs one adapter ([protocol/surface-contract.md](protocol/surface-contract.md)).
 - **Agents:** Claude Code is the first supported agent. Codex and Gemini are picked in the gear's AI row (Gemini already runs the quick step), and an MCP server for any agent is planned.
 
 Two surfaces are ready to use today:
@@ -30,7 +30,7 @@ Each project that uses the loop keeps an `intent.md`. It says what the project i
 The skill is `intent`. The protocol part is in [protocol/README.md](protocol/README.md), section Scope.
 
 ## The MCP server
-`mcp/server.py` gives any AI worker the same tools for the worker's half of the loop: `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, `read_state`, `write_state`, and `wake`. Each tool works on any surface through a one-file adapter (website, TV, and an app stub today). It is a local stdio server with no network listener and no dependencies. The plugin starts it for Claude Code by itself (`.mcp.json`). [mcp/README.md](mcp/README.md) lists the tools, the config (`~/.config/ai-feedback-loops/surfaces.json`), the adapter interface, and the setup for Gemini CLI and Codex CLI (TO CONFIRM). Run `python3 mcp/selftest.py` to check it.
+`mcp/server.py` gives any AI worker the same tools for the worker's half of the loop: `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, `read_state`, `write_state`, and `wake`. Each tool works on any surface through a one-file adapter (website, TV, an app stub, and Blender today). It is a local stdio server with no network listener and no dependencies. The plugin starts it for Claude Code by itself (`.mcp.json`). [mcp/README.md](mcp/README.md) lists the tools, the config (`~/.config/ai-feedback-loops/surfaces.json`), the adapter interface, and the setup for Gemini CLI and Codex CLI (TO CONFIRM). Run `python3 mcp/selftest.py` to check it.
 
 ## The loop (60 seconds)
 1. **Point and comment.** Click the point button ("Point and comment"; it shows the mark of the AI you pick in the gear), then click a part of the app, drag a frame over several parts, or Shift-click a group. A click gives the part a dashed outline and a pin; a drag gives each part a select box with eight handles. A dark pill counts the parts ("1 part", "Group of 2", "4 selected"), and the comment box header names the part in plain words ("coin", "3 buttons"), not code. Send shows "◐ SENT" for about a second, the pin keeps a ◐ until the change is DONE, and then a tilted "✔ DONE" stamp lands on the changed part. The top bar shows icons only (starburst, ?, notes chip, checklist, gear); every icon has its words in its tooltip and aria-label, and Settings > Show word labels puts the words beside them. Write a note and click **Send**, or press Command+Enter (Ctrl+Enter on Windows and Linux). Plain Enter makes a new line.
@@ -121,6 +121,7 @@ A page you publish as a Claude artifact (a report, a doc, a one-off page) can ca
 | `templates/site-review/review.html` | The Site Review page: the Page menu, a same-origin frame that rewrites root links to `site/`, Point and comment with drag and group select and numbered pins, the waiting notes with Send, Claude asks, and Requests |
 | `scripts/site_review.py` | `make` (fill the page from a site folder, copy `ask.py`, print the trust step), `check` (every page has its file), `files` (the publish list, never `changes.md`), and `--selftest` |
 | `scripts/site_clicks.mjs` | Click tests for the Site Review page in headless Google Chrome, and `--break` to prove they can fail |
+| `templates/blender/`, `scripts/blender_check.py` | The Blender add-on (the sensor of the `blender` surface), its README, and its headless check |
 | `scripts/doorbell.py`, `scripts/doorbell-install.sh` | The doorbell for screens that cannot run an AI worker (see Doorbell), its `--selftest` and `--break`, and its launchd install |
 | `mcp/server.py`, `mcp/adapters/`, `.mcp.json` | The MCP server: the worker's tools for any AI and any surface (see The MCP server), its `selftest.py` and `--break` |
 | Skill `intent` | The scope system: the root `intent.md`, and `intent/<date>-<name>/` with `intent.md`, `spec.md`, and `plan.md` for a big change. The worker's scope check follows it |
