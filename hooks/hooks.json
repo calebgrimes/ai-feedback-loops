@@ -1,5 +1,5 @@
 {
-  "description": "Once a day, tell the session if a newer ai-feedback-loops exists",
+  "description": "Once a day, tell the session if a newer ai-feedback-loops exists; after each artifact publish, make sure the page has the feedback loop",
   "hooks": {
     "SessionStart": [
       {
@@ -8,6 +8,18 @@
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/update_check.py\"",
             "timeout": 6
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__claude-artifacts__publish_files|mcp__claude-artifacts__publish_version|mcp__claude-artifacts__edit_version|Artifact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/artifact_hook.py\"",
+            "timeout": 5
           }
         ]
       }

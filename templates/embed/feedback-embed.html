@@ -1,0 +1,449 @@
+<!-- ai-feedback-loops:embed v1 -->
+<style id="aflKitStyle">
+/* ai-feedback-loops embed: every rule starts with #aflKit, so the page's own styles are never touched. */
+#aflKit{--ink:#1F2A30;--muted:#55626A;--surf:#fff;--on:#fff;--accent:#0072B2;--bad:#B84F00;--wait:#B25000;--ir:31 42 48;--hair:rgb(var(--ir)/.14);--field:#F6F9FF;--shp:0 6px 20px #1018282e;--ag:#D97757;
+  position:fixed;inset:0;z-index:2147483600;pointer-events:none;color:var(--ink);font:400 14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:normal;text-align:left;text-transform:none;color-scheme:light}
+#aflKit[data-theme="dark"]{--ink:#E8ECF0;--muted:#A3ADB8;--surf:#1C222A;--on:#14181E;--accent:#56B4E9;--bad:#E69F00;--wait:#E69F00;--ir:232 236 240;--field:#14181E;color-scheme:dark}
+@media (prefers-color-scheme:dark){#aflKit[data-theme="auto"]{--ink:#E8ECF0;--muted:#A3ADB8;--surf:#1C222A;--on:#14181E;--accent:#56B4E9;--bad:#E69F00;--wait:#E69F00;--ir:232 236 240;--field:#14181E;color-scheme:dark}}
+#aflKit[data-agent="codex"]{--ag:#111}#aflKit[data-agent="gemini"]{--ag:#4285F4}#aflKit[data-agent="other"]{--ag:#3D4852}
+#aflKit[data-theme="dark"][data-agent="codex"],#aflKit[data-theme="dark"][data-agent="other"]{--ag:#E8ECF0}
+@media (prefers-color-scheme:dark){#aflKit[data-theme="auto"][data-agent="codex"],#aflKit[data-theme="auto"][data-agent="other"]{--ag:#E8ECF0}}
+#aflKit *{box-sizing:border-box}
+#aflKit [hidden]{display:none!important}
+#aflKit button{all:unset;box-sizing:border-box;cursor:pointer;pointer-events:auto;font:inherit;color:var(--ink)}
+#aflKit button:focus-visible,#aflKit textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#aflKit svg{display:block;flex:none}
+#aflKit .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#aflKit .mk{width:20px;height:20px}#aflKit .mk path.f{stroke:none}
+/* collapsed: one small, quiet circle */
+#aflKit #aflFab{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--surf);border:1px solid var(--hair);box-shadow:0 1px 4px #10182826;opacity:.55;transition:opacity .15s}
+#aflKit #aflFab:hover,#aflKit #aflFab:focus-visible{opacity:1}
+#aflKit #aflFab .mk{width:16px;height:16px}
+#aflKit #aflFab .n{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--wait);color:var(--on);font:700 11px/16px system-ui,sans-serif;text-align:center}
+#aflKit[data-open="1"] #aflFab,#aflKit[data-open="0"] #aflBar,#aflKit[data-open="0"] .pop,#aflKit[data-open="0"] #aflSay{display:none}
+/* expanded: the 0.17 bar, a hairline pill of round buttons */
+#aflKit #aflBar{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:2px;max-width:calc(100vw - 24px);padding:3px;border-radius:999px;background:var(--surf);border:1px solid var(--hair);box-shadow:var(--shp);pointer-events:auto}
+#aflKit .b{position:relative;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%}
+#aflKit .b:hover{background:rgb(var(--ir)/.08)}#aflKit .b:active{transform:scale(.96)}
+#aflKit .b[aria-pressed="true"],#aflKit .b[aria-expanded="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#aflKit .b[aria-pressed="true"]::after,#aflKit .b[aria-expanded="true"]::after{content:"";position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accent)}
+#aflKit .dv{flex:none;width:1px;height:16px;margin:0 3px;background:var(--hair)}
+#aflKit #aflPoint .mk{color:var(--ag)}
+#aflKit .chip{display:flex;align-items:center;height:26px;padding:0 10px;border-radius:13px;border:1px solid var(--hair);font:600 12px/1 system-ui,sans-serif;white-space:nowrap}
+#aflKit .chip b{color:var(--wait);margin-right:4px}
+#aflKit #aflSay{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 50px);max-width:min(360px,calc(100vw - 24px));padding:6px 12px;border-radius:12px;background:var(--surf);border:1px solid var(--hair);box-shadow:var(--shp);font:500 13px/1.3 system-ui,sans-serif}
+#aflKit #aflSay.bad{color:var(--bad);border-color:var(--bad)}
+#aflKit .pop{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 50px);width:min(320px,calc(100vw - 24px));max-height:min(60vh,calc(100vh - 80px));overflow:auto;padding:10px 0;border-radius:12px;background:var(--surf);border:1px solid var(--hair);box-shadow:var(--shp);pointer-events:auto}
+#aflKit .pop h4{margin:0;padding:2px 14px 6px;font:600 12px/1.3 system-ui,sans-serif;color:var(--muted)}
+#aflKit .pop ul{list-style:none;margin:0;padding:0}
+#aflKit .pop li{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;padding:6px 14px;border-top:1px solid var(--hair)}
+#aflKit .pop li>span{min-width:0;flex:1;overflow-wrap:anywhere}
+#aflKit .pop small{display:block;color:var(--muted);font:500 12px/1.3 ui-monospace,Menlo,monospace}
+#aflKit .pop small.good{color:var(--accent)}#aflKit .pop small.bad{color:var(--bad)}
+#aflKit .pop .row{display:flex;gap:8px;flex-wrap:wrap;padding:8px 14px 0}
+#aflKit .pop .err,#aflKit .box .err{margin:0;padding:0 14px;color:var(--bad);font-weight:600}
+#aflKit .link{color:var(--accent);text-decoration:underline;white-space:nowrap}
+#aflKit .kr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 14px}
+#aflKit .seg{display:flex;gap:4px}
+#aflKit .seg button{min-width:34px;height:30px;padding:0 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;border:1px solid var(--hair)}
+#aflKit .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent);font-weight:700;border-color:var(--accent)}
+#aflKit .seg .mk{width:16px;height:16px}
+#aflKit .seg [data-ag="claude"]{--ag:#D97757}#aflKit .seg [data-ag="codex"]{--ag:#111}#aflKit .seg [data-ag="gemini"]{--ag:#4285F4}#aflKit .seg [data-ag="other"]{--ag:#3D4852}
+#aflKit[data-theme="dark"] .seg [data-ag="codex"],#aflKit[data-theme="dark"] .seg [data-ag="other"]{--ag:#E8ECF0}
+@media (prefers-color-scheme:dark){#aflKit[data-theme="auto"] .seg [data-ag="codex"],#aflKit[data-theme="auto"] .seg [data-ag="other"]{--ag:#E8ECF0}}
+/* point and comment */
+#aflKit #aflHl,#aflKit #aflMq,#aflKit .sel,#aflKit .pin,#aflKit .pill{position:fixed;pointer-events:none}
+#aflKit #aflHl{border:2px dashed var(--accent);border-radius:4px;background:#0072B214}
+#aflKit #aflMq{border:1.5px solid var(--accent);background:#0072B21f}
+#aflKit .sel{border:2px dashed var(--accent);border-radius:4px;background:#0072B20f}
+#aflKit .sel.drag{border-style:solid}
+#aflKit .sel i{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;background:var(--surf);border:1.5px solid var(--accent);border-radius:2px}
+#aflKit .pin{min-width:20px;height:20px;padding:0 5px;margin:-10px 0 0 -10px;border-radius:10px;background:var(--wait);color:var(--on);font:700 12px/20px system-ui,sans-serif;text-align:center}
+#aflKit .pill{padding:3px 10px;border-radius:14px;background:var(--ink);color:var(--surf);font:700 12px/1.3 system-ui,sans-serif;white-space:nowrap}
+#aflKit .box{position:fixed;z-index:3;width:min(340px,calc(100vw - 16px));padding:0 0 10px;border-radius:14px;background:var(--surf);border:1px solid var(--hair);box-shadow:0 14px 34px #03081459;pointer-events:auto}
+#aflKit .box .hd{padding:10px 14px 0;font:600 12.5px/1.3 system-ui,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aflKit .box .hd b{color:var(--accent)}
+#aflKit .box textarea{display:block;width:calc(100% - 24px);min-height:46px;max-height:130px;margin:7px 12px 0;padding:8px 10px;resize:none;border:2px solid var(--accent);border-radius:9px;background:var(--field);color:var(--ink);caret-color:var(--accent);font:600 14px/1.35 system-ui,sans-serif;pointer-events:auto}
+#aflKit .box .row{display:flex;gap:8px;justify-content:flex-end;padding:8px 12px 0}
+#aflKit .btn{display:flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border-radius:16px;border:1.5px solid var(--hair);font-weight:700}
+#aflKit .btn.go{background:var(--ink);border-color:var(--ink);color:var(--surf)}
+#aflKit .btn.sent{border-color:var(--wait);color:var(--wait)}
+@media print{#aflKit{display:none!important}}
+@media (prefers-reduced-motion:reduce){#aflKit *{transition:none!important;animation:none!important}}
+</style>
+<div id="aflKit" data-open="0" data-theme="light" data-agent="claude">
+  <button id="aflFab" type="button" aria-label="Feedback kit: open" aria-expanded="false" title="Feedback kit: open"><svg class="mk" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="n" hidden></span></button>
+  <div id="aflSay" role="status" aria-live="polite" hidden></div>
+  <div id="aflBar" role="toolbar" aria-label="Feedback kit">
+    <button id="aflPoint" class="b" type="button" aria-pressed="false" aria-label="Point and comment" title="Point and comment"><svg class="mk" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
+    <button id="aflChip" class="chip" type="button" hidden></button>
+    <span class="dv"></span>
+    <button id="aflReq" class="b" type="button" aria-expanded="false" aria-label="Requests" title="Requests"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+    <button id="aflSet" class="b" type="button" aria-expanded="false" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+    <span class="dv"></span>
+    <button id="aflMin" class="b" type="button" aria-label="Collapse the feedback kit" title="Collapse"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  </div>
+  <div id="aflReqPop" class="pop" role="dialog" aria-label="Requests" hidden>
+    <h4>Requests</h4><ul id="aflList"></ul><p id="aflErr" class="err" hidden></p>
+    <div class="row"><button id="aflNow" class="link" type="button" hidden>Send now</button><button id="aflClr" class="link" type="button">Clear finished</button></div>
+  </div>
+  <div id="aflSetPop" class="pop" role="dialog" aria-label="Settings" hidden>
+    <h4>Settings</h4>
+    <div class="kr"><span>Look</span><span class="seg"><button type="button" data-th="light" aria-pressed="false">Light</button><button type="button" data-th="dark" aria-pressed="false">Dark</button><button type="button" data-th="auto" aria-pressed="false">Auto</button></span></div>
+    <div class="kr"><span>AI agent</span><span class="seg" id="aflAgents"></span></div>
+    <div class="row"><button id="aflReset" class="link" type="button">Reset</button></div>
+  </div>
+  <div id="aflBox" class="box" role="dialog" aria-label="Comment" hidden>
+    <div class="hd" id="aflWhat"></div>
+    <textarea id="aflText" rows="1" maxlength="4000" aria-label="Your comment" placeholder="What should change here?"></textarea>
+    <p id="aflBoxErr" class="err" hidden></p>
+    <div class="row"><button id="aflCopy" class="btn" type="button" hidden>Copy</button><button id="aflCancel" class="btn" type="button">Cancel</button><button id="aflGo" class="btn go" type="button">Send</button></div>
+  </div>
+  <div id="aflHl" hidden></div><div id="aflMq" hidden></div>
+</div>
+<script id="aflKitScript">
+(() => {
+"use strict";
+const ROOT = document.getElementById("aflKit");
+if (!ROOT || ROOT.dataset.ready) return;
+ROOT.dataset.ready = "1";
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const mine = (t) => !!(t && t.closest && t.closest("#aflKit"));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Saved per page. Storage can be blocked (a sandboxed frame): then the values live only until the page closes.
+const KEY = "aflKit:" + location.pathname + ":" + (document.title || "").slice(0, 60) + ":", mem = {};
+const load = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? (k in mem ? mem[k] : d) : JSON.parse(v); } catch { return k in mem ? mem[k] : d; } };
+const save = (k, v) => { mem[k] = v; try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch {} };
+
+// ---- the agent mark (the only place the agent color shows) ----
+const f20 = (p, k) => `<g transform="translate(${12 - 12 * k} ${12 - 12 * k}) scale(${k})"><path class="f" fill="var(--ag)" d="${p}"/></g>`;
+const MARKS = {
+  claude: f20("m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z", .8333),
+  codex: f20("M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z", .8333),
+  gemini: f20("M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81", 1),
+  other: `<path d="M12 3C12 8.5 14 10 21 12C14 14 12 15.5 12 21C12 15.5 10 14 3 12C10 10 12 8.5 12 3Z" fill="none" stroke="var(--ag)" stroke-width="2" stroke-linejoin="round"/>`,
+};
+const AGENTS = [["claude", "Claude"], ["codex", "Codex"], ["gemini", "Gemini"], ["other", "Other"]];
+let agent = load("agent", "claude"); if (!MARKS[agent]) agent = "claude";
+const agm = () => (agent === "other" ? "the AI" : AGENTS.find((a) => a[0] === agent)[1]);
+function paintLook() {
+  ROOT.dataset.agent = agent;
+  for (const s of ROOT.querySelectorAll(".mk")) if (s.parentElement.id) s.innerHTML = MARKS[agent]; // a fixed string, never page text
+  const th = load("theme", "light"); ROOT.dataset.theme = th;
+  for (const b of ROOT.querySelectorAll("[data-th]")) b.setAttribute("aria-pressed", String(b.dataset.th === th));
+  for (const b of ROOT.querySelectorAll("[data-ag]")) b.setAttribute("aria-pressed", String(b.dataset.ag === agent));
+}
+for (const [k, n] of AGENTS) { const b = el("button"); b.type = "button"; b.dataset.ag = k; b.title = b.ariaLabel = n; const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("class", "mk"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = MARKS[k]; b.append(s); $("aflAgents").append(b); }
+$("aflAgents").onclick = (ev) => { const b = ev.target.closest("[data-ag]"); if (b) { agent = b.dataset.ag; save("agent", agent); paintLook(); } };
+ROOT.querySelector("#aflSetPop").addEventListener("click", (ev) => { const b = ev.target.closest("[data-th]"); if (b) { save("theme", b.dataset.th); paintLook(); } });
+$("aflReset").onclick = () => { agent = "claude"; save("agent", agent); save("theme", "light"); paintLook(); };
+
+// ---- collapsed or expanded: one click, remembered per page ----
+let pointing = false;
+const say = (() => { let t = 0; return (text, bad, keep) => { const s = $("aflSay"); clearTimeout(t); s.hidden = !text; s.textContent = text || ""; s.classList.toggle("bad", !!bad); if (text && !keep) t = setTimeout(() => { s.hidden = true; }, 5000); }; })();
+function setOpen(on, quiet) {
+  ROOT.dataset.open = on ? "1" : "0"; save("open", on);
+  $("aflFab").setAttribute("aria-expanded", String(on));
+  if (!on) { setPointing(false); closePops(); $("aflBox").hidden = true; say(""); }
+  drawPins(); paintChip();
+  if (!quiet) (on ? $("aflPoint") : $("aflFab")).focus();
+}
+$("aflFab").onclick = () => setOpen(true);
+$("aflMin").onclick = () => setOpen(false);
+const POPS = [["aflReqPop", "aflReq"], ["aflSetPop", "aflSet"]];
+function popToggle(id, on) { for (const [p, b] of POPS) { const open = p === id && on; $(p).hidden = !open; $(b).setAttribute("aria-expanded", String(open)); } }
+const closePops = () => popToggle("", false);
+$("aflReq").onclick = () => { if (!$("aflReqPop").hidden) closePops(); else { renderList(); popToggle("aflReqPop", true); } };
+$("aflChip").onclick = $("aflReq").onclick;
+$("aflSet").onclick = () => popToggle("aflSetPop", $("aflSetPop").hidden);
+
+// ---- naming a part ----
+const textOf = (e) => { if (/^(STYLE|SCRIPT)$/.test(e.tagName)) return ""; const c = e.cloneNode(true); c.querySelectorAll("style, script, template, #aflKit").forEach((n) => n.remove()); return c.textContent; };
+function nameOf(e) { const t = (e.getAttribute?.("aria-label") || textOf(e) || "").trim().replace(/\s+/g, " ").slice(0, 60); return `<${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}${e.classList?.length ? "." + [...e.classList].join(".") : ""}>${t ? ` "${t}"` : ""}`; }
+const ROLES = { BUTTON: "button", A: "link", IMG: "image", SVG: "graphic", CANVAS: "graphic", UL: "list", OL: "list", LI: "list item", TABLE: "table", TR: "table row", TD: "table cell", TH: "table cell", FORM: "form", NAV: "menu bar", HEADER: "header", FOOTER: "footer", MAIN: "page", SECTION: "section", ARTICLE: "section", ASIDE: "panel", P: "paragraph", H1: "heading", H2: "heading", H3: "heading", H4: "heading", H5: "heading", H6: "heading", SPAN: "text", LABEL: "label", BODY: "page" };
+const roleOf = (e) => ROLES[e.tagName] || "part";
+function humanName(e) {
+  const clean = (v) => String(v || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim(), cut = (t) => (t.length > 28 ? t.slice(0, 27) + "…" : t);
+  const lab = clean(e.getAttribute?.("aria-label") || e.getAttribute?.("alt") || e.getAttribute?.("title"));
+  if (lab) return cut(lab);
+  const words = clean(textOf(e)).split(" ").filter(Boolean);
+  if (words.length && e.children.length < 2 && !/^(UL|OL|TABLE|FORM|NAV|MAIN|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|BODY)$/.test(e.tagName)) return cut(words.slice(0, 3).join(" ") + (words.length > 3 ? "…" : ""));
+  return roleOf(e);
+}
+function selOf(e) {
+  if (e === document.documentElement) return "html"; if (e === document.body) return "body";
+  const path = [];
+  for (let n = e; n && n !== document.body && n.parentElement; n = n.parentElement) {
+    if (n.id && /^[\w-]+$/.test(n.id)) { path.unshift("#" + n.id); return path.join(" > "); }
+    path.unshift(`${n.tagName.toLowerCase()}:nth-child(${[...n.parentElement.children].indexOf(n) + 1})`);
+  }
+  return "body > " + path.join(" > ");
+}
+const KINDS = { H1: "heading", H2: "heading", H3: "heading", H4: "heading", H5: "heading", H6: "heading", P: "text", SPAN: "text", LI: "text", BUTTON: "button", A: "link", IMG: "image", TABLE: "table" };
+function partOf(e) {
+  const r = e.getBoundingClientRect(), vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight), x = Math.min(vw, Math.max(0, r.left)), y = Math.min(vh, Math.max(0, r.top)), sel = selOf(e), t = textOf(e).trim().replace(/\s+/g, " ").slice(0, 80);
+  const p = { id: sel.slice(0, 200), name: humanName(e), kind: KINDS[e.tagName] || "other", location: "/", selector: sel, surface: SURFACE, box: { x, y, w: Math.max(0, Math.min(vw, r.right) - x), h: Math.max(0, Math.min(vh, r.bottom) - y), unit: "css-px", viewport: { w: vw, h: vh } } };
+  if (t) p.text = t;
+  return p;
+}
+
+// ---- point and comment: click a part, Shift-click a group, or drag a frame ----
+let popTarget = null, group = [], drag = null, ateClick = false, pillN = 0;
+function setPointing(on) {
+  pointing = on; $("aflPoint").setAttribute("aria-pressed", String(on)); $("aflPoint").title = on ? "✔ Pointing (Esc ends)" : "Point and comment";
+  if (on) say("✔ Pointing: click a part, Shift-click a group, or drag a frame. Esc ends.", false, true); else if (!$("aflSay").classList.contains("bad")) say("");
+  if (!on) { $("aflBox").hidden = true; $("aflHl").hidden = true; $("aflMq").hidden = true; drag = null; clearGroup(); }
+}
+$("aflPoint").onclick = () => setPointing(!pointing);
+function drawBoxes() {
+  for (const n of ROOT.querySelectorAll(".gsel")) n.remove();
+  for (const g of group) {
+    const r = g.el.getBoundingClientRect(), b = el("div", "sel gsel" + (g.drag ? " drag" : ""));
+    Object.assign(b.style, { left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + 6 + "px", height: r.height + 6 + "px" });
+    if (g.drag) for (const [x, y] of [[0, 0], [.5, 0], [1, 0], [1, .5], [1, 1], [.5, 1], [0, 1], [0, .5]]) { const i = el("i"); i.style.left = x * 100 + "%"; i.style.top = y * 100 + "%"; b.append(i); }
+    ROOT.append(b);
+  }
+  for (const n of ROOT.querySelectorAll(".gpill")) n.remove();
+  if (!group.length) { pillN = 0; return; }
+  const rs = group.map((g) => g.el.getBoundingClientRect()), p = el("div", "pill gpill", group.some((g) => g.drag) ? `${group.length} selected` : group.length === 1 ? "1 part" : `Group of ${group.length}`);
+  Object.assign(p.style, { left: Math.max(8, Math.min(...rs.map((r) => r.left))) + "px", top: Math.max(8, Math.min(...rs.map((r) => r.top)) - 32) + "px" }); pillN = group.length; ROOT.append(p);
+}
+const clearGroup = () => { group = []; drawBoxes(); $("aflHl").hidden = true; };
+function partsIn(m) {
+  const inside = new Set([...document.body.querySelectorAll("*")].filter((e) => {
+    if (!(e instanceof HTMLElement) || ROOT.contains(e) || /^(SCRIPT|STYLE|TEMPLATE|BR)$/.test(e.tagName)) return false;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom;
+  }));
+  return [...inside].filter((e) => !inside.has(e.parentElement)).slice(0, 30);
+}
+function place(box, x, y) { box.style.left = Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8)) + "px"; box.style.top = Math.max(8, Math.min(y, innerHeight - box.offsetHeight - 8)) + "px"; }
+const grow = (t) => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 4, 130) + "px"; };
+function openBox(x, y) {
+  $("aflHl").hidden = true;
+  const es = group.map((g) => g.el), same = es.length > 1 && es.every((e) => roleOf(e) === roleOf(es[0])) && roleOf(es[0]) !== "part";
+  popTarget = { els: es, what: es.map(nameOf).join(" + "), sels: es.map(selOf), parts: es.map(partOf) };
+  $("aflBox").dataset.what = popTarget.what;
+  $("aflWhat").textContent = es.length === 1 ? humanName(es[0]) : `${es.length} ${same ? roleOf(es[0]) + "s" : "parts"}`;
+  $("aflBoxErr").hidden = true; $("aflCopy").hidden = true; $("aflText").value = ""; $("aflBox").hidden = false;
+  place($("aflBox"), x, y + 12); grow($("aflText")); place($("aflBox"), parseFloat($("aflBox").style.left), parseFloat($("aflBox").style.top)); $("aflText").focus();
+}
+document.addEventListener("pointerdown", (ev) => { if (!pointing || ev.button !== 0 || mine(ev.target) || !$("aflBox").hidden) return; drag = { x: ev.clientX, y: ev.clientY, moved: false }; }, true);
+document.addEventListener("pointermove", (ev) => {
+  if (!pointing || !$("aflBox").hidden) return;
+  if (drag && (drag.moved || Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 6)) {
+    drag.moved = true; $("aflHl").hidden = true; const m = $("aflMq"); m.hidden = false;
+    Object.assign(m.style, { left: Math.min(drag.x, ev.clientX) + "px", top: Math.min(drag.y, ev.clientY) + "px", width: Math.abs(ev.clientX - drag.x) + "px", height: Math.abs(ev.clientY - drag.y) + "px" }); return;
+  }
+  if (mine(ev.target) || !ev.target.getBoundingClientRect) return;
+  const r = ev.target.getBoundingClientRect(), h = $("aflHl"); h.hidden = false; Object.assign(h.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+}, true);
+document.documentElement.addEventListener("mouseleave", () => { $("aflHl").hidden = true; });
+document.addEventListener("pointerup", (ev) => {
+  const d = drag; drag = null; if (!pointing || !d?.moved) return;
+  ateClick = true; setTimeout(() => { ateClick = false; }, 0);
+  const m = $("aflMq").getBoundingClientRect(); $("aflMq").hidden = true;
+  for (const e of partsIn(m)) if (!group.some((g) => g.el === e)) { const r = e.getBoundingClientRect(); group.push({ el: e, x: r.left + r.width / 2, y: r.top + r.height / 2, drag: true }); }
+  drawBoxes(); if (group.length && !ev.shiftKey) openBox(ev.clientX, ev.clientY);
+}, true);
+document.addEventListener("click", (ev) => {
+  if (!pointing || mine(ev.target)) return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (ateClick || !$("aflBox").hidden) return;
+  const i = group.findIndex((g) => g.el === ev.target);
+  if (ev.shiftKey) { if (i >= 0) group.splice(i, 1); else group.push({ el: ev.target, x: ev.clientX, y: ev.clientY }); drawBoxes(); return; }
+  if (i < 0) group.push({ el: ev.target, x: ev.clientX, y: ev.clientY });
+  drawBoxes(); openBox(ev.clientX, ev.clientY);
+}, true);
+document.addEventListener("mousedown", (ev) => { if (pointing && ev.button === 0 && !mine(ev.target)) ev.preventDefault(); }, true); // no text selection, no native drag
+document.addEventListener("dragstart", (ev) => { if (pointing) ev.preventDefault(); }, true);
+document.addEventListener("pointercancel", () => { drag = null; $("aflMq").hidden = true; }, true);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && ROOT.dataset.open === "1") { if (!$("aflBox").hidden) { $("aflBox").hidden = true; clearGroup(); } else if (pointing) setPointing(false); else closePops(); }
+  if (ev.target === $("aflText") && ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && !ev.isComposing) { ev.preventDefault(); $("aflGo").click(); }
+});
+$("aflText").addEventListener("input", () => { grow($("aflText")); $("aflBoxErr").hidden = true; $("aflCopy").hidden = true; });
+$("aflCancel").onclick = () => { $("aflBox").hidden = true; clearGroup(); };
+
+// ---- the notes: waiting, sent, done ----
+const SURFACE = (document.title || "page").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "page";
+const TITLE = (document.title || "This page").replace(/\s+/g, " ").trim().slice(0, 60) || "This page";
+let queue = load("queue", []), sent = load("sent", []);
+queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : []; sent = Array.isArray(sent) ? sent.filter((x) => x && typeof x.text === "string") : [];
+let due = 0, sending = false, held = false;
+const API = (window.__afl = { sendWait: 15000 });
+const persist = () => { save("queue", queue); save("sent", sent); notesDirty(); };
+const arm = () => { due = queue.length ? Date.now() + API.sendWait : 0; };
+function addNote(text, t) {
+  if (text.length > 4000) throw new Error("the text is over 4,000 characters. Shorten it.");
+  const x = { uid: crypto.randomUUID ? crypto.randomUUID() : "n" + Date.now() + Math.random().toString(16).slice(2), text, where: t.what, sels: t.sels, parts: t.parts, at: new Date().toISOString() };
+  queue.push(x); held = false; arm(); persist(); return x;
+}
+const stateOf = (x) => (x.done ? ["✔ DONE", "good"] : x.via ? ["◐ in the comment box", ""] : sent.includes(x) ? ["◐ sent", ""] : held ? ["✖ not sent", "bad"] : ["◐ waiting", ""]);
+function renderList() {
+  const all = [...sent, ...queue];
+  $("aflList").replaceChildren(...(all.length ? all.map((x) => {
+    const li = el("li"), tx = el("span"), [w, c] = stateOf(x), rm = el("button", "link", "✕ Delete"); rm.type = "button"; rm.setAttribute("aria-label", "Delete this request");
+    tx.append(el("span", null, x.text), el("small", c, w + (x.where ? " · " + humanFromWhere(x.where) : "")));
+    rm.onclick = () => { queue = queue.filter((q) => q !== x); sent = sent.filter((q) => q !== x); persist(); renderList(); drawPins(); paintChip(); };
+    li.append(tx, rm); return li;
+  }) : [el("li", null, "No requests yet. Use Point and comment.")]));
+  $("aflNow").hidden = !queue.length;
+}
+const humanFromWhere = (w) => String(w).split(" + ").map((p) => (p.match(/"([^"]+)"/) || [])[1] || p.replace(/^<(\w+).*$/, "$1")).join(", ").slice(0, 80);
+$("aflClr").onclick = () => { const n = sent.filter((x) => x.done || x.via).length; sent = sent.filter((x) => !(x.done || x.via)); persist(); renderList(); drawPins(); paintChip(); say(n ? `✔ Cleared ${n} finished request${n === 1 ? "" : "s"}.` : "Nothing finished to clear."); };
+$("aflNow").onclick = () => { held = false; sendAll(); };
+function paintChip() {
+  const n = queue.length, c = $("aflChip"), fab = $("aflFab").querySelector(".n"), waits = pointing || !$("aflReqPop").hidden || !$("aflBox").hidden;
+  const secs = Math.max(0, Math.ceil((due - Date.now()) / 1000));
+  c.hidden = !n; fab.hidden = !n; fab.textContent = String(n);
+  if (!n) return;
+  const word = sending ? "◐ Sending" : held ? "✖ Not sent" : waits || !due ? "⏸ Waiting" : `◐ Sends in ${secs} s`;
+  c.title = c.ariaLabel = `${word}: ${n} note${n === 1 ? "" : "s"}`; c.replaceChildren(el("b", null, word[0]), ` ${n}${sending || held || waits || !due ? "" : " · " + secs + " s"}`);
+}
+function drawPins() {
+  for (const n of ROOT.querySelectorAll(".np")) n.remove();
+  if (ROOT.dataset.open !== "1") return;
+  [...sent.filter((x) => !x.done && !x.via), ...queue].forEach((x, i) => (x.sels || []).forEach((s) => {
+    let e = null; try { e = document.querySelector(s); } catch {}
+    if (!e || !e.isConnected) return; const r = e.getBoundingClientRect(); if (!r.width) return;
+    const o = el("div", "sel np"); Object.assign(o.style, { left: r.left - 3 + "px", top: r.top - 3 + "px", width: r.width + 6 + "px", height: r.height + 6 + "px" });
+    const p = el("div", "pin np", (sent.includes(x) ? "◐ " : "") + (i + 1)); Object.assign(p.style, { left: Math.min(innerWidth - 12, r.right) + "px", top: Math.max(12, r.top) + "px" }); ROOT.append(o, p);
+  }));
+}
+let pinRaf = 0; const follow = () => { if (pinRaf) return; pinRaf = requestAnimationFrame(() => { pinRaf = 0; drawPins(); if (group.length) drawBoxes(); if (!$("aflBox").hidden) place($("aflBox"), parseFloat($("aflBox").style.left) || 8, parseFloat($("aflBox").style.top) || 8); }); };
+addEventListener("resize", follow); addEventListener("scroll", follow, true);
+setInterval(() => {
+  if (due && !sending && (pointing || !$("aflReqPop").hidden || !$("aflBox").hidden)) due = Date.now() + API.sendWait; // the wait starts again when the person stops
+  if (due && !sending && route === "desktop" && Date.now() >= due) sendAll();
+  paintChip();
+}, 250);
+
+// ---- delivery: (a) the desktop app with full access, (b) the artifact comment box, (c) copy ----
+let route = "", D = null, C = null, HOME = "", DIR = "";
+const manifestFull = () => { try { return (JSON.parse(document.getElementById("claude-artifacts-manifest")?.textContent || "{}").permissions || []).includes("full-access"); } catch { return false; } };
+async function detect() {
+  if (route) return route;
+  try { D = window.__deskFake || (manifestFull() && window.claude?.use ? await window.claude.use("desktop") : null); } catch { D = null; }
+  if (D && D.fs && D.childProcess) {
+    try { const p = await D.permissions?.state?.(); if (p && p["full-access"] !== "granted") D = null; } catch { D = null; }
+  } else D = null;
+  if (D) { try { HOME = await D.os.homedir(); } catch { HOME = "~"; } DIR = (document.querySelector('meta[name="ai-feedback-loops-dir"]')?.content || "~/ai-feedback-loops/" + SURFACE).replace(/^~(?=\/|$)/, HOME); return (route = "desktop"); }
+  try { C = window.claude?.use ? await window.claude.use("comments") : null; } catch { C = null; }
+  return (route = C && typeof C.openComposer === "function" ? "comments" : "none");
+}
+API.detect = detect; API.route = () => route; API.queue = () => queue; API.sent = () => sent; API.dir = () => DIR;
+function run(file, args = [], cwd = "~/") {
+  return new Promise((resolve) => {
+    let out = "", err = "", p;
+    try { p = D.childProcess.spawn("/bin/zsh", ["-lc", 'exec "$0" "$@"', file, ...args], { cwd }); } catch (e) { resolve({ code: -1, out, err: String(e.message || e) }); return; }
+    p.stdout.on("data", (c) => { out += c; }); p.stderr.on("data", (c) => { err += c; });
+    p.on("error", (e) => resolve({ code: -1, out, err: String(e.message || e) })); p.on("close", (code) => resolve({ code, out, err }));
+  });
+}
+let CLAUDE = null;
+async function findClaude() {
+  for (const p of [HOME + "/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]) if (await D.fs.exists(p).catch(() => false)) return p;
+  const r = await D.childProcess.exec("/bin/zsh -lic 'command -v claude'").catch(() => null), p = r?.stdout?.trim().split("\n").pop();
+  return p && p.startsWith("/") ? p : null;
+}
+const WORKER = () => TITLE + " page change";
+async function findWorker() {
+  const r = await run(CLAUDE, ["agents", "--json"]), i = r.out.indexOf("[");
+  if (r.code !== 0 || i < 0) return null;
+  try { return JSON.parse(r.out.slice(i)).find((x) => x && x.name === WORKER() && /^[0-9a-f]{8}$/.test(x.id) && x.state !== "stopped" && x.state !== "failed") || null; } catch { return null; }
+}
+async function workerWaits(w) { // shortcut: reads Claude Code's session registry, whose format may change; upgrade when agents --json gives a waiting field.
+  if (w.state === "blocked") return true; if (!Number.isInteger(w.pid)) return false;
+  try { return JSON.parse(await D.fs.readFile(`${HOME}/.claude/sessions/${w.pid}.json`, "utf8")).status === "waiting"; } catch { return false; }
+}
+async function attachSend(id, text) {
+  let at = 0, alive = true;
+  const p = D.pty.spawn("/bin/zsh", ["-lc", 'exec "$0" attach "$1"', CLAUDE, id], { cols: 120, rows: 40, cwd: "~/" });
+  p.onData(() => { at ||= Date.now(); }); p.onExit(() => { alive = false; }); p.onError(() => { alive = false; });
+  for (let i = 0; i < 40 && alive && !(at && Date.now() - at > 1200); i++) await sleep(250);
+  let ok = false;
+  if (alive && at) { try { await p.write("\x1b[200~" + text.replace(/\x1b/g, "") + "\x1b[201~"); await sleep(300); await p.write("\r"); ok = true; } catch {} }
+  await sleep(800); p.kill().catch(() => {}); return ok;
+}
+const noteLine = (x) => `Note ${x.uid}: ${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`;
+function brief(q) {
+  return [`Change request for the page "${TITLE}" (a page published as a Claude artifact; it was open at ${location.href}).`, "", `Batch of ${q.length} note${q.length === 1 ? "" : "s"}:`, "", q.map(noteLine).join("\n\n"), "",
+    `The notes are also in ${DIR}/.kit/notes.json; collect_notes from the ai-feedback-loops MCP tools returns them if you have it.`,
+    "Steps:",
+    `1. Read intent.md and changes.md in ${DIR} if they exist. Add one row to ${DIR}/changes.md for each note, and put the note's id (the text after "Note") in the # column exactly as given. Mark the row DONE when the change is published.`,
+    "2. Find the source file of this page. If you cannot find it, say so in your result line and stop.",
+    "3. Make the change. Keep the ai-feedback-loops embed block (between its two marker comments) in the page. Republish the same artifact once, to the same link.",
+    "4. End with one result line that says what changed.",
+    "Ask the person in the page only with the ai-feedback-loops ask tool, one short question at a time.",
+    "Stay in this one session for every later note."].join("\n");
+}
+async function startChange(q) {
+  CLAUDE ||= await findClaude();
+  if (!CLAUDE) throw new Error("Claude Code (the claude command) was not found on this computer. Install it, then reload the page.");
+  const w = await findWorker();
+  if (w) {
+    if (await workerWaits(w)) throw new Error(`The worker waits on a question. Answer it first: claude attach ${w.id}`);
+    if (!(await attachSend(w.id, `Another batch of notes for the page "${TITLE}":\n\n${q.map(noteLine).join("\n\n")}\n\nUse the same steps as before.`))) throw new Error(`Could not reach the worker ${w.id}.`);
+    return w.id;
+  }
+  const r = await run(CLAUDE, ["--bg", "-n", WORKER(), brief(q)], DIR), id = (r.out.match(/claude attach ([0-9a-f]{8})/) || [])[1];
+  if (r.code !== 0 || !id) throw new Error((r.err || r.out).trim().slice(0, 600) || "No session id came back from Claude Code.");
+  return id;
+}
+// The notes file: the page writes DIR/.kit/notes.json whenever the lists change, so collect_notes can pull them.
+let nwTimer = 0, nwFailed = false;
+function notesDirty() { if (!nwTimer && route === "desktop") nwTimer = setTimeout(writeNotes, 500); }
+const proto = (x, status) => ({ id: x.uid, text: x.text.slice(0, 4000), parts: (x.parts?.length ? x.parts : [{ id: "page", name: "The page", kind: "page", location: "/", selector: "body", surface: SURFACE, box: { x: 0, y: 0, w: 0, h: 0, unit: "css-px", viewport: { w: innerWidth, h: innerHeight } } }]).slice(0, 30), created: x.at, channel: "work", status });
+async function writeNotes() {
+  nwTimer = 0; if (route !== "desktop") return;
+  try {
+    const f = DIR + "/.kit/notes.json";
+    await D.fs.mkdir(DIR + "/.kit", { recursive: true });
+    await D.fs.writeFile(f + ".page.tmp", JSON.stringify({ surface: SURFACE, updated: new Date().toISOString(), notes: [...queue.map((x) => proto(x, "waiting")), ...sent.filter((x) => !x.via).map((x) => proto(x, "sent"))] }, null, 1), "utf8");
+    await D.fs.rename(f + ".page.tmp", f); nwFailed = false;
+  } catch (e) { if (!nwFailed) say("✖ The notes file " + DIR + "/.kit/notes.json was not saved: " + String(e.message || e), true); nwFailed = true; }
+}
+const ledgerDone = async () => { // ids of rows that say DONE in DIR/changes.md
+  const md = await D.fs.readFile(DIR + "/changes.md", "utf8").catch(() => ""), ids = [];
+  for (const l of md.split("\n")) { const c = l.split("|").map((s) => s.trim()); if (c.length > 3 && /^DONE/i.test(c[3] || "") && c[1]) ids.push(c[1]); }
+  return ids;
+};
+async function sendAll() {
+  if (sending || !queue.length || route !== "desktop") return;
+  sending = true; due = 0; paintChip();
+  try {
+    const q = queue.slice(), pre = await ledgerDone();
+    await writeNotes(); const id = await startChange(q), b = Date.now();
+    sent.push(...q.map((x) => ({ ...x, b, pre }))); queue = queue.filter((x) => !q.includes(x)); held = false; persist();
+    say(`✔ Sent to ${agm()} (worker ${id}). Watch it with: claude attach ${id}`);
+  } catch (e) { held = true; $("aflErr").hidden = false; $("aflErr").textContent = "✖ Not sent: " + String(e.message || e); renderList(); popToggle("aflReqPop", true); }
+  finally { sending = false; if (queue.length && !held) arm(); renderList(); drawPins(); paintChip(); }
+}
+API.sendNow = sendAll;
+setInterval(async () => { // a sent note is DONE when the row with ITS id says DONE, and the row was not already DONE at the send
+  if (route !== "desktop" || !sent.some((x) => !x.done && !x.via)) return;
+  try { const ids = await ledgerDone(); let hit = false; for (const x of sent) if (!x.done && !x.via && ids.includes(x.uid) && !(x.pre || []).includes(x.uid)) { x.done = true; hit = true; } if (hit) { persist(); renderList(); drawPins(); say("✔ DONE: a change is published."); } } catch {}
+}, 2000);
+const copyText = async (t) => { try { await navigator.clipboard.writeText(t); return true; } catch { const a = el("textarea"); a.value = t; a.style.cssText = "position:fixed;left:-999px"; ROOT.append(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch {} a.remove(); return ok; } };
+$("aflCopy").onclick = async () => { const ok = await copyText(`Note on ${popTarget?.what || "the page"}:\n${$("aflText").value}`); $("aflBoxErr").hidden = false; $("aflBoxErr").style.color = ""; $("aflBoxErr").textContent = ok ? "✔ Copied. Paste it to Claude." : "✖ Could not copy. Select the text and copy it."; };
+$("aflGo").onclick = async () => {
+  const text = $("aflText").value.trim(), t = popTarget; if (!text || !t) { $("aflBoxErr").hidden = false; $("aflBoxErr").textContent = "Write the comment first."; return; }
+  const r = await detect();
+  if (r === "none") { $("aflBoxErr").hidden = false; $("aflBoxErr").textContent = "✖ Cannot send here. Copy the note and paste it to Claude."; $("aflCopy").hidden = false; return; } // the words stay in the box
+  if (r === "comments") {
+    const copied = await copyText(text); // the composer may not take a prefilled text: the words are on the clipboard too
+    try { await C.openComposer({ element: t.els[0], text, prefill: text }); } catch (e) { $("aflBoxErr").hidden = false; $("aflBoxErr").textContent = "✖ Cannot send here: " + String(e.message || e); $("aflCopy").hidden = false; return; }
+    const x = { uid: crypto.randomUUID ? crypto.randomUUID() : "n" + Date.now(), text, where: t.what, sels: t.sels, parts: t.parts, at: new Date().toISOString(), via: "comments" }; sent.push(x); persist();
+    $("aflBox").hidden = true; clearGroup(); setPointing(false); say(copied ? "◐ The comment box opened. Your note is copied: paste it there if the box is empty, then Send to Claude." : "◐ The comment box opened. If it is empty, write the note again there, then Send to Claude."); return;
+  }
+  try { addNote(text, t); } catch (e) { $("aflBoxErr").hidden = false; $("aflBoxErr").textContent = "✖ Note not saved: " + e.message; return; }
+  $("aflBox").hidden = true; clearGroup(); setPointing(false); drawPins();
+  say(`◐ Note ${queue.length} waits. Notes go to ${agm()} ${Math.round(API.sendWait / 1000)} s after the last one.`);
+};
+paintLook(); if (load("open", false)) setOpen(true, true); else { $("aflFab").setAttribute("aria-expanded", "false"); paintChip(); }
+if (queue.length || sent.length) detect().then(() => { if (queue.length) arm(); notesDirty(); });
+})();
+</script>
+<!-- ai-feedback-loops:embed v1 -->
