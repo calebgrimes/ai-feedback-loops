@@ -7,3 +7,6 @@ __pycache__/
 .privacy-allow.local
 scripts/privacy-check.sh
 qa/reel-pairs/
+
+# Local library, design rounds, and notes files: private, never in the public repo
+.kit/
