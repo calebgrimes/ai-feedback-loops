@@ -276,7 +276,7 @@ def ring(count):
     def run():
         try:
             with urllib.request.urlopen(req, timeout=8) as r:
-                S["ring"] = {"state": "ok" if r.status == 200 else "fail", "err": f"HTTP {r.status}"}
+                S["ring"] = {"state": "ok" if 200 <= r.status < 300 else "fail", "err": f"HTTP {r.status}"}
         except Exception as e:  # any failure shows in the panel; the notes stay saved
             S["ring"] = {"state": "fail", "err": str(e)[:120]}
     threading.Thread(target=run, daemon=True).start()

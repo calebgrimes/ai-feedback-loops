@@ -1,7 +1,7 @@
 {
   "name": "ai-feedback-loops",
   "displayName": "AI Feedback Loops",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "description": "An AI feedback loop for any surface (a website, an app, a TV screen): point at a part, leave a note, and an AI worker makes the change, asks on the same screen, and marks it done. Claude Code is the first supported agent; Claude artifacts and Mac apps are the first surfaces.",
   "author": {
     "name": "Caleb Grimes",
