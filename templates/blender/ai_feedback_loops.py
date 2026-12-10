@@ -286,11 +286,12 @@ def refresh():
         S["queue"] = read_json(p / ".kit" / "blender-queue.json", {}).get("queue", [])
         S["loaded"] = str(p)
         S["wait_left"] = WAIT if S["queue"] else None
+        S["read"] = {k: set(v) for k, v in read_json(p / ".kit" / "blender-read.json", {}).items() if isinstance(v, list)}
     S["notes"] = read_json(p / ".kit" / "notes.json", {}).get("notes", [])
     S["threads"] = read_threads(p, S["notes"])
     open_id = getattr(bpy.context.window_manager, "afl_thread", "")
-    if open_id in S["threads"]:  # a thread that is open counts as read
-        S["read"][open_id] = ids_of(open_id)
+    if open_id in S["threads"] and S["read"].get(open_id) != ids_of(open_id):  # a thread that is open counts as read
+        mark_read(open_id)
     S["done"], S["working"] = read_ledger(p)
     if S.get("seen_for") != str(p):  # notes that were DONE before this file opened get no new stamp
         S["seen_for"] = str(p)
@@ -462,7 +463,16 @@ def toggle_thread(wm, nid):
     """Open the thread of this note (one at a time), or close it when it is open. Opening clears NEW."""
     wm.afl_thread = "" if wm.afl_thread == nid else nid
     if wm.afl_thread:
-        S["read"][nid] = ids_of(nid)
+        mark_read(nid)
+
+
+def mark_read(nid):
+    """Remember what the person has seen, in .kit/blender-read.json, so NEW survives a Blender restart."""
+    S["read"][nid] = ids_of(nid)
+    try:
+        write_atomic(kit() / "blender-read.json", json.dumps({k: sorted(v) for k, v in S["read"].items()}))
+    except OSError:
+        pass  # best effort: NEW shows again after a restart
 
 
 def ring(count, what="note(s)"):
@@ -990,8 +1000,8 @@ def note_box(lay, n):
         wm = bpy.context.window_manager
         row = col.row(align=True)
         row.operator("afl.thread", text="Thread", depress=wm.afl_thread == nid).note_id = nid
-        if has_new(nid):  # shape + word; the icon is the theme's orange
-            row.label(text="● NEW", icon="COLORSET_02_VEC")
+        if has_new(nid):  # shape + word
+            row.label(text="● NEW")  # no theme color icon: its swatch holds red
         if wm.afl_thread == nid:
             tb = box.box()
             shown = msgs[-THREAD_SHOW:]

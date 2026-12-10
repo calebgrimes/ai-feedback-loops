@@ -359,6 +359,13 @@ check("the card shows the latest message with the agent name, and a count",
 check("an unread agent message shows ● NEW", afl.has_new(tn))
 afl.toggle_thread(wm, tn)
 check("opening the thread clears NEW and sets the open note id", wm.afl_thread == tn and not afl.has_new(tn))
+# NEW survives a restart: the read list is kept in .kit/blender-read.json
+rd = afl.kit() / "blender-read.json"
+check("opening a thread saves what was read", rd.is_file() and any(json.loads(rd.read_text()).values()))
+saved_read = {k: set(v) for k, v in afl.S["read"].items()}
+afl.S["read"] = {}; afl.S["loaded"] = None
+afl.refresh()
+check("after a reload the read list comes back from the file", afl.S["read"] == saved_read)
 ad3.reply(tn, "Done, it is flat.")
 afl.refresh()
 check("a new agent message while the thread is open counts as read", not afl.has_new(tn))

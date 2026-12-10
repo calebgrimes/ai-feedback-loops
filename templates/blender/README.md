@@ -58,7 +58,7 @@ It uses a temp folder and a temp profile. It does not touch your real Blender se
 
 ## Limits
 - The part id is the custom property `afl_id` on the object. A copied object gets a new id.
-- "● NEW" is kept in memory only: after you restart Blender, every thread with a worker message shows it until you open the thread. The sidebar cannot color text, so "● NEW" uses the theme's orange icon next to the word.
+- "● NEW" is a shape and a word, with no color icon (Blender's color swatch icons hold red). What you have read is kept in `.kit/blender-read.json`, so NEW stays correct after a restart.
 - One send at a time. A failed ring keeps the notes saved. Press Send now to ring again.
 - Edit works for a note that has not gone yet. Delete works for any note.
 - The overlay draws only in a visible 3D viewport.

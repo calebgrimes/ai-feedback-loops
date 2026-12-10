@@ -7,7 +7,8 @@ The owner's ask: "We need the talk back system".
 - **Blender sidebar (native).** Each note card shows the latest message and a count, a **Thread** toggle (one open at a time; at most 20 messages shown, "N earlier"), a reply field and a **Reply** button. Reply rings the doorbell with a count only. "● NEW" marks an agent message you have not read, until you open the thread. Done notes have threads too. The 2 s poll reads a thread file only when its mtime changed, and only for notes in the list.
 - **Protocol.** `surface-contract.md` has a Thread section; the back half has a `reply` operation.
 - **Checks.** `mcp/selftest.py`: 6 new checks and 2 new breaks. `scripts/blender_check.py`: 15 new checks.
-- **Not checked.** The panel layout, the Thread button look, and the NEW icon color need a live window.
+- **NEW survives a restart.** What you have read is kept in `.kit/blender-read.json`. "● NEW" is a shape and a word with no color icon, because Blender's swatch icons hold red.
+- **Checked live.** The card, the Thread button, and the thread were checked in Blender 5.3.
 
 ## 0.22.0 (2026-12-10)
 The owner's two notes on the Blender surface.
