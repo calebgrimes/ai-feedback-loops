@@ -67,7 +67,7 @@ rings = []
 class Bell(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         rings.append((self.path, self.headers.get("Authorization"), self.rfile.read(int(self.headers["Content-Length"]))))
-        self.send_response(200)
+        self.send_response(202)  # the real doorbell answers 202
         self.end_headers()
         self.wfile.write(b"{}")
 

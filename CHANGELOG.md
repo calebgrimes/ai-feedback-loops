@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.21.1 (2026-12-10)
+- **Fix: the Blender add-on said "✖ The doorbell did not answer" after a good ring.** The doorbell answers HTTP 202, and the add-on took only 200 as success. It now takes any 2xx. The check's stand-in doorbell now answers 202, like the real one, so the old code fails it.
+
 ## 0.21.0 (2026-12-10)
 The owner's decision: the feedback loop lives inside Blender.
 - **Blender add-on.** `templates/blender/ai_feedback_loops.py` (one file; Edit > Preferences > Add-ons > Install from disk). A "Feedback" tab in the 3D viewport sidebar. Select objects, write a note, and Send. Each selected object is a part (kind `object`, id = a UUID kept in the custom property `afl_id`, so a rename keeps it). The note waits 20 s (restarts on each note, pauses while you type or edit), then goes to `<folder of the .blend>/.kit/notes.json` and the add-on rings the doorbell with the surface name and a count. The panel lists notes (Edit, Delete, Delete all, Send now), shows the worker's questions with choice buttons or a text field, and shows "◐ SENT" and "✔ DONE" on each object, in the panel and as a viewport overlay (blue and orange, shape and word).
