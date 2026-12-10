@@ -173,7 +173,7 @@ const RUNS = [
       "reload", "wait=1400",
       check(N.ready, `__afl.route() === "comments" && ${calls}.length === 0 && ${chip}.includes("Ready: click Send") && __afl.queue().length === 1`),
       ...note("second", "Add a chart"),
-      check(N.batch, `(() => { const c = ${calls}, t = c[0] && c[0][1].text; return c.length === 1 && c[0][0] === "send" && c[0][1].anchor.path === "#lead" && t.includes("\\n1. ") && t.includes(": Shorten this") && t.includes("\\n2. ") && t.includes(": Add a chart") && t.indexOf("Shorten") < t.indexOf("Add a chart") && ${chip}.includes("Sent to Claude") && __afl.queue().length === 0; })()`),
+      check(N.batch, `(() => { const c = ${calls}, t = c[0] && c[0][1].text; return c.length === 1 && c[0][0] === "send" && c[0][1].anchor.path === "#lead" && t.includes("\\n1. ") && t.includes(": Shorten this") && t.includes("\\n2. ") && t.includes(": Add a chart") && t.indexOf("Shorten") < t.indexOf("Add a chart") && ${chip}.includes("Sent to Claude") && ["rgb(0, 114, 178)", "rgb(86, 180, 233)"].includes(getComputedStyle(document.querySelector("#aflChip b")).color) && __afl.queue().length === 0; })()`),
       ...note("title", "Bigger title"),
       check(N.reply, `(() => { const c = ${calls}; return c.length === 2 && c[1][0] === "send" && c[1][1].threadId === "T1" && !c[1][1].anchor && c[1][1].text.includes("Bigger title"); })()`),
     ]);
@@ -227,6 +227,7 @@ const BREAKS = [
   ['{ due = 0; ready = true; }', '{ due = 0; sendComments(false); }', N.ready, [7]],
   ["sendComments(false, ap); return; // this click", 'say("◐ Note waits."); return; // this click', N.boxSend, [6]],
   ["const ap = route === \"comments\" ? anchorNow(popTarget) : null;", "const ap = null;", N.boxSend + " (anchor)", [6]],
+  ['#aflKit .chip[data-st="good"] b{color:var(--accent)}', '', N.batch, [7]],
   ["const bs = batches(q), first = bs[0];\n    for (const b of bs) {", "const bs = q.map((x) => ({ items: [x], text: x.text })), first = bs[0];\n    for (const b of bs) {", N.batch, [7]],
   ["if (threadId && send) r =", "if (false) r =", N.reply, [7]],
   ['const send = how === "available";', "const send = true;", N.writers, [8]],

@@ -30,7 +30,7 @@
 #aflKit .dv{flex:none;width:1px;height:16px;margin:0 3px;background:var(--hair)}
 #aflKit #aflPoint .mk{color:var(--ag)}
 #aflKit .chip{display:flex;align-items:center;height:26px;padding:0 10px;border-radius:13px;border:1px solid var(--hair);font:600 12px/1 system-ui,sans-serif;white-space:nowrap}
-#aflKit .chip b{color:var(--wait);margin-right:4px}
+#aflKit .chip b{color:var(--wait);margin-right:4px}#aflKit .chip[data-st="good"] b{color:var(--accent)}#aflKit .chip[data-st="bad"] b{color:var(--bad)}
 #aflKit #aflSay{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 50px);max-width:min(360px,calc(100vw - 24px));padding:6px 12px;border-radius:12px;background:var(--surf);border:1px solid var(--hair);box-shadow:var(--shp);font:500 13px/1.3 system-ui,sans-serif}
 #aflKit #aflSay.bad{color:var(--bad);border-color:var(--bad)}
 #aflKit .pop{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 50px);width:min(320px,calc(100vw - 24px));max-height:min(60vh,calc(100vh - 80px));overflow:auto;padding:10px 0;border-radius:12px;background:var(--surf);border:1px solid var(--hair);box-shadow:var(--shp);pointer-events:auto}
@@ -300,8 +300,9 @@ function paintChip() {
   if (flash && Date.now() > flash.until) flash = null;
   c.hidden = !n && !flash; fab.hidden = !n; fab.textContent = String(n);
   if (!n && !flash) return;
-  if (!n) { c.title = c.ariaLabel = flash.word; c.replaceChildren(el("b", null, flash.word[0]), " " + flash.word.slice(2)); return; }
+  if (!n) { c.dataset.st = "good"; c.title = c.ariaLabel = flash.word; c.replaceChildren(el("b", null, flash.word[0]), " " + flash.word.slice(2)); return; }
   const word = sending ? "◐ Sending" : held ? "✖ Not sent" : ready ? "◐ Ready: click Send" : waits || !due ? "⏸ Waiting" : `◐ Sends in ${secs} s`;
+  c.dataset.st = held ? "bad" : "wait";
   c.title = c.ariaLabel = `${word}: ${n} note${n === 1 ? "" : "s"}`; c.replaceChildren(el("b", null, word[0]), ready || held ? " " + word.slice(2) + ` · ${n}` : ` ${n}${sending || held || ready || waits || !due ? "" : " · " + secs + " s"}`);
 }
 function drawPins() {
