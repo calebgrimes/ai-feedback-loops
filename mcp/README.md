@@ -1,6 +1,6 @@
 # The MCP server
 
-`mcp/server.py` gives any AI worker the same tools for the worker's half of the feedback loop. The worker can be Claude Code, Gemini CLI, Codex CLI, or another client that speaks MCP. Each surface (a website, a TV, an app) has one adapter file, so the worker uses one tool set for every surface.
+`mcp/server.py` gives any AI worker the same tools for the worker's half of the feedback loop. The worker can be Claude Code, Gemini CLI, Codex CLI, or another client that speaks MCP. Each surface (a website, a TV, an app, Blender) has one adapter file, so the worker uses one tool set for every surface.
 
 It is a local stdio server: the AI client starts it as a child process and talks to it over standard input and output. Python 3.9 or newer, standard library only. Nothing to install.
 
@@ -44,7 +44,7 @@ The server reads the first file that exists:
 
 See `surfaces.example.json`. Each surface needs `name`, `worker`, and `project`. Optional fields:
 - `id`: default, the name in lower case with dashes.
-- `adapter`: `website`, `fire-tv`, or `app`. If it is missing, a project with `tools/tv_notes.py` or a name with the word "TV" gets `fire-tv`, a name with the word "app" gets `app`, and all others get `website`.
+- `adapter`: `website`, `fire-tv`, `app`, or `blender` (set it by hand for Blender). If it is missing, a project with `tools/tv_notes.py` or a name with the word "TV" gets `fire-tv`, a name with the word "app" gets `app`, and all others get `website`.
 - `agent`: the AI name that `list_surfaces` shows (default `claude`). It can also be an object `{id, start, confirmed}`; see `wake` below. Codex and Gemini stay `confirmed: false` until a person tests them: [docs/help-wanted-agents.md](../docs/help-wanted-agents.md).
 - `review`: the website's review folder, where `ask/` is (default: `project`).
 - `state`: the state file (default `<project>/.kit/worker-state.md`).

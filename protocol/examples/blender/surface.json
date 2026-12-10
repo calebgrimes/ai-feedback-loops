@@ -1,0 +1,41 @@
+{
+ "protocol": "0.2",
+ "id": "blender",
+ "name": "Blender",
+ "kind": "app",
+ "worker": "Blender change",
+ "project": "~/3d/scene",
+ "agent": {
+  "id": "claude",
+  "cli": "claude",
+  "start": "claude --bg -n {worker} {brief}",
+  "wake": "doorbell: claude attach {session}",
+  "mark": "claude-spark",
+  "confirmed": false
+ },
+ "debounce_seconds": 20,
+ "pause_while": [
+  "comment text typed",
+  "a note in edit"
+ ],
+ "notes": {
+  "store": "<folder of the .blend>/.kit/blender-queue.json while the wait runs, then .kit/notes.json",
+  "collect": "pull: collect_notes reads .kit/notes.json, written by the add-on"
+ },
+ "asks": {
+  "store": "<folder>/ask/<id>.json (ask.py form)",
+  "show": "Feedback panel with choice buttons or a text field; the object is outlined",
+  "answers": "the add-on writes answer and answeredAt into the same file"
+ },
+ "done": {
+  "ledger": "changes.md in the folder of the .blend",
+  "show": "a ✔ DONE label and outline on the object in the viewport and the panel",
+  "whats_new": "the whats_new tool writes .kit/whats-new.json"
+ },
+ "wake": {
+  "method": "doorbell",
+  "detail": "the add-on posts the surface name and a count to the doorbell"
+ },
+ "checks": "/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python scripts/blender_check.py",
+ "state_file": "<folder>/.kit/worker-state.md"
+}
