@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0 (2026-12-10)
+The owner's two notes on the Blender surface.
+- **"◐ WORKING" shows on the object.** The Blender adapter's `collect` adds a row `| <note id> | <parts>: "<text>" | WORKING | |` to `changes.md` for each new note (it makes the file, or the Rows table, if it is missing; never a second row for one id). The add-on already read that file every 2 s, so a WORKING (or NEEDS, BLOCKED) row now shows "◐ WORKING" in orange on the object and in the panel. Order: WAIT, SENT, WORKING, DONE. The viewport redraws when a mark changes. `mark_done` now works with no worker setup. The seed text lives in both the add-on and the adapter; the check fails if they differ.
+- **Mark a point, or a part of a mesh.** A **Point** button (modal): click on a mesh to pin it (ray cast; object, face index, hit point in the object's local space, so the pin follows the object). Esc or the button again ends it; a click on empty space does nothing; the selection and scene are untouched. In Edit Mode, Send uses the selected faces (or vertices) as one `region` part (first 500 indices stored, "N faces" in the name). Ids: `<afl_id>:p:<short>` and `<afl_id>:sel:<hash of sorted indices>`. The overlay draws a diamond and the mark word at each pin; the panel shows pending pins with Clear pins. Send with nothing marked says "✖".
+- **Protocol.** `part.schema.json` adds the kind `point` (`region` was there).
+- **Check.** `scripts/blender_check.py`: 20 new checks (ray cast, local space, clamped box, Edit Mode via bmesh, ids, conformance, WORKING and DONE on pins). Five breaks were proven to fail it.
+- **Not checked.** The modal click, the cursor, the overlay drawing, and the panel layout need a live window (no GPU in the check).
+
 ## 0.21.2 (2026-12-10)
 - **Fix: the Blender worker found no ledger.** `mark_done` needs `changes.md` with a Rows table, but nothing made one for a Blender folder, so the first live worker had to invent its own form. The add-on now writes an empty ledger at the first Send if the folder has none. The check proves it (the old add-on fails).
 - **"✔ DONE" frames fade by themselves** (the owner's note). A DONE frame stays in the viewport for 8 s (`DONE_SHOW`), then goes away. The note stays in the panel list. The check proves it (the old add-on fails).
