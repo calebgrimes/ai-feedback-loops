@@ -39,7 +39,8 @@ DEFAULTS = {"surface_id": "blender", "doorbell_url": "http://127.0.0.1:8787", "d
             "doorbell_token": "", "agent": "claude"}
 OVERRIDE = {}  # tests set values here; they win over the add-on preferences
 
-S = {"queue": [], "notes": [], "done": set(), "questions": [], "marks": {}, "asks": set(), "edit": None,
+DONE_SHOW = 8.0  # seconds a "✔ DONE" frame stays in the viewport, then it fades out by itself
+S = {"done_seen": {}, "queue": [], "notes": [], "done": set(), "questions": [], "marks": {}, "asks": set(), "edit": None,
      "wait_left": None, "paused": False, "last": 0.0, "n": 0, "msg": "", "ring": {"state": "idle"},
      "unrung": 0, "draw_err": None, "err": None, "loaded": None}
 
@@ -177,9 +178,11 @@ def refresh():
     S["notes"] = read_json(p / ".kit" / "notes.json", {}).get("notes", [])
     S["done"] = read_ledger_done(p)
     S["questions"] = read_questions(p)
-    marks = {}
+    marks, now = {}, time.monotonic()
     for n in S["notes"]:  # a later open note beats an earlier DONE one
         st = "done" if n.get("id") in S["done"] else "sent"
+        if st == "done" and now - S["done_seen"].setdefault(n["id"], now) > DONE_SHOW:
+            continue  # the stamp has shown; the note stays in the panel list
         for part in n.get("parts", []):
             if marks.get(part["id"]) != "sent":
                 marks[part["id"]] = st
@@ -233,6 +236,18 @@ def add_note(text, objs, region=None, rv3d=None):
     return True
 
 
+LEDGER_SEED = """# Blender change ledger
+
+One row for each note from the Blender add-on. The worker adds the row when it collects the note,
+with the note id in the # column, and calls the mark_done tool when the change is made.
+The add-on shows "✔ DONE" on the objects of each row whose Status starts with DONE.
+
+## Rows
+| # | Request | Status | Where |
+|---|---|---|---|
+"""
+
+
 def send_now():
     """Write the queued notes to notes.json whole (status waiting, wait ended), then ring the doorbell."""
     if project() is None:
@@ -251,6 +266,12 @@ def send_now():
                                    ensure_ascii=False, indent=1))
     except OSError as e:
         return refuse(f"Not sent: {e}. The notes are kept")
+    led = project() / "changes.md"
+    if not led.exists():  # mark_done needs this ledger; without it the worker must invent one
+        try:
+            write_atomic(led, LEDGER_SEED)
+        except OSError:
+            pass  # the notes are sent; the worker can still make the ledger
     n = len(S["queue"])
     S["queue"], S["wait_left"] = [], None
     try:

@@ -169,13 +169,18 @@ got = ad.collect()
 check("the adapter's collect returns the note with its object parts",
       len(got["notes"]) == 1 and got["notes"][0]["id"] == n["id"] and len(got["notes"][0]["parts"]) == 2 and not got.get("rejected"), got)
 check("collect returns each note once", ad.collect()["notes"] == [])
-(proj / "changes.md").write_text(f"# Scene\n\n## Rows\n| # | Request | Status | Where |\n|---|---|---|---|\n| {n['id']} | {n['text']} | WORKING | |\n")
+check("the first send makes changes.md with an empty Rows table", (proj / "changes.md").is_file() and "## Rows" in (proj / "changes.md").read_text())
+(proj / "changes.md").write_text((proj / "changes.md").read_text() + f"| {n['id']} | {n['text']} | WORKING | |\n")  # the worker adds the row
 afl.tick(0)
 afl.refresh()
 check("a WORKING row is not DONE", afl.object_state(cube) == "◐ SENT")
 ad.mark_done([n["id"]], "abc1234", None, "Legs are thinner")
 afl.refresh()
 check("after the adapter's mark_done the add-on shows ✔ DONE on both objects", afl.object_state(cube) == "✔ DONE" and afl.object_state(ball) == "✔ DONE")
+for k in afl.S["done_seen"]:
+    afl.S["done_seen"][k] -= afl.DONE_SHOW + 1  # as if the stamp landed long ago
+afl.refresh()
+check("a ✔ DONE frame fades out by itself after DONE_SHOW seconds", afl.object_state(cube) == "" and afl.object_state(ball) == "")
 
 # questions
 r = ad.ask("Thinner by half, or a quarter?", ["Half", "A quarter"], "Ball", 0)
