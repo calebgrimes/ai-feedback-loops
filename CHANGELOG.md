@@ -2,6 +2,7 @@
 
 ## 0.21.2 (2026-12-10)
 - **Fix: the Blender worker found no ledger.** `mark_done` needs `changes.md` with a Rows table, but nothing made one for a Blender folder, so the first live worker had to invent its own form. The add-on now writes an empty ledger at the first Send if the folder has none. The check proves it (the old add-on fails).
+- **"✔ DONE" frames fade by themselves** (the owner's note). A DONE frame stays in the viewport for 8 s (`DONE_SHOW`), then goes away. The note stays in the panel list. The check proves it (the old add-on fails).
 
 ## 0.21.1 (2026-12-10)
 - **Fix: the Blender add-on said "✖ The doorbell did not answer" after a good ring.** The doorbell answers HTTP 202, and the add-on took only 200 as success. It now takes any 2xx. The check's stand-in doorbell now answers 202, like the real one, so the old code fails it.

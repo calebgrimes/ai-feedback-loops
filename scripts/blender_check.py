@@ -177,6 +177,10 @@ check("a WORKING row is not DONE", afl.object_state(cube) == "◐ SENT")
 ad.mark_done([n["id"]], "abc1234", None, "Legs are thinner")
 afl.refresh()
 check("after the adapter's mark_done the add-on shows ✔ DONE on both objects", afl.object_state(cube) == "✔ DONE" and afl.object_state(ball) == "✔ DONE")
+for k in afl.S["done_seen"]:
+    afl.S["done_seen"][k] -= afl.DONE_SHOW + 1  # as if the stamp landed long ago
+afl.refresh()
+check("a ✔ DONE frame fades out by itself after DONE_SHOW seconds", afl.object_state(cube) == "" and afl.object_state(ball) == "")
 
 # questions
 r = ad.ask("Thinner by half, or a quarter?", ["Half", "A quarter"], "Ball", 0)

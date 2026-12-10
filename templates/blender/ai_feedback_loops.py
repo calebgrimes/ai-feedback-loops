@@ -39,7 +39,8 @@ DEFAULTS = {"surface_id": "blender", "doorbell_url": "http://127.0.0.1:8787", "d
             "doorbell_token": "", "agent": "claude"}
 OVERRIDE = {}  # tests set values here; they win over the add-on preferences
 
-S = {"queue": [], "notes": [], "done": set(), "questions": [], "marks": {}, "asks": set(), "edit": None,
+DONE_SHOW = 8.0  # seconds a "✔ DONE" frame stays in the viewport, then it fades out by itself
+S = {"done_seen": {}, "queue": [], "notes": [], "done": set(), "questions": [], "marks": {}, "asks": set(), "edit": None,
      "wait_left": None, "paused": False, "last": 0.0, "n": 0, "msg": "", "ring": {"state": "idle"},
      "unrung": 0, "draw_err": None, "err": None, "loaded": None}
 
@@ -177,9 +178,11 @@ def refresh():
     S["notes"] = read_json(p / ".kit" / "notes.json", {}).get("notes", [])
     S["done"] = read_ledger_done(p)
     S["questions"] = read_questions(p)
-    marks = {}
+    marks, now = {}, time.monotonic()
     for n in S["notes"]:  # a later open note beats an earlier DONE one
         st = "done" if n.get("id") in S["done"] else "sent"
+        if st == "done" and now - S["done_seen"].setdefault(n["id"], now) > DONE_SHOW:
+            continue  # the stamp has shown; the note stays in the panel list
         for part in n.get("parts", []):
             if marks.get(part["id"]) != "sent":
                 marks[part["id"]] = st
