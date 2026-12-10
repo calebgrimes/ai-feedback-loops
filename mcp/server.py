@@ -136,7 +136,10 @@ TOOLS = [
         "part": {"type": "string", "description": "The part to outline: a CSS selector or 'Pointed at' text on a website, a part key on the TV."},
         "wait_seconds": {"type": "integer", "minimum": 0, "maximum": MAX_WAIT, "description": "Seconds to wait for the answer (default 0)."}},
        ["surface", "question"])),
-    ("answers", "Answers that came in and were not read yet, each one once.", S({"surface": SURFACE}, ["surface"])),
+    ("answers", "Answers and the person's thread replies (kind \"reply\", with note_id) that came in and were not read yet, each one once.", S({"surface": SURFACE}, ["surface"])),
+    ("reply", "Talk back on a note: add your message to its thread, which the person reads on the surface (1,000 characters at most).",
+     S({"surface": SURFACE, "note_id": {"type": "string", "description": "A note id from collect_notes."}, "text": {"type": "string"}},
+       ["surface", "note_id", "text"])),
     ("mark_done", "Mark notes DONE by note id, so the surface shows DONE on their parts.",
      S({"surface": SURFACE, "note_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1},
         "commit": {"type": "string", "description": "The git commit of the change."},
@@ -187,6 +190,11 @@ def call_tool(config, name, a):
         return ad.ask(q, choices, text_arg(a, "part", False, 300), wait)
     if name == "answers":
         return ad.answers()
+    if name == "reply":
+        nid = text_arg(a, "note_id", limit=80)
+        if not re.fullmatch(r"[\w.\-]{1,80}", nid):
+            raise ToolError("note_id needs a note id (letters, digits, . _ -).")
+        return ad.reply(nid, text_arg(a, "text"))
     if name == "mark_done":
         ids = a.get("note_ids")
         ids = [str(x) for x in ids] if isinstance(ids, list) else []
@@ -268,7 +276,8 @@ def handle(config, m):
                     "serverInfo": {"name": NAME, "version": doorbell.version()},
                     "instructions": "The worker's half of the feedback loop. Call read_state first, then collect_notes. "
                                     "Ask the person only with ask, one question at a time. Report mark_done by note id. "
-                                    "Call write_state last (30 lines or fewer). Read each note's history: back and forth on one part "
+                                    "Call write_state last (30 lines or fewer). Talk back: call reply on a note when you start it, when you finish it "
+                                    "(say what changed), and when you are unsure. Read the person's replies in answers. Read each note's history: back and forth on one part "
                                     "means add a control; \"more X\" twice means ask whether to research it, then save notes in .kit/library/. "
                                     "Read intent.md first; out-of-scope or big changes ask in the app before building."})
     elif method == "ping":

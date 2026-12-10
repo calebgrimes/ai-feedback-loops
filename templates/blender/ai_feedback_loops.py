@@ -8,7 +8,7 @@ Python standard library plus bpy only. Nothing here blocks the interface: one ti
 bl_info = {
     "name": "AI Feedback Loops",
     "author": "ai-feedback-loops",
-    "version": (0, 22, 0),
+    "version": (0, 23, 0),
     "blender": (4, 2, 0),
     "location": "3D Viewport > Sidebar (N) > Feedback",
     "description": "Select objects, mark points, or select part of a mesh. Write a note, send it to an AI worker. See its questions and DONE stamps.",
@@ -42,10 +42,13 @@ DEFAULTS = {"surface_id": "blender", "doorbell_url": "http://127.0.0.1:8787", "d
 OVERRIDE = {}  # tests set values here; they win over the add-on preferences
 
 DONE_SHOW = 8.0  # seconds a "✔ DONE" frame stays in the viewport, then it fades out by itself
+THREAD_TEXT = 1000     # characters in one thread message
+THREAD_KEEP = 200      # messages kept in one thread file (the oldest go first)
+THREAD_SHOW = 20       # messages shown in the panel
 PIN_BOX = 12.0         # side of the small square around a projected point, in pixels
 INDEX_MAX = 500        # face or vertex indices kept in one region part
 S = {"done_seen": {}, "queue": [], "notes": [], "done": set(), "working": set(), "spots": [], "pins": [], "point_mode": False,
-     "questions": [], "marks": {}, "asks": set(), "edit": None,
+     "questions": [], "threads": {}, "read": {}, "marks": {}, "asks": set(), "edit": None,
      "wait_left": None, "paused": False, "last": 0.0, "n": 0, "msg": "", "ring": {"state": "idle"},
      "unrung": 0, "draw_err": None, "err": None, "loaded": None}
 
@@ -226,6 +229,44 @@ def read_ledger(p):
     return out, work
 
 
+def read_threads(p, notes):
+    """{note id: (mtime, messages)} for the listed notes. A file is read again only when its mtime changed."""
+    old, out = S["threads"], {}
+    for n in notes:
+        nid = str(n.get("id"))
+        f = p / ".kit" / "threads" / (nid + ".json")
+        try:
+            m = f.stat().st_mtime_ns
+        except OSError:
+            continue
+        if nid in old and old[nid][0] == m:
+            out[nid] = old[nid]
+            continue
+        d = read_json(f, {})
+        msgs = d.get("messages", []) if isinstance(d, dict) else []
+        out[nid] = (m, [x for x in msgs if isinstance(x, dict) and x.get("from") in ("agent", "person") and isinstance(x.get("text"), str)])
+    return out
+
+
+def messages(nid):
+    return S["threads"].get(str(nid), (0, []))[1]
+
+
+def ids_of(nid):
+    return {str(m.get("id")) for m in messages(nid)}
+
+
+def has_new(nid):
+    """An agent message the person has not seen: its id is not in the set kept when the thread was last open."""
+    seen = S["read"].get(str(nid), set())
+    return any(m["from"] == "agent" and str(m.get("id")) not in seen for m in messages(nid))
+
+
+def who(m):
+    a = cfg("agent")
+    return ("✳ Claude" if a.lower() == "claude" else a) if m["from"] == "agent" else "You"
+
+
 def read_questions(p):
     out = []
     for f in sorted((p / "ask").glob("*.json")) if (p / "ask").is_dir() else []:
@@ -239,13 +280,18 @@ def refresh():
     """Read every store once. Called by the timer and after each operator."""
     p = project()
     if p is None:
-        S.update(queue=[], notes=[], done=set(), working=set(), spots=[], pins=[], questions=[], marks={}, asks=set(), loaded=None)
+        S.update(queue=[], notes=[], threads={}, done=set(), working=set(), spots=[], pins=[], questions=[], marks={}, asks=set(), loaded=None)
         return
     if S["loaded"] != str(p):
         S["queue"] = read_json(p / ".kit" / "blender-queue.json", {}).get("queue", [])
         S["loaded"] = str(p)
         S["wait_left"] = WAIT if S["queue"] else None
+        S["read"] = {k: set(v) for k, v in read_json(p / ".kit" / "blender-read.json", {}).items() if isinstance(v, list)}
     S["notes"] = read_json(p / ".kit" / "notes.json", {}).get("notes", [])
+    S["threads"] = read_threads(p, S["notes"])
+    open_id = getattr(bpy.context.window_manager, "afl_thread", "")
+    if open_id in S["threads"] and S["read"].get(open_id) != ids_of(open_id):  # a thread that is open counts as read
+        mark_read(open_id)
     S["done"], S["working"] = read_ledger(p)
     if S.get("seen_for") != str(p):  # notes that were DONE before this file opened get no new stamp
         S["seen_for"] = str(p)
@@ -385,14 +431,58 @@ def send_now():
     return ring(n)
 
 
-def ring(count):
+def reply_to(nid, text):
+    """Add the person's message to the note's thread, then ring the doorbell (a count only, never the text).
+    The file is read again right before it is written, so an agent message written a moment ago is kept.
+    shortcut: the server can still write between our read and our rename, and its message is then lost; upgrade to a lock file if that shows up."""
+    p = project()
+    if p is None:
+        return refuse("Save the file first")
+    text = text.strip()
+    if not text:
+        return refuse("Write a reply first")
+    if len(text) > THREAD_TEXT:
+        return refuse(f"The reply has {len(text)} characters. {THREAD_TEXT} at most. The text is kept")
+    f = p / ".kit" / "threads" / (str(nid) + ".json")
+    try:
+        cur = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"note": nid, "messages": []}
+    except (OSError, ValueError):
+        cur = None
+    if not isinstance(cur, dict) or not isinstance(cur.get("messages"), list):
+        return refuse(f"{f.name} is damaged. The text is kept. Fix or delete the file")
+    msgs = cur["messages"] + [{"id": "p" + uuid.uuid4().hex[:8], "from": "person", "text": text, "at": now_iso()}]
+    try:
+        write_atomic(f, json.dumps({"note": nid, "messages": msgs[-THREAD_KEEP:]}, ensure_ascii=False, indent=1))
+    except OSError as e:
+        return refuse(f"Not sent: {e}. The text is kept")
+    refresh()
+    return ring(1, "reply")
+
+
+def toggle_thread(wm, nid):
+    """Open the thread of this note (one at a time), or close it when it is open. Opening clears NEW."""
+    wm.afl_thread = "" if wm.afl_thread == nid else nid
+    if wm.afl_thread:
+        mark_read(nid)
+
+
+def mark_read(nid):
+    """Remember what the person has seen, in .kit/blender-read.json, so NEW survives a Blender restart."""
+    S["read"][nid] = ids_of(nid)
+    try:
+        write_atomic(kit() / "blender-read.json", json.dumps({k: sorted(v) for k, v in S["read"].items()}))
+    except OSError:
+        pass  # best effort: NEW shows again after a restart
+
+
+def ring(count, what="note(s)"):
     """Ring the doorbell in a thread: the surface id and a count only, never note text."""
     token = cfg("doorbell_token")
     if not token:
         S["unrung"] = 0
-        say(f"◐ {count} note(s) saved in .kit/notes.json. No doorbell token in the add-on settings, so the worker is not rung")
+        say(f"◐ {count} {what} saved in .kit. No doorbell token in the add-on settings, so the worker is not rung")
         return True
-    S["ring"], S["unrung"] = {"state": "sending"}, count
+    S["ring"], S["unrung"] = {"state": "sending", "what": what}, count
     body = json.dumps({"surface": cfg("doorbell_name"), "count": count}).encode()
     req = urllib.request.Request(cfg("doorbell_url").rstrip("/") + "/ring", data=body, method="POST",
                                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
@@ -404,7 +494,7 @@ def ring(count):
         except Exception as e:  # any failure shows in the panel; the notes stay saved
             S["ring"] = {"state": "fail", "err": str(e)[:120]}
     threading.Thread(target=run, daemon=True).start()
-    say(f"◐ {count} note(s) sent. Ringing the worker")
+    say(f"◐ {count} {what} sent. Ringing the worker")
     return True
 
 
@@ -414,7 +504,7 @@ def finish_ring():
         S["unrung"] = 0
         say("✔ Sent. The worker was rung")
     elif r["state"] == "fail":
-        say(f"✖ The doorbell did not answer: {r['err']}. The notes are saved. Click Send now to ring again")
+        say(f"✖ The doorbell did not answer: {r['err']}. Your {r.get('what', 'note(s)')} saved. Click Send now to ring again")
     else:
         return
     S["ring"] = {"state": "idle"}
@@ -741,6 +831,29 @@ class AFL_OT_answer(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class AFL_OT_thread(bpy.types.Operator):
+    bl_idname = "afl.thread"
+    bl_label = "Thread"
+    bl_description = "Show or hide the back and forth with the worker on this note"
+    note_id: bpy.props.StringProperty()
+
+    def execute(self, context):
+        toggle_thread(context.window_manager, self.note_id)
+        return {"FINISHED"}
+
+
+class AFL_OT_reply(bpy.types.Operator):
+    bl_idname = "afl.reply"
+    bl_label = "Reply"
+    note_id: bpy.props.StringProperty()
+
+    def execute(self, context):
+        wm = context.window_manager
+        if reply_to(self.note_id, wm.afl_reply):
+            wm.afl_reply = ""
+        return {"FINISHED"}
+
+
 class AFL_Prefs(bpy.types.AddonPreferences):
     bl_idname = ADDON
     surface_id: bpy.props.StringProperty(name="Surface id", default=DEFAULTS["surface_id"],
@@ -878,9 +991,30 @@ def note_box(lay, n):
     row.operator("afl.delete", text="", icon="X").note_id = n["id"]
     for line in wrap(n["text"]):
         col.label(text=line)
+    nid, msgs = str(n["id"]), messages(n["id"])
+    if msgs:
+        for line in wrap(f"{who(msgs[-1])}: {msgs[-1]['text']}", 34, 2):
+            col.label(text=line)
+        col.label(text=f"{len(msgs)} message{'s' if len(msgs) > 1 else ''}")
+    if n not in S["queue"]:
+        wm = bpy.context.window_manager
+        row = col.row(align=True)
+        row.operator("afl.thread", text="Thread", depress=wm.afl_thread == nid).note_id = nid
+        if has_new(nid):  # shape + word
+            row.label(text="● NEW")  # no theme color icon: its swatch holds red
+        if wm.afl_thread == nid:
+            tb = box.box()
+            shown = msgs[-THREAD_SHOW:]
+            if len(msgs) > len(shown):
+                tb.label(text=f"{len(msgs) - len(shown)} earlier")
+            for m in shown:
+                for line in wrap(f"{who(m)}: {m['text']}", 34, 8):
+                    tb.label(text=line)
+            tb.prop(wm, "afl_reply", text="")
+            tb.operator("afl.reply", text="Reply").note_id = nid
 
 CLASSES = (AFL_Prefs, AFL_OT_send, AFL_OT_point, AFL_OT_clear_pins, AFL_OT_send_now, AFL_OT_edit, AFL_OT_save_edit, AFL_OT_cancel_edit,
-           AFL_OT_delete, AFL_OT_delete_all, AFL_OT_answer, AFL_PT_panel, AFL_PT_notes)
+           AFL_OT_delete, AFL_OT_delete_all, AFL_OT_answer, AFL_OT_thread, AFL_OT_reply, AFL_PT_panel, AFL_PT_notes)
 _handle = None
 
 
@@ -896,6 +1030,8 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.WindowManager.afl_text = bpy.props.StringProperty(name="Note", description="Your note about the selected objects")
     bpy.types.WindowManager.afl_answer = bpy.props.StringProperty(name="Answer")
+    bpy.types.WindowManager.afl_thread = bpy.props.StringProperty(name="Open thread", description="The note whose thread is open")
+    bpy.types.WindowManager.afl_reply = bpy.props.StringProperty(name="Reply", description="Your reply to the worker on this note")
     bpy.types.WindowManager.afl_show_done = bpy.props.BoolProperty(name="Show done notes", default=False)
     bpy.app.handlers.load_post.append(on_load)
     bpy.app.timers.register(timer, first_interval=1.0, persistent=True)
@@ -914,7 +1050,8 @@ def unregister():
         bpy.app.timers.unregister(timer)
     if on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(on_load)
-    del bpy.types.WindowManager.afl_text, bpy.types.WindowManager.afl_answer, bpy.types.WindowManager.afl_show_done
+    del bpy.types.WindowManager.afl_text, bpy.types.WindowManager.afl_answer, bpy.types.WindowManager.afl_show_done, \
+        bpy.types.WindowManager.afl_thread, bpy.types.WindowManager.afl_reply
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)
 

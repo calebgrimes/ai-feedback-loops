@@ -57,17 +57,26 @@ MUST is a hard rule. SHOULD is the normal rule: break it only for a reason you w
 - The sensor MUST land a "✔ DONE" stamp on each part of a note that the back half reports done.
 - The sensor SHOULD show a What's new entry for each visible change, with a ring on the part.
 
+### Thread
+Each note has a thread: a back and forth between the worker and the person, kept in `<project>/.kit/threads/<note id>.json` as `{"note": id, "messages": [{"id", "from": "agent" or "person", "text", "at"}]}`.
+- A thread file MUST be written whole (temp file, then rename). A message MUST have 1 to 1,000 characters. A thread MUST keep at most 200 messages; the oldest go first.
+- The server writes the agent messages and the sensor writes the person messages. Each writer MUST read the file again right before it writes, and add only its own message, so the other writer's message is kept.
+- The worker MUST reply only on a note id that is in `.kit/notes.json`.
+- The sensor SHOULD show the latest message on the note's card, the whole thread on request, and a "NEW" mark (shape and word) for an agent message the person has not read. It MUST ring the wake with a count only, never the message text.
+- The back half MUST give each person message to the worker once, through `answers`, as `{kind: "reply", note_id, text, at, id}`.
+
 ### The point button
 - The point button MUST show the agent's mark from `agent.mark`.
 
 ## The back half (where the worker runs)
-The back half gives the worker six operations. The MCP server (`mcp/server.py`) offers them as tools: `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, and `read_state` with `write_state`.
+The back half gives the worker seven operations. The MCP server (`mcp/server.py`) offers them as tools: `collect_notes`, `ask`, `answers`, `reply`, `mark_done`, `whats_new`, and `read_state` with `write_state`.
 
 | Operation | MUST do |
 |---|---|
 | `collect` | Return every note with status `waiting` whose wait has ended. Mark each one `sent`. Return the full notes, parts included. SHOULD add `history` to each note: the earlier notes on the same part, newest first, at most 5 (`note.schema.json`). |
 | `ask` | Put one question on the surface (`ask.schema.json`). Refuse more than 25 words. With a wait, return the answer or a timeout. |
-| `answers` | Return each answer that came in and that the worker has not read yet, once. |
+| `answers` | Return each answer that came in and that the worker has not read yet, once. It also returns each person message in a thread that the worker has not read yet, once, as `kind: "reply"`. |
+| `reply` | Add an agent message to the thread of a note (see Thread). Refuse an unknown note id and a text over 1,000 characters. The worker calls it when it starts a note, when it finishes (say what changed), and when it is unsure. |
 | `done` | Mark notes `done` (with the commit or the assumed answer) or `dropped`, by note id. The surface then stamps the parts. |
 | `whats_new` | Add one entry for a visible change: a title and a short text. A website or app surface MUST keep the entries in `<project>/.kit/whats-new.json` (`{entries: [{id, title, text, at}]}`, the last 50, ids that only grow). The server is the only writer, and it writes the file whole (temp file, then rename). The page reads it (rule R7). |
 | `state` | Read the state file, and write it again (30 lines or fewer). |

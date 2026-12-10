@@ -59,6 +59,10 @@ class Adapter:
         """Answers that came in and were not read yet, once each: {"answers": [...]}."""
         return self.unsupported("question channel")
 
+    def reply(self, note_id, text):
+        """Add an agent message to the note's thread (.kit/threads/<note id>.json)."""
+        return self.unsupported("thread")
+
     def mark_done(self, ids, commit, assumed, summary):
         """Show DONE for these note ids on the surface."""
         return self.unsupported("DONE channel")

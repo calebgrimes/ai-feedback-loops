@@ -219,7 +219,7 @@ The MCP server (`mcp/server.py`, see [mcp/README.md](../mcp/README.md)) gives th
 | Stage or channel | Tools |
 |---|---|
 | 4 Act | `collect_notes` |
-| 5 Ask back | `ask`, `answers` |
+| 5 Ask back | `ask`, `answers`, `reply` (a thread on each note; the person's replies come back in `answers`) |
 | 6 Confirm | `mark_done`, `whats_new` |
 | 7 Remember | `read_state` (also gives the intent.md Status and title), `write_state` |
 | 8 Grow | none: plain files in `.kit/library/` (the note's `history` shows repeats) |

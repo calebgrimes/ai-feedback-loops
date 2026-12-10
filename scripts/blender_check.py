@@ -338,6 +338,85 @@ check("a region part passes the part schema and the selection is untouched",
       not conformance.check(sf, [{**afl.S["queue"][0], "parts": [{**reg[0], "surface": "blender"}, {**big, "surface": "blender"}]}], [])
       and pillar.select_get())
 
+# ---- talk back threads (0.23.0) ------------------------------------------------------------------
+afl.S.update(queue=[], notes=[], pins=[], threads={}, read={}, msg="")
+only(pillar)
+wm.afl_text = "Thread note"
+bpy.ops.afl.send()
+bpy.ops.afl.send_now()
+t0 = time.time()
+while afl.S["ring"]["state"] == "sending" and time.time() - t0 < 5:
+    afl.tick(0)
+    time.sleep(0.05)
+tn = json.loads((proj2 / ".kit" / "notes.json").read_text())["notes"][-1]["id"]
+ad3 = Blender({"id": "blender", "name": "Blender", "project": str(proj2)})
+ad3.collect()
+rings.clear()
+ad3.reply(tn, "Started on it.")
+afl.refresh()
+check("the card shows the latest message with the agent name, and a count",
+      afl.messages(tn)[-1]["text"] == "Started on it." and afl.who(afl.messages(tn)[-1]) == "✳ Claude" and len(afl.messages(tn)) == 1)
+check("an unread agent message shows ● NEW", afl.has_new(tn))
+afl.toggle_thread(wm, tn)
+check("opening the thread clears NEW and sets the open note id", wm.afl_thread == tn and not afl.has_new(tn))
+# NEW survives a restart: the read list is kept in .kit/blender-read.json
+rd = afl.kit() / "blender-read.json"
+check("opening a thread saves what was read", rd.is_file() and any(json.loads(rd.read_text()).values()))
+saved_read = {k: set(v) for k, v in afl.S["read"].items()}
+afl.S["read"] = {}; afl.S["loaded"] = None
+afl.refresh()
+check("after a reload the read list comes back from the file", afl.S["read"] == saved_read)
+ad3.reply(tn, "Done, it is flat.")
+afl.refresh()
+check("a new agent message while the thread is open counts as read", not afl.has_new(tn))
+afl.toggle_thread(wm, tn)
+check("the Thread toggle closes the thread again", wm.afl_thread == "")
+ad3.reply(tn, "One more thing.")
+afl.refresh()
+check("a message after the thread was closed shows ● NEW again", afl.has_new(tn))
+# the add-on writes a person message; the server wrote one just before it (read again before write)
+tf = proj2 / ".kit" / "threads" / f"{tn}.json"
+afl.S["threads"] = {}  # an add-on that has not seen the last agent message yet
+wm.afl_reply = "Make it blue."
+ok = afl.reply_to(tn, wm.afl_reply)
+msgs = json.loads(tf.read_text())["messages"]
+check("a person reply is appended and the agent messages written before it are kept",
+      ok and [m["from"] for m in msgs] == ["agent", "agent", "agent", "person"] and msgs[-1]["text"] == "Make it blue." and msgs[-1]["at"].endswith("Z"), msgs)
+t0 = time.time()
+while afl.S["ring"]["state"] == "sending" and time.time() - t0 < 5:
+    afl.tick(0)
+    time.sleep(0.05)
+afl.tick(0)
+check("the reply rang the doorbell with a count and no text",
+      len(rings) == 1 and json.loads(rings[0][2]) == {"surface": "Blender", "count": 1} and b"blue" not in rings[0][2], rings)
+check("the person reply reaches the worker through answers, once, as kind reply",
+      [(x["kind"], x["note_id"], x["text"]) for x in ad3.answers()["answers"]] == [("reply", tn, "Make it blue.")] and ad3.answers()["answers"] == [])
+big = "x" * 1001
+bad_ok = afl.reply_to(tn, big)
+check("a reply over 1,000 characters is refused with ✖ and nothing is written", not bad_ok and afl.S["msg"].startswith("✖") and len(json.loads(tf.read_text())["messages"]) == 4, afl.S["msg"])
+check("an empty reply is refused with ✖", not afl.reply_to(tn, "  ") and afl.S["msg"].startswith("✖"))
+tf.write_text("{not json")
+check("a damaged thread file refuses the reply with ✖ and does not overwrite it", not afl.reply_to(tn, "Hello") and afl.S["msg"].startswith("✖") and tf.read_text() == "{not json", afl.S["msg"])
+tf.write_text(json.dumps({"note": tn, "messages": [{"id": f"p{i}", "from": "person", "text": f"m{i}", "at": now} for i, now in enumerate(["2026-12-10T10:00:00Z"] * 200)]}))
+afl.reply_to(tn, "newest")
+m200 = json.loads(tf.read_text())["messages"]
+check("a thread keeps 200 messages at most: the oldest one goes", len(m200) == 200 and m200[-1]["text"] == "newest" and m200[0]["id"] == "p1")
+afl.refresh()
+f0 = afl.S["threads"][tn][0]
+afl.S["threads"][tn] = (f0, [{"id": "x", "from": "agent", "text": "cached", "at": "2026-12-10T09:00:00Z"}])
+afl.refresh()
+check("the poll reads a thread file again only when its mtime changed", afl.messages(tn)[0]["text"] == "cached")
+afl.S["notes"] = []
+afl.S["threads"] = afl.read_threads(proj2, [])
+check("threads of notes that are not in the list are not read", afl.S["threads"] == {})
+bpy.ops.afl.thread(note_id=tn)
+check("the Thread operator opens the thread", wm.afl_thread == tn)
+bpy.ops.afl.thread(note_id=tn)
+(proj2 / "changes.md").write_text((proj2 / "changes.md").read_text())
+ad3.mark_done([tn], "abc1234", None, "ok")
+afl.refresh()
+check("a DONE note still has its thread", tn in afl.S["done"] and tn in afl.S["threads"] and len(afl.messages(tn)) == 200)
+
 srv.shutdown()
 # the notes list: a sub-panel that collapses, short wrapped lines, done notes hidden until asked
 check("the notes list is its own sub-panel under Feedback (it collapses)",

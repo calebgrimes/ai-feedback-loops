@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.0 (2026-12-10)
+The owner's ask: "We need the talk back system".
+- **A thread on each note.** `<project>/.kit/threads/<note id>.json` holds `{note, messages: [{id, from: agent|person, text, at}]}`. Each message is 1 to 1,000 characters; a thread keeps 200 messages. Each writer re-reads the file right before it writes and adds only its own message (the small race that remains is noted in the code as a `shortcut:`).
+- **Worker side.** New MCP tool `reply(surface, note_id, text)` (website, app, and Blender surfaces). It refuses an unknown note id and an over-long text. `answers` now also gives each new person message once, as `{kind: "reply", note_id, text, at, id}`; the old answer entries are unchanged. The server instructions tell the worker to reply when it starts a note, when it finishes (say what changed), and when it is unsure.
+- **Blender sidebar (native).** Each note card shows the latest message and a count, a **Thread** toggle (one open at a time; at most 20 messages shown, "N earlier"), a reply field and a **Reply** button. Reply rings the doorbell with a count only. "● NEW" marks an agent message you have not read, until you open the thread. Done notes have threads too. The 2 s poll reads a thread file only when its mtime changed, and only for notes in the list.
+- **Protocol.** `surface-contract.md` has a Thread section; the back half has a `reply` operation.
+- **Checks.** `mcp/selftest.py`: 6 new checks and 2 new breaks. `scripts/blender_check.py`: 15 new checks.
+- **NEW survives a restart.** What you have read is kept in `.kit/blender-read.json`. "● NEW" is a shape and a word with no color icon, because Blender's swatch icons hold red.
+- **Checked live.** The card, the Thread button, and the thread were checked in Blender 5.3.
+
 ## 0.22.0 (2026-12-10)
 The owner's two notes on the Blender surface.
 - **"◐ WORKING" shows on the object.** The Blender adapter's `collect` adds a row `| <note id> | <parts>: "<text>" | WORKING | |` to `changes.md` for each new note (it makes the file, or the Rows table, if it is missing; never a second row for one id). The add-on already read that file every 2 s, so a WORKING (or NEEDS, BLOCKED) row now shows "◐ WORKING" in orange on the object and in the panel. Order: WAIT, SENT, WORKING, DONE. The viewport redraws when a mark changes. `mark_done` now works with no worker setup. The seed text lives in both the add-on and the adapter; the check fails if they differ.
