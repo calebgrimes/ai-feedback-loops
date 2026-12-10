@@ -294,11 +294,12 @@ class Bell:
         if not self.claude and agent_id(s) == "claude":
             self.log("-", "error", f"{s['name']}: the claude command was not found")
             return
-        text = f"{n} new note{'s are' if n != 1 else ' is'} waiting on {s['name']}. Collect them as your brief says."
+        text = (f"{n} new note{'s are' if n != 1 else ' is'} waiting on {s['name']}, or replies in a note's thread. "
+                "Collect them as your brief says: collect_notes returns new notes and replies. Answer a reply with reply on its note.")
         action, detail = wake_worker(self.claude, s, text, brief(s, n))
         msg = {"held": f"worker {detail} waits on a question; nothing typed", "sent": f"message to worker {detail} ({n} notes)",
                "unreached": f"could not reach worker {detail} ({n} notes)", "running": f"agent {detail} runs; no second start ({n} notes)",
-               "started": f"worker {detail} ({n} notes)"}
+               "started": f"worker {detail} ({n} notes)", "replaced": f"old worker stopped (kit updated); new worker {detail} ({n} notes)"}
         self.log("-", "error" if action in ("unreached", "error") else action, f"{s['name']}: " + msg.get(action, detail))
 
 
@@ -341,6 +342,28 @@ def wake_other(s, start_brief):
     return "started", str(p.pid)
 
 
+def record_file(s):
+    return pathlib.Path(s["project"]) / ".kit" / "worker-kit.json"
+
+
+def write_record(s, wid):
+    """Which worker the doorbell started, and on which kit version."""
+    f = record_file(s)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"id": wid, "version": version()}))
+    tmp.replace(f)
+
+
+def stale(s, w):
+    """True when this worker was not started on the current kit version (no record, another id, or an older version)."""
+    try:
+        rec = json.loads(record_file(s).read_text())
+    except (OSError, ValueError):
+        return True
+    return not isinstance(rec, dict) or rec.get("id") != w.get("id") or rec.get("version") != version()
+
+
 def wake_worker(claude, s, line, start_brief):
     """ONE step for the surface's one worker: type a line into it if it runs, else start it with the brief.
     Returns (action, detail): held, sent, unreached (detail = worker id), started (worker id), or error (text).
@@ -348,15 +371,24 @@ def wake_worker(claude, s, line, start_brief):
     Another agent than claude: see wake_other; it adds the action "running" (no second copy)."""
     if agent_id(s) != "claude":
         return wake_other(s, start_brief)
-    w = find_worker(claude, s["worker"])
+    w, replaced = find_worker(claude, s["worker"]), False
     if w:
         if worker_waits(w):
             return "held", w["id"]
-        return ("sent" if attach_send(claude, w["id"], line) else "unreached"), w["id"]
+        # A worker keeps the kit tools it started with, so after a kit update it cannot see new tools (for example
+        # the thread). Replace it only when its turn has ended ("blocked" and not waiting); a busy one gets the line.
+        if not stale(s, w) or w.get("state") != "blocked":
+            return ("sent" if attach_send(claude, w["id"], line) else "unreached"), w["id"]
+        run_claude(claude, ["stop", w["id"]], s["project"])
+        replaced = True
     r = run_claude(claude, ["--bg", "-n", s["worker"], start_brief], s["project"])
     m = re.search(r"claude attach ([0-9a-f]{8})", r.stdout)
     if r.returncode == 0 and m:
-        return "started", m.group(1)
+        try:
+            write_record(s, m.group(1))
+        except OSError:
+            pass  # without the record the next ring replaces this worker once; that is safe
+        return ("replaced" if replaced else "started"), m.group(1)
     return "error", f"start failed, exit {r.returncode}: {(r.stderr or r.stdout).strip()[:200]}"
 
 
@@ -427,6 +459,8 @@ if a[:2] == ["agents", "--json"]:
 elif a[:1] == ["--bg"]:
     st.write_text(json.dumps([{"id": "abcd1234", "name": a[2], "state": "working"}]))
     print("Started in the background. claude attach abcd1234")
+elif a[:1] == ["stop"]:
+    st.write_text("[]")
 elif a[:1] == ["attach"]:
     print("attached to " + a[1], flush=True)
     while True:
@@ -532,6 +566,27 @@ def selftest(broken=None):
         post({"surface": "Test TV", "count": 3})
         checks.append(("a worker that ended its turn (blocked, end_turn) gets the ring typed in",
                        until(lambda: "3 new notes are waiting on Test TV" in received(), 20)))
+    if broken != "idle":
+        rec = tmp / ".kit" / "worker-kit.json"
+        checks.append(("a started worker is recorded with the kit version", json.loads(rec.read_text()) == {"id": "abcd1234", "version": version()}))
+        rec.write_text(json.dumps({"id": "abcd1234", "version": "0.0.1"}))
+        (tmp / "agents.json").write_text(json.dumps([{**idle_w, "name": "Test TV change"}]))
+        starts = len(calls("--bg"))
+        time.sleep(window + 0.5)
+        post({"surface": "Test TV", "count": 1})
+        checks.append(("an idle worker from an older kit is stopped and a fresh one starts",
+                       until(lambda: len(calls("--bg")) == starts + 1 and json.loads(rec.read_text())["version"] == version(), 20)
+                       and calls("stop") == [["stop", "abcd1234"]]))
+        checks.append(("the wake line names thread replies and collect_notes", "replies in a note's thread" in received()))
+        rec.write_text(json.dumps({"id": "abcd1234", "version": "0.0.1"}))
+        (tmp / "agents.json").write_text(json.dumps([{"id": "abcd1234", "name": "Test TV change", "state": "working"}]))
+        starts, stops, lines = len(calls("--bg")), len(calls("stop")), received().count("replies in a note's thread")
+        time.sleep(window + 0.5)
+        post({"surface": "Test TV", "count": 1})
+        got = until(lambda: received().count("replies in a note's thread") > lines or len(calls("stop")) > stops, 20)
+        checks.append(("a busy worker from an older kit is never stopped: it gets the line",
+                       got and received().count("replies in a note's thread") > lines
+                       and len(calls("--bg")) == starts and len(calls("stop")) == stops))
     (tmp / "agents.json").write_text(json.dumps([{"id": "abcd1234", "sessionId": "s-ask", "name": "Test TV change", "state": "blocked"}]))
     time.sleep(window + 0.5)
     sent_before = received()

@@ -389,8 +389,10 @@ while afl.S["ring"]["state"] == "sending" and time.time() - t0 < 5:
 afl.tick(0)
 check("the reply rang the doorbell with a count and no text",
       len(rings) == 1 and json.loads(rings[0][2]) == {"surface": "Blender", "count": 1} and b"blue" not in rings[0][2], rings)
-check("the person reply reaches the worker through answers, once, as kind reply",
-      [(x["kind"], x["note_id"], x["text"]) for x in ad3.answers()["answers"]] == [("reply", tn, "Make it blue.")] and ad3.answers()["answers"] == [])
+got_c = ad3.collect()
+check("the person reply reaches the worker through collect_notes (the wake says collect), as kind reply",
+      [(x["kind"], x["note_id"], x["text"]) for x in got_c.get("replies", [])] == [("reply", tn, "Make it blue.")], got_c)
+check("a reply is handed over once in total: answers does not repeat it", ad3.answers()["answers"] == [] and "replies" not in ad3.collect())
 big = "x" * 1001
 bad_ok = afl.reply_to(tn, big)
 check("a reply over 1,000 characters is refused with ✖ and nothing is written", not bad_ok and afl.S["msg"].startswith("✖") and len(json.loads(tf.read_text())["messages"]) == 4, afl.S["msg"])

@@ -130,6 +130,9 @@ class Website(Adapter):
         if new:
             write_atomic(self.kit / "collected.json", json.dumps({"ids": sorted(seen | {n["id"] for n in new}), "updated": now_iso()}))
         out = {"notes": new, "delivery": "pull: .kit/notes.json, written by the review page; each note is returned once"}
+        replies = self.replies()  # the person's thread replies, once each (shared with answers)
+        if replies:
+            out["replies"] = replies
         if rejected:
             out["rejected"] = rejected
         return out

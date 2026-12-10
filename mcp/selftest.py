@@ -478,7 +478,7 @@ def run(patch=None):
         check("the server instructions tell the worker to read intent.md first",
               lambda: "Read intent.md first" in init["result"]["instructions"])
         check("the server instructions tell the worker to talk back with reply and read the person's replies in answers",
-              lambda: "Talk back: call reply" in init["result"]["instructions"] and "replies in answers" in init["result"]["instructions"])
+              lambda: "Talk back: call reply" in init["result"]["instructions"] and "give the person's replies" in init["result"]["instructions"])
 
         w1, bad = c.call("wake", {"surface": "test-tv", "message": "2 new notes are waiting on Test TV."})
 
