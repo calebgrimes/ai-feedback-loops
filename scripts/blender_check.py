@@ -169,7 +169,8 @@ got = ad.collect()
 check("the adapter's collect returns the note with its object parts",
       len(got["notes"]) == 1 and got["notes"][0]["id"] == n["id"] and len(got["notes"][0]["parts"]) == 2 and not got.get("rejected"), got)
 check("collect returns each note once", ad.collect()["notes"] == [])
-(proj / "changes.md").write_text(f"# Scene\n\n## Rows\n| # | Request | Status | Where |\n|---|---|---|---|\n| {n['id']} | {n['text']} | WORKING | |\n")
+check("the first send makes changes.md with an empty Rows table", (proj / "changes.md").is_file() and "## Rows" in (proj / "changes.md").read_text())
+(proj / "changes.md").write_text((proj / "changes.md").read_text() + f"| {n['id']} | {n['text']} | WORKING | |\n")  # the worker adds the row
 afl.tick(0)
 afl.refresh()
 check("a WORKING row is not DONE", afl.object_state(cube) == "◐ SENT")

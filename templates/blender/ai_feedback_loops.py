@@ -233,6 +233,18 @@ def add_note(text, objs, region=None, rv3d=None):
     return True
 
 
+LEDGER_SEED = """# Blender change ledger
+
+One row for each note from the Blender add-on. The worker adds the row when it collects the note,
+with the note id in the # column, and calls the mark_done tool when the change is made.
+The add-on shows "✔ DONE" on the objects of each row whose Status starts with DONE.
+
+## Rows
+| # | Request | Status | Where |
+|---|---|---|---|
+"""
+
+
 def send_now():
     """Write the queued notes to notes.json whole (status waiting, wait ended), then ring the doorbell."""
     if project() is None:
@@ -251,6 +263,12 @@ def send_now():
                                    ensure_ascii=False, indent=1))
     except OSError as e:
         return refuse(f"Not sent: {e}. The notes are kept")
+    led = project() / "changes.md"
+    if not led.exists():  # mark_done needs this ledger; without it the worker must invent one
+        try:
+            write_atomic(led, LEDGER_SEED)
+        except OSError:
+            pass  # the notes are sent; the worker can still make the ledger
     n = len(S["queue"])
     S["queue"], S["wait_left"] = [], None
     try:
