@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.0 (2026-12-10)
+The owner's decision: the minimized loop sends to Claude from our own comment box, not from Anthropic's.
+- **Direct send.** With the full grant `{"comments": {}}` the block calls `sendToClaude` (one call per batch, never one per note). Send in the box is the viewer's click and sends at once (`anchorFor` is the first call in the handler). The timer never sends: a note left waiting shows "◐ Ready: click Send" and a click on the chip (or Send now in Requests) sends it. One comment per send: a short header and each note numbered with its part and group, anchored on the first note's part, split only if over 4 KiB. Later notes in the same visit go to the same thread (`threadId`). Claude replies in the thread.
+- **Fallbacks.** `writers_only` or `off`: a plain `create()` comment and "◐ Posted as a comment; only editors can send to Claude". `no_session`: "◐ No Claude session is open to receive it", with Post as comment and Copy. `composer_only` (or an old page): `openComposer` as before. No capability: Copy.
+- **Status, shape and word.** "◐ Sending", "✔ Sent to Claude", "✖ Not sent: <reason>". A failed send keeps every note. `consent_required` makes exactly one call and never loops; `claude_unavailable` posts nothing and keeps the notes.
+- **Block marker is now v2**, so the hook asks for an upgrade of pages that carry v1.
+- **Hook, skill, README** now tell Claude to declare `{"comments": {}}` and not `composer_only`. A note over 3,500 bytes is refused when added (the 4 KiB limit).
+- **Tests.** `scripts/embed_clicks.mjs`: a fake full comments namespace; 7 new checks, 8 new breaks.
+- **Not checked.** Only a live claude.ai run can prove: that consent is asked at the first send, that a click on the chip counts as a "recent gesture" after the awaited `canSendToClaude` and `anchorFor`, that `canSendToClaude` answers as the types say, and that Claude replies in the thread. The fake follows the type definitions only. The app template (`templates/index.html`) still uses `composer_only`.
+
 ## 0.19.0 (2026-12-10)
 The owner's decision: every artifact Claude builds gets the feedback loop, as a minimized version. (The repo was already at 0.18.0 when this work began, so this release is 0.19.0.)
 - **A minimized block for any page.** `templates/embed/feedback-embed.html`: one style, markup, and one script, all under `#aflKit`, with a marker comment `<!-- ai-feedback-loops:embed v1 -->` at the start and the end. It shows ONE small, quiet circle (the agent mark) in the corner. One click opens the 0.17 bar: Point and comment (click, Shift-click group, drag frame, with the comment box and waiting notes), a notes chip, Requests, Settings (Light, Dark, Auto, AI agent), and Collapse. It remembers open or collapsed for each page. Every state has a shape and a word, the accent is blue, and the agent color shows only on its mark.

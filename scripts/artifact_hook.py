@@ -15,7 +15,7 @@ import embed_feedback as ef
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = {"publish_files", "publish_version", "edit_version"}
 OFF_HOW = 'To skip a page on purpose, put <meta name="ai-feedback-loops" content="off"> in its <head>.'
-CAPS = 'If the artifact has no comments capability, declare it as the feedback-controls skill says: {"comments": {"composer_only": true}} (keep desktop if it has it).'
+CAPS = 'If the artifact has no comments capability, declare it as the feedback-controls skill says: {"comments": {}}, the full grant, so notes can go to Claude directly with sendToClaude (keep desktop if it has it; do not use composer_only).'
 
 
 def tool_kind(name):
@@ -105,7 +105,7 @@ def rows():
     pv = lambda c: {"tool_name": "mcp__claude-artifacts__publish_version", "tool_input": {"content": c}, "tool_response": {}}
     r = decide(pf(f("a.html", page)))
     row("publish_files, page without the loop: Claude is told to run embed_feedback.py on that path", r and "embed_feedback.py" in r and os.path.join(d, "a.html") in r and "publish_files" in r)
-    row("the message names the comments capability and the opt-out line", r and "composer_only" in r and 'content="off"' in r)
+    row("the message names the comments capability and the opt-out line", r and '{"comments": {}}' in r and "composer_only" not in r.replace("do not use composer_only", "") and 'content="off"' in r)
     row("publish_files, page with the current loop: silent", decide(pf(f("b.html", cur))) is None)
     row("publish_files, page that opted out: silent", decide(pf(f("c.html", off))) is None)
     r = decide(pf(f("d.html", old)))

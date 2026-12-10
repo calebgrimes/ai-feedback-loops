@@ -30,6 +30,10 @@ table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:4px 8px;text-
 </body></html>`;
 const FULL = '<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>';
 const COMMENTS = `<script>window.claude = { use: async (n) => { if (n === "comments") return { openComposer: async (o) => { window.__comp = { tag: o.element && o.element.id, text: o.text }; } }; throw new Error("no " + n); } };</script>`;
+// The full comments grant: a fake with every verb. window.__cc.mode is what canSendToClaude answers, __cc.err is a code that sendToClaude and create reject with, __cc.calls logs each call.
+const FULLC = `<script>window.__cc = { mode: "available", err: "", calls: [], order: [] }; window.claude = { use: async (n) => { if (n !== "comments") throw new Error("no " + n); const rej = () => { if (__cc.err) throw { code: __cc.err, message: "fake " + __cc.err }; };
+  return { openComposer: async (o) => { window.__comp = { tag: o.element && o.element.id, text: o.text }; }, anchorFor: async (el) => (__cc.order.push("anchor"), { path: "#" + el.id, x: 1, y: 2 }), canSendToClaude: async () => (__cc.order.push("can"), __cc.mode),
+    sendToClaude: async (a) => { __cc.calls.push(["send", a]); rej(); return { threadId: "T1", commentId: "c" + __cc.calls.length }; }, create: async (a) => { __cc.calls.push(["create", a]); rej(); return { threadId: "T2", commentId: "c" + __cc.calls.length }; } }; } };</script>`;
 const withEmbed = (html, brk) => {
   const f = join(t, "build.html"); writeFileSync(f, html);
   execFileSync("python3", [join(here, "embed_feedback.py"), f], { stdio: "ignore" });
@@ -65,7 +69,7 @@ const N = {
   notDone: "a DONE row with another id does not mark the note done",
   done: "a DONE row with the note's id shows ✔ DONE in Requests",
   fail: "a failed start shows ✖ Not sent with the reason, and the note stays",
-  comp: "on the comments route Send opens the comment composer on the pointed element with the note text",
+  comp: "on the composer-only grant Send opens the comment composer on the pointed element with the note text",
   compList: "Requests lists the note as ◐ in the comment box",
   shift: "Shift-click on two parts, then a click, makes a group of 3 with one comment box",
   dragOut: "a drag frame over two parts picks both, with eight handles on each, and opens the box",
@@ -73,6 +77,14 @@ const N = {
   agent: "choosing an agent changes the mark and the agent color, which shows only on the mark",
   menu: "each agent mark in the menu shows its own color, not the chosen agent's",
   front: "the comment box sits above the outlines of the picked part",
+  boxSend: "on the full comments route Send in the box makes ONE sendToClaude call at once, with no chip click, and anchorFor is called before canSendToClaude",
+  ready: "on the full comments route a note left waiting (after a failed send and a reload) shows ◐ Ready: click Send and NO call: the timer never sends",
+  batch: "Send in the box for a second note makes ONE sendToClaude call with the waiting note too, both numbered with its part, anchored on the first part, and the chip shows ✔ Sent to Claude",
+  reply: "a later note in the same visit goes as sendToClaude with the same threadId and no anchor",
+  writers: "writers_only: the notes go with create() and the status says Posted as a comment; only editors can send to Claude",
+  noSess: "no_session: no call, the status says ◐ No Claude session is open to receive it, and Post as comment and Copy are offered",
+  claudeDown: "claude_unavailable: the notes stay waiting, the status says ✖ Not sent with the reason, and the chip says ✖ Not sent",
+  consent: "consent_required: exactly one call, the notes stay, ✖ Not sent says the page was not allowed to comment",
   go: "Cancel closes the comment box and drops the pins",
 };
 const SNAP = `(() => { const P = ["display","position","fontFamily","fontSize","fontWeight","lineHeight","color","backgroundColor","marginTop","marginLeft","paddingTop","paddingLeft","borderTopWidth","boxSizing","width","height","cursor","outlineStyle"], o = {}; for (const s of ["body","#title","#lead","#second","#tbl","#tbl td","#hostBtn","#lnk"]) { const e = document.querySelector(s), c = getComputedStyle(e), r = e.getBoundingClientRect(); o[s] = P.map((k) => c[k]).concat([r.x, r.y, r.width, r.height]).join("|"); } o.doc = [document.documentElement.scrollWidth, document.documentElement.scrollHeight].join("x"); return "SNAP " + JSON.stringify(o); })()`;
@@ -132,7 +144,7 @@ const RUNS = [
   },
   // 3: the comments route
   (brk) => desk(write(withEmbed(PAGE(COMMENTS), brk)), ["click=#aflFab", "click=#aflPoint", "click=#second", "type=#aflText::Please add a chart here", "click=#aflGo", "wait=400",
-    check(N.comp, `__afl.route() === "comments" && __comp && __comp.tag === "second" && __comp.text === "Please add a chart here" && !window.__bg && document.getElementById("aflSay").textContent.includes("comment box opened")`),
+    check(N.comp, `__afl.route() === "composer" && __comp && __comp.tag === "second" && __comp.text === "Please add a chart here" && !window.__bg && document.getElementById("aflSay").textContent.includes("comment box opened")`),
     "click=#aflReq",
     check(N.compList, `document.getElementById("aflList").textContent.includes("◐ in the comment box") && document.getElementById("aflList").textContent.includes("Please add a chart here")`),
   ]),
@@ -150,6 +162,36 @@ const RUNS = [
     check(N.agent, `(() => { const k = document.getElementById("aflKit"), c = (e) => getComputedStyle(e).getPropertyValue("--ag").trim(); return k.dataset.agent === "gemini" && c(k) === "#4285F4" && document.querySelector("#aflPoint .mk path.f").getAttribute("d").startsWith("M11.04") && getComputedStyle(document.getElementById("aflReq")).color !== "rgb(66, 133, 244)"; })()`),
     check(N.menu, `(() => { const c = (a) => getComputedStyle(document.querySelector("#aflKit .seg [data-ag=" + a + "]")).getPropertyValue("--ag").trim(); return c("claude") === "#D97757" && c("codex") === "#E8ECF0" && c("gemini") === "#4285F4" && c("other") === "#E8ECF0"; })()`),
   ]),
+  // 6-10: the full comments route (sendToClaude). The box's Send is the gesture and sends at once; the chip is only for notes left waiting.
+  (brk) => desk(write(withEmbed(PAGE(FULLC), brk)), ["click=#aflFab", "click=#aflPoint", "click=#lead", "type=#aflText::Shorten this", "click=#aflGo", "wait=500",
+    check(N.boxSend, `(() => { const c = __cc.calls; return c.length === 1 && c[0][0] === "send" && c[0][1].anchor.path === "#lead" && c[0][1].text.includes("Shorten this") && __cc.order[0] === "anchor" && __afl.queue().length === 0 && document.getElementById("aflChip").textContent.includes("Sent to Claude"); })()`),
+  ]),
+  (brk) => {
+    const calls = "__cc.calls", chip = `document.getElementById("aflChip").textContent`;
+    const note = (id, w) => ["click=#aflPoint", "click=#" + id, "type=#aflText::" + w, "click=#aflGo", "wait=500"];
+    return desk(write(withEmbed(PAGE(FULLC, "<script>window.__afl_wait = 600;</script>"), brk)), [`eval=(__cc.err = "claude_unavailable", "ok")`, "click=#aflFab", ...note("lead", "Shorten this"),
+      "reload", "wait=1400",
+      check(N.ready, `__afl.route() === "comments" && ${calls}.length === 0 && ${chip}.includes("Ready: click Send") && __afl.queue().length === 1`),
+      ...note("second", "Add a chart"),
+      check(N.batch, `(() => { const c = ${calls}, t = c[0] && c[0][1].text; return c.length === 1 && c[0][0] === "send" && c[0][1].anchor.path === "#lead" && t.includes("\\n1. ") && t.includes(": Shorten this") && t.includes("\\n2. ") && t.includes(": Add a chart") && t.indexOf("Shorten") < t.indexOf("Add a chart") && ${chip}.includes("Sent to Claude") && ["rgb(0, 114, 178)", "rgb(86, 180, 233)"].includes(getComputedStyle(document.querySelector("#aflChip b")).color) && __afl.queue().length === 0; })()`),
+      ...note("title", "Bigger title"),
+      check(N.reply, `(() => { const c = ${calls}; return c.length === 2 && c[1][0] === "send" && c[1][1].threadId === "T1" && !c[1][1].anchor && c[1][1].text.includes("Bigger title"); })()`),
+    ]);
+  },
+  ...[
+    ["writers_only", "", N.writers],
+    ["no_session", "", N.noSess],
+    ["available", "claude_unavailable", N.claudeDown],
+    ["available", "consent_required", N.consent],
+  ].map(([mode, err]) => (brk) => {
+    const calls = "__cc.calls", chip = `document.getElementById("aflChip").textContent`, list = `document.getElementById("aflList").textContent`;
+    const pre = [`eval=(__cc.mode = "${mode}", __cc.err = "${err}", "ok")`, "click=#aflFab", "click=#aflPoint", "click=#lead", "type=#aflText::Shorten this", "click=#aflGo", "wait=700"];
+    const run = (c) => desk(write(withEmbed(PAGE(FULLC), brk)), [...pre, c]);
+    if (mode === "writers_only") return run(check(N.writers, `${calls}.length === 1 && ${calls}[0][0] === "create" && ${calls}[0][1].text.includes("Shorten this") && document.getElementById("aflSay").textContent === "◐ Posted as a comment; only editors can send to Claude" && __afl.queue().length === 0`));
+    if (mode === "no_session") return run(check(N.noSess, `${calls}.length === 0 && document.getElementById("aflErr").textContent.startsWith("◐ No Claude session is open to receive it") && !document.getElementById("aflPost").hidden && !document.getElementById("aflCopyAll").hidden && __afl.queue().length === 1`));
+    if (err === "claude_unavailable") return run(check(N.claudeDown, `${calls}.length === 1 && __afl.queue().length === 1 && document.getElementById("aflErr").textContent.startsWith("✖ Not sent: Claude could not be reached") && ${chip}.includes("Not sent") && !${list}.includes("✔ Sent")`));
+    return run(check(N.consent, `${calls}.length === 1 && __afl.queue().length === 1 && document.getElementById("aflErr").textContent.startsWith("✖ Not sent: you have not allowed")`));
+  }),
 ];
 
 // Each break damages one place in the block; the check on the right must then fail. [old, new, check name, runs to repeat]
@@ -182,6 +224,17 @@ const BREAKS = [
   ['#aflKit .seg [data-ag="claude"]{--ag:#D97757}', '', N.menu, [5]],
   ['save("theme", b.dataset.th); paintLook();', "paintLook();", N.dark, [5]],
   ['agent = b.dataset.ag; save("agent", agent); paintLook();', "", N.agent, [5]],
+  ['{ due = 0; ready = true; }', '{ due = 0; sendComments(false); }', N.ready, [7]],
+  ["sendComments(false, ap); return; // this click", 'say("◐ Note waits."); return; // this click', N.boxSend, [6]],
+  ["const ap = route === \"comments\" ? anchorNow(popTarget) : null;", "const ap = null;", N.boxSend + " (anchor)", [6]],
+  ['#aflKit .chip[data-st="good"] b{color:var(--accent)}', '', N.batch, [7]],
+  ["const bs = batches(q), first = bs[0];\n    for (const b of bs) {", "const bs = q.map((x) => ({ items: [x], text: x.text })), first = bs[0];\n    for (const b of bs) {", N.batch, [7]],
+  ["if (threadId && send) r =", "if (false) r =", N.reply, [7]],
+  ['const send = how === "available";', "const send = true;", N.writers, [8]],
+  ['if (how === "no_session") {', "if (false) {", N.noSess, [9]],
+  ['held = true; if (e && e.code === "not_found") threadId = "";', 'held = true; queue = []; if (e && e.code === "not_found") threadId = "";', N.claudeDown, [10]],
+  ['held = true; if (e && e.code === "not_found") threadId = "";', 'if (!window.__r) { window.__r = 1; return sendComments(false); } held = true; if (e && e.code === "not_found") threadId = "";', N.consent, [11]],
+  ['flash = { word: send ? "✔ Sent to Claude" : "✔ Posted as a comment", until: Date.now() + 8000 };', "", N.batch + " (chip)", [7]],
 ];
 const failsOf = (lines) => lines.filter((l) => l.startsWith("✖")).map((l) => l.replace(/^✖ (FAIL )?/, ""));
 const SHOTS = process.env.SHOTS;
@@ -189,7 +242,7 @@ let code = 0;
 try {
   if (BREAK) {
     for (const b of BREAKS.filter((x) => !process.env.BREAK_ONLY || new RegExp(process.env.BREAK_ONLY).test(x[2]))) { // BREAK_ONLY (a regex on the check name) runs a part of the breaks
-      const want = b[2].replace(/ \((the folder|the id|handles)\)$/, "");
+      const want = b[2].replace(/ \((the folder|the id|handles|chip|anchor)\)$/, "");
       const lines = b[3].flatMap((i) => RUNS[i](b)); if (process.env.SHOW) console.log(lines.join("\n"));
       const fails = lines.filter((l) => l.startsWith("✖ FAIL ")).map((l) => l.slice(7));
       const ok = fails.some((f) => f.startsWith(want));
@@ -207,6 +260,9 @@ try {
       mkdirSync(SHOTS, { recursive: true });
       const f = write(withEmbed(PAGE()));
       for (const size of ["833x573", "390x800"]) desk(f, [`shot=${join(SHOTS, "collapsed-" + size + ".png")}`, "click=#aflFab", `shot=${join(SHOTS, "expanded-" + size + ".png")}`, "click=#aflPoint", "click=#lead", "type=#aflText::Make this sentence shorter", `shot=${join(SHOTS, "comment-" + size + ".png")}`], size).forEach((l) => console.log(l));
+      const fc = write(withEmbed(PAGE(FULLC))), note = ["click=#aflFab", "click=#aflPoint", "click=#lead", "type=#aflText::Make this sentence shorter"]; // direct-send shots, 833x573
+      desk(fc, [...note, `shot=${join(SHOTS, "direct-box.png")}`, "click=#aflGo", "wait=600", `shot=${join(SHOTS, "direct-sent.png")}`]).forEach((l) => console.log(l));
+      desk(fc, [`eval=(__cc.err = "claude_unavailable", "ok")`, ...note, "click=#aflGo", "wait=600", `shot=${join(SHOTS, "direct-error.png")}`]).forEach((l) => console.log(l));
       for (const size of ["833x573", "390x800"]) desk(f, ["click=#aflFab", "click=#aflSet", "clicktext=Dark", `shot=${join(SHOTS, "settings-dark-" + size + ".png")}`], size).forEach((l) => console.log(l));
     }
   }
