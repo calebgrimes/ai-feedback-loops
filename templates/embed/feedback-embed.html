@@ -1,4 +1,4 @@
-<!-- ai-feedback-loops:embed v1 -->
+<!-- ai-feedback-loops:embed v2 -->
 <style id="aflKitStyle">
 /* ai-feedback-loops embed: every rule starts with #aflKit, so the page's own styles are never touched. */
 #aflKit{--ink:#1F2A30;--muted:#55626A;--surf:#fff;--on:#fff;--accent:#0072B2;--bad:#B84F00;--wait:#B25000;--ir:31 42 48;--hair:rgb(var(--ir)/.14);--field:#F6F9FF;--shp:0 6px 20px #1018282e;--ag:#D97757;
@@ -85,7 +85,7 @@
   </div>
   <div id="aflReqPop" class="pop" role="dialog" aria-label="Requests" hidden>
     <h4>Requests</h4><ul id="aflList"></ul><p id="aflErr" class="err" hidden></p>
-    <div class="row"><button id="aflNow" class="link" type="button" hidden>Send now</button><button id="aflClr" class="link" type="button">Clear finished</button></div>
+    <div class="row"><button id="aflNow" class="link" type="button" hidden>Send now</button><button id="aflPost" class="link" type="button" hidden>Post as comment</button><button id="aflCopyAll" class="link" type="button" hidden>Copy</button><button id="aflClr" class="link" type="button">Clear finished</button></div>
   </div>
   <div id="aflSetPop" class="pop" role="dialog" aria-label="Settings" hidden>
     <h4>Settings</h4>
@@ -155,7 +155,7 @@ const POPS = [["aflReqPop", "aflReq"], ["aflSetPop", "aflSet"]];
 function popToggle(id, on) { for (const [p, b] of POPS) { const open = p === id && on; $(p).hidden = !open; $(b).setAttribute("aria-expanded", String(open)); } }
 const closePops = () => popToggle("", false);
 $("aflReq").onclick = () => { if (!$("aflReqPop").hidden) closePops(); else { renderList(); popToggle("aflReqPop", true); } };
-$("aflChip").onclick = $("aflReq").onclick;
+$("aflChip").onclick = () => { if (route === "comments" && queue.length && !sending && (ready || held)) { held = false; sendAll(); } else $("aflReq").onclick(); };
 $("aflSet").onclick = () => popToggle("aflSetPop", $("aflSetPop").hidden);
 
 // ---- naming a part ----
@@ -271,16 +271,16 @@ const SURFACE = (document.title || "page").toLowerCase().replace(/[^a-z0-9]+/g, 
 const TITLE = (document.title || "This page").replace(/\s+/g, " ").trim().slice(0, 60) || "This page";
 let queue = load("queue", []), sent = load("sent", []);
 queue = Array.isArray(queue) ? queue.filter((x) => x && typeof x.text === "string") : []; sent = Array.isArray(sent) ? sent.filter((x) => x && typeof x.text === "string") : [];
-let due = 0, sending = false, held = false;
+let due = 0, sending = false, held = false, ready = false, flash = null, threadId = ""; // ready: the wait is over on the comments route, a click must send
 const API = (window.__afl = { sendWait: 15000 });
 const persist = () => { save("queue", queue); save("sent", sent); notesDirty(); };
-const arm = () => { due = queue.length ? Date.now() + API.sendWait : 0; };
+const arm = () => { due = queue.length ? Date.now() + API.sendWait : 0; ready = false; };
 function addNote(text, t) {
-  if (text.length > 4000) throw new Error("the text is over 4,000 characters. Shorten it.");
+  if (new TextEncoder().encode(text).length > 3500) throw new Error("the text is over 3,500 bytes. Shorten it.");
   const x = { uid: crypto.randomUUID ? crypto.randomUUID() : "n" + Date.now() + Math.random().toString(16).slice(2), text, where: t.what, sels: t.sels, parts: t.parts, at: new Date().toISOString() };
   queue.push(x); held = false; arm(); persist(); return x;
 }
-const stateOf = (x) => (x.done ? ["✔ DONE", "good"] : x.via ? ["◐ in the comment box", ""] : sent.includes(x) ? ["◐ sent", ""] : held ? ["✖ not sent", "bad"] : ["◐ waiting", ""]);
+const stateOf = (x) => (x.done ? ["✔ DONE", "good"] : x.via === "claude" ? ["✔ Sent to Claude", "good"] : x.via === "posted" ? ["✔ Posted as a comment", "good"] : x.via ? ["◐ in the comment box", ""] : sent.includes(x) ? ["◐ sent", ""] : held ? ["✖ not sent", "bad"] : ["◐ waiting", ""]);
 function renderList() {
   const all = [...sent, ...queue];
   $("aflList").replaceChildren(...(all.length ? all.map((x) => {
@@ -289,7 +289,7 @@ function renderList() {
     rm.onclick = () => { queue = queue.filter((q) => q !== x); sent = sent.filter((q) => q !== x); persist(); renderList(); drawPins(); paintChip(); };
     li.append(tx, rm); return li;
   }) : [el("li", null, "No requests yet. Use Point and comment.")]));
-  $("aflNow").hidden = !queue.length;
+  $("aflNow").hidden = !queue.length; $("aflPost").hidden = $("aflCopyAll").hidden = !(queue.length && held && route === "comments");
 }
 const humanFromWhere = (w) => String(w).split(" + ").map((p) => (p.match(/"([^"]+)"/) || [])[1] || p.replace(/^<(\w+).*$/, "$1")).join(", ").slice(0, 80);
 $("aflClr").onclick = () => { const n = sent.filter((x) => x.done || x.via).length; sent = sent.filter((x) => !(x.done || x.via)); persist(); renderList(); drawPins(); paintChip(); say(n ? `✔ Cleared ${n} finished request${n === 1 ? "" : "s"}.` : "Nothing finished to clear."); };
@@ -297,10 +297,12 @@ $("aflNow").onclick = () => { held = false; sendAll(); };
 function paintChip() {
   const n = queue.length, c = $("aflChip"), fab = $("aflFab").querySelector(".n"), waits = pointing || !$("aflReqPop").hidden || !$("aflBox").hidden;
   const secs = Math.max(0, Math.ceil((due - Date.now()) / 1000));
-  c.hidden = !n; fab.hidden = !n; fab.textContent = String(n);
-  if (!n) return;
-  const word = sending ? "◐ Sending" : held ? "✖ Not sent" : waits || !due ? "⏸ Waiting" : `◐ Sends in ${secs} s`;
-  c.title = c.ariaLabel = `${word}: ${n} note${n === 1 ? "" : "s"}`; c.replaceChildren(el("b", null, word[0]), ` ${n}${sending || held || waits || !due ? "" : " · " + secs + " s"}`);
+  if (flash && Date.now() > flash.until) flash = null;
+  c.hidden = !n && !flash; fab.hidden = !n; fab.textContent = String(n);
+  if (!n && !flash) return;
+  if (!n) { c.title = c.ariaLabel = flash.word; c.replaceChildren(el("b", null, flash.word[0]), " " + flash.word.slice(2)); return; }
+  const word = sending ? "◐ Sending" : held ? "✖ Not sent" : ready ? "◐ Ready: click Send" : waits || !due ? "⏸ Waiting" : `◐ Sends in ${secs} s`;
+  c.title = c.ariaLabel = `${word}: ${n} note${n === 1 ? "" : "s"}`; c.replaceChildren(el("b", null, word[0]), ready || held ? " " + word.slice(2) + ` · ${n}` : ` ${n}${sending || held || ready || waits || !due ? "" : " · " + secs + " s"}`);
 }
 function drawPins() {
   for (const n of ROOT.querySelectorAll(".np")) n.remove();
@@ -317,6 +319,7 @@ addEventListener("resize", follow); addEventListener("scroll", follow, true);
 setInterval(() => {
   if (due && !sending && (pointing || !$("aflReqPop").hidden || !$("aflBox").hidden)) due = Date.now() + API.sendWait; // the wait starts again when the person stops
   if (due && !sending && route === "desktop" && Date.now() >= due) sendAll();
+  if (due && !sending && route === "comments" && Date.now() >= due) { due = 0; ready = true; } // never sent by the timer: the platform wants the viewer's own click
   paintChip();
 }, 250);
 
@@ -331,7 +334,7 @@ async function detect() {
   } else D = null;
   if (D) { try { HOME = await D.os.homedir(); } catch { HOME = "~"; } DIR = (document.querySelector('meta[name="ai-feedback-loops-dir"]')?.content || "~/ai-feedback-loops/" + SURFACE).replace(/^~(?=\/|$)/, HOME); return (route = "desktop"); }
   try { C = window.claude?.use ? await window.claude.use("comments") : null; } catch { C = null; }
-  return (route = C && typeof C.openComposer === "function" ? "comments" : "none");
+  return (route = C && typeof C.sendToClaude === "function" && typeof C.canSendToClaude === "function" ? "comments" : C && typeof C.openComposer === "function" ? "composer" : "none");
 }
 API.detect = detect; API.route = () => route; API.queue = () => queue; API.sent = () => sent; API.dir = () => DIR;
 function run(file, args = [], cwd = "~/") {
@@ -410,7 +413,49 @@ const ledgerDone = async () => { // ids of rows that say DONE in DIR/changes.md
   for (const l of md.split("\n")) { const c = l.split("|").map((s) => s.trim()); if (c.length > 3 && /^DONE/i.test(c[3] || "") && c[1]) ids.push(c[1]); }
   return ids;
 };
+const clean = (t) => t.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
+const partName = (x) => humanFromWhere(x.where || "the page") + ((x.sels || []).length > 1 ? ` (group of ${x.sels.length})` : "");
+function batches(q) { // as few texts as fit in 4 KiB; each has a short header and numbered notes
+  const out = [], enc = (s) => new TextEncoder().encode(s).length; let cur = [], n = 0;
+  const text = (items, start) => clean(`Feedback on "${TITLE}" (${items.length} note${items.length === 1 ? "" : "s"}):\n` + items.map((x, i) => `${start + i + 1}. ${partName(x)}: ${x.text}`).join("\n"));
+  for (const x of q) { if (cur.length && enc(text([...cur, x], n)) > 4000) { out.push({ items: cur, text: text(cur, n) }); n += cur.length; cur = []; } cur.push(x); }
+  if (cur.length) out.push({ items: cur, text: text(cur, n) });
+  return out;
+}
+const failWhy = (e) => { const c = e && e.code; return c === "consent_required" ? "you have not allowed this page to comment yet. Click Send to try again." : c === "rate_limited" ? "too many comments. Wait a minute, then click Send." : c === "claude_unavailable" ? "Claude could not be reached. Your notes are kept: click Send again, or Post as comment." : c === "forbidden" || c === "not_granted" || c === "capability_disabled" || c === "capability_removed" ? "this view cannot comment. Copy the notes instead." : c === "invalid" || c === "transform_error" ? "the comment was refused as written. Shorten the notes." : "the comment service did not answer. Click Send to try once more."; };
+async function sendComments(plain) { // the click is the gesture; ONE call per batch, never a loop
+  const q = queue.slice(); if (!q.length) return;
+  sending = true; due = 0; ready = false; paintChip();
+  let how = plain ? "off" : "";
+  try {
+    if (!plain) how = await C.canSendToClaude().catch(() => "off");
+    if (how === "no_session") { held = true; sending = false; $("aflErr").hidden = false; $("aflErr").textContent = "◐ No Claude session is open to receive it. Post as a comment, or Copy."; renderList(); popToggle("aflReqPop", true); return; }
+    const send = how === "available";
+    let posted = 0;
+    for (const b of batches(q)) {
+      let r;
+      if (threadId && send) r = await C.sendToClaude({ threadId, text: b.text });
+      else {
+        let el0 = null; try { el0 = document.querySelector(b.items[0].sels[0]); } catch {}
+        const anchor = await C.anchorFor(el0 && el0.isConnected ? el0 : document.body);
+        r = send ? await C.sendToClaude({ anchor, text: b.text }) : await C.create({ anchor, text: b.text });
+      }
+      if (r && r.threadId && send) threadId = r.threadId;
+      for (const x of b.items) { x.via = send ? "claude" : "posted"; sent.push(x); }
+      queue = queue.filter((x) => !b.items.includes(x)); posted += b.items.length; persist();
+    }
+    held = false; $("aflErr").hidden = true;
+    flash = { word: send ? "✔ Sent to Claude" : "✔ Posted as a comment", until: Date.now() + 8000 };
+    say(send ? `✔ Sent to Claude (${posted} note${posted === 1 ? "" : "s"}). Its reply appears in the comment thread.` : "◐ Posted as a comment; only editors can send to Claude");
+  } catch (e) {
+    held = true; if (e && e.code === "not_found") threadId = "";
+    $("aflErr").hidden = false; $("aflErr").textContent = "✖ Not sent: " + failWhy(e); say("✖ Not sent: " + failWhy(e), true); popToggle("aflReqPop", true);
+  } finally { sending = false; renderList(); drawPins(); paintChip(); }
+}
+$("aflPost").onclick = () => { held = false; sendComments(true); };
+$("aflCopyAll").onclick = async () => { const ok = await copyText(batches(queue).map((b) => b.text).join("\n\n")); $("aflErr").hidden = false; $("aflErr").textContent = ok ? "✔ Copied. Paste it to Claude." : "✖ Could not copy."; };
 async function sendAll() {
+  if (route === "comments") return sendComments(false);
   if (sending || !queue.length || route !== "desktop") return;
   sending = true; due = 0; paintChip();
   try {
@@ -433,6 +478,11 @@ $("aflGo").onclick = async () => {
   const r = await detect();
   if (r === "none") { $("aflBoxErr").hidden = false; $("aflBoxErr").textContent = "✖ Cannot send here. Copy the note and paste it to Claude."; $("aflCopy").hidden = false; return; } // the words stay in the box
   if (r === "comments") {
+    try { addNote(text, t); } catch (e) { $("aflBoxErr").hidden = false; $("aflBoxErr").textContent = "✖ Note not saved: " + e.message; return; }
+    $("aflBox").hidden = true; clearGroup(); setPointing(false); drawPins();
+    say(`◐ Note ${queue.length} waits. Click the chip to send it to Claude now, or add more notes first.`); return;
+  }
+  if (r === "composer") {
     const copied = await copyText(text); // the composer may not take a prefilled text: the words are on the clipboard too
     try { await C.openComposer({ element: t.els[0], text, prefill: text }); } catch (e) { $("aflBoxErr").hidden = false; $("aflBoxErr").textContent = "✖ Cannot send here: " + String(e.message || e); $("aflCopy").hidden = false; return; }
     const x = { uid: crypto.randomUUID ? crypto.randomUUID() : "n" + Date.now(), text, where: t.what, sels: t.sels, parts: t.parts, at: new Date().toISOString(), via: "comments" }; sent.push(x); persist();
@@ -446,4 +496,4 @@ paintLook(); if (load("open", false)) setOpen(true, true); else { $("aflFab").se
 if (queue.length || sent.length) detect().then(() => { if (queue.length) arm(); notesDirty(); });
 })();
 </script>
-<!-- ai-feedback-loops:embed v1 -->
+<!-- ai-feedback-loops:embed v2 -->
