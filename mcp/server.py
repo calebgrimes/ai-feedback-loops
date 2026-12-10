@@ -277,7 +277,7 @@ def handle(config, m):
                     "instructions": "The worker's half of the feedback loop. Call read_state first, then collect_notes. "
                                     "Ask the person only with ask, one question at a time. Report mark_done by note id. "
                                     "Call write_state last (30 lines or fewer). Talk back: call reply on a note when you start it, when you finish it "
-                                    "(say what changed), and when you are unsure. Read the person's replies in answers. Read each note's history: back and forth on one part "
+                                    "(say what changed), and when you are unsure. collect_notes and answers both give the person's replies (each once); answer them on the note. Read each note's history: back and forth on one part "
                                     "means add a control; \"more X\" twice means ask whether to research it, then save notes in .kit/library/. "
                                     "Read intent.md first; out-of-scope or big changes ask in the app before building."})
     elif method == "ping":

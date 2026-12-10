@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.1 (2026-12-10)
+The owner's report: a thread reply sent while the worker was finishing was never seen.
+- **Cause.** The worker had started on 0.22.0. A worker keeps the kit tools it started with, so it had no thread tools and could not read the reply. The doorbell also told it only "new notes", and replies came only through `answers`.
+- **The doorbell replaces an old worker.** It records which worker it started and on which kit version (`.kit/worker-kit.json`). If a ring finds a worker from another version whose turn has ended, it stops it and starts a fresh one with the brief. A busy worker is never stopped: it gets the line.
+- **Replies come with notes.** `collect_notes` now also gives the person's new thread replies (`replies`), once in total with `answers`. The wake line names thread replies.
+- **Checks.** Doorbell selftest: 4 new checks (record, replace, busy guard, wake line), each proven to fail on broken code. `blender_check`: replies through `collect_notes`, handed over once.
+
 ## 0.23.0 (2026-12-10)
 The owner's ask: "We need the talk back system".
 - **A thread on each note.** `<project>/.kit/threads/<note id>.json` holds `{note, messages: [{id, from: agent|person, text, at}]}`. Each message is 1 to 1,000 characters; a thread keeps 200 messages. Each writer re-reads the file right before it writes and adds only its own message (the small race that remains is noted in the code as a `shortcut:`).
