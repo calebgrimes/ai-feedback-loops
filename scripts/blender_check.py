@@ -181,6 +181,9 @@ for k in afl.S["done_seen"]:
     afl.S["done_seen"][k] -= afl.DONE_SHOW + 1  # as if the stamp landed long ago
 afl.refresh()
 check("a ✔ DONE frame fades out by itself after DONE_SHOW seconds", afl.object_state(cube) == "" and afl.object_state(ball) == "")
+afl.S["done_seen"].clear(); afl.S["seen_for"] = None
+afl.refresh()
+check("a note DONE before the file opened gets no new DONE frame", bool(afl.S["done"]) and all(afl.S["done_seen"].get(i, 0) < 0 for i in afl.S["done"]), sorted(afl.S["done"]))
 
 # questions
 r = ad.ask("Thinner by half, or a quarter?", ["Half", "A quarter"], "Ball", 0)
@@ -336,6 +339,13 @@ check("a region part passes the part schema and the selection is untouched",
       and pillar.select_get())
 
 srv.shutdown()
+# the notes list: a sub-panel that collapses, short wrapped lines, done notes hidden until asked
+check("the notes list is its own sub-panel under Feedback (it collapses)",
+      getattr(bpy.types, "AFL_PT_notes", None) is not None and bpy.types.AFL_PT_notes.bl_parent_id == "AFL_PT_panel")
+w = afl.wrap("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen", 20, 3)
+check("a long note wraps to at most 3 short lines and ends in ...", len(w) == 3 and all(len(x) <= 24 for x in w) and w[-1].endswith("..."), w)
+check("done notes are hidden until 'Show done' is on", bpy.context.window_manager.afl_show_done is False)
+
 print(f"\n{'✖ FAIL' if fails else '✔ PASS'}: {len(fails)} failed")
 finished.append(1)
 sys.exit(1 if fails else 0)

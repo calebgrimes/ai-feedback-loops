@@ -7,6 +7,8 @@ The owner's two notes on the Blender surface.
 - **Protocol.** `part.schema.json` adds the kind `point` (`region` was there).
 - **Check.** `scripts/blender_check.py`: 20 new checks (ray cast, local space, clamped box, Edit Mode via bmesh, ids, conformance, WORKING and DONE on pins). Five breaks were proven to fail it.
 - **Not checked.** The modal click, the cursor, the overlay drawing, and the panel layout need a live window (no GPU in the check).
+- **The notes list collapses** (the owner's note: the queue was awkward). Notes is its own sub-panel with an arrow, and its header shows the counts ("Notes · 1 open · 3 done"). Each note is a small card: its mark and objects on one line, its text wrapped to 3 lines, and icon buttons for Edit and Delete. Done notes stay hidden until "Show N done" is on.
+- **No old DONE frames on open.** A note that was DONE before the file opened, or before the add-on loaded, gets no new 8 s frame.
 
 ## 0.21.2 (2026-12-10)
 - **Fix: the Blender worker found no ledger.** `mark_done` needs `changes.md` with a Rows table, but nothing made one for a Blender folder, so the first live worker had to invent its own form. The add-on now writes an empty ledger at the first Send if the folder has none. The check proves it (the old add-on fails).

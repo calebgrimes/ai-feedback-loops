@@ -247,6 +247,10 @@ def refresh():
         S["wait_left"] = WAIT if S["queue"] else None
     S["notes"] = read_json(p / ".kit" / "notes.json", {}).get("notes", [])
     S["done"], S["working"] = read_ledger(p)
+    if S.get("seen_for") != str(p):  # notes that were DONE before this file opened get no new stamp
+        S["seen_for"] = str(p)
+        for i in S["done"]:
+            S["done_seen"].setdefault(i, -1e9)
     S["questions"] = read_questions(p)
     marks, now, rank = {}, time.monotonic(), {"done": 0, "sent": 1, "working": 2}
     for n in S["notes"]:  # a later open note beats an earlier DONE one; working beats sent
@@ -812,23 +816,71 @@ class AFL_PT_panel(bpy.types.Panel):
                 box.prop(wm, "afl_answer", text="")
                 op = box.operator("afl.answer", text="Answer")
                 op.qid, op.choice = q["id"], ""
-        box = lay.box()
-        box.label(text="Notes")
-        row = box.row(align=True)
-        row.operator("afl.send_now")
-        row.operator("afl.delete_all")
-        for n in [*S["queue"], *S["notes"]]:
-            st = note_word(n)
-            r = box.row(align=True)
-            names = ", ".join(p["name"] for p in n.get("parts", [])[:2])
-            r.label(text=f"{st}  {n['text'][:28]}  [{names}]")
-            if n in S["queue"]:
-                r.operator("afl.edit", text="Edit").note_id = n["id"]
-            r.operator("afl.delete", text="Delete").note_id = n["id"]
 
+
+def wrap(text, width=34, lines=3):
+    """Short lines for the narrow sidebar; the last line ends in ... when text is cut."""
+    words, out, cur = text.split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + 1 > width and cur:
+            out.append(cur)
+            cur = ""
+        cur = (cur + " " + w).strip()
+    out.append(cur)
+    return out[:lines - 1] + [out[lines - 1] + " ..."] if len(out) > lines else out
+
+
+class AFL_PT_notes(bpy.types.Panel):
+    """The notes list as its own sub-panel, so it collapses with its header arrow."""
+    bl_label = ""
+    bl_idname = "AFL_PT_notes"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Feedback"
+    bl_parent_id = "AFL_PT_panel"
+
+    @classmethod
+    def poll(cls, context):
+        return project() is not None
+
+    def draw_header(self, context):
+        open_n = len(S["queue"]) + sum(1 for n in S["notes"] if n.get("id") not in S["done"])
+        done_n = sum(1 for n in S["notes"] if n.get("id") in S["done"])
+        self.layout.label(text=f"Notes · {open_n} open · {done_n} done")
+
+    def draw(self, context):
+        lay, wm = self.layout, context.window_manager
+        open_notes = [*S["queue"], *[n for n in S["notes"] if n.get("id") not in S["done"]]]
+        done = [n for n in S["notes"] if n.get("id") in S["done"]]
+        if open_notes:
+            row = lay.row(align=True)
+            row.operator("afl.send_now")
+            row.operator("afl.delete_all")
+        else:
+            lay.label(text="No open notes")
+        for n in open_notes:
+            note_box(lay, n)
+        if done:
+            lay.prop(wm, "afl_show_done", text=f"Show {len(done)} done", toggle=True)
+            if wm.afl_show_done:
+                for n in done:
+                    note_box(lay, n)
+
+
+def note_box(lay, n):
+    box = lay.box()
+    col = box.column(align=True)
+    row = col.row(align=True)
+    names = ", ".join(p["name"] for p in n.get("parts", [])[:2]) + (" +" if len(n.get("parts", [])) > 2 else "")
+    row.label(text=f"{note_word(n)}  {names}")
+    if n in S["queue"]:
+        row.operator("afl.edit", text="", icon="GREASEPENCIL").note_id = n["id"]
+    row.operator("afl.delete", text="", icon="X").note_id = n["id"]
+    for line in wrap(n["text"]):
+        col.label(text=line)
 
 CLASSES = (AFL_Prefs, AFL_OT_send, AFL_OT_point, AFL_OT_clear_pins, AFL_OT_send_now, AFL_OT_edit, AFL_OT_save_edit, AFL_OT_cancel_edit,
-           AFL_OT_delete, AFL_OT_delete_all, AFL_OT_answer, AFL_PT_panel)
+           AFL_OT_delete, AFL_OT_delete_all, AFL_OT_answer, AFL_PT_panel, AFL_PT_notes)
 _handle = None
 
 
@@ -844,6 +896,7 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.WindowManager.afl_text = bpy.props.StringProperty(name="Note", description="Your note about the selected objects")
     bpy.types.WindowManager.afl_answer = bpy.props.StringProperty(name="Answer")
+    bpy.types.WindowManager.afl_show_done = bpy.props.BoolProperty(name="Show done notes", default=False)
     bpy.app.handlers.load_post.append(on_load)
     bpy.app.timers.register(timer, first_interval=1.0, persistent=True)
     try:
@@ -861,7 +914,7 @@ def unregister():
         bpy.app.timers.unregister(timer)
     if on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(on_load)
-    del bpy.types.WindowManager.afl_text, bpy.types.WindowManager.afl_answer
+    del bpy.types.WindowManager.afl_text, bpy.types.WindowManager.afl_answer, bpy.types.WindowManager.afl_show_done
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)
 
