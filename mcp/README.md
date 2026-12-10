@@ -10,7 +10,8 @@ It is a local stdio server: the AI client starts it as a child process and talks
 | `list_surfaces()` | | The surfaces in the config: id, name, adapter, agent, and worker name. Never a token. |
 | `collect_notes(surface)` | 4 Act | The ready notes, as protocol notes (`protocol/note.schema.json`) with their parts. A website or app note also has `history`: the earlier notes on the same part, newest first, at most 5. |
 | `ask(surface, question, choices[], part?, wait_seconds?)` | 5 Ask back | Shows one question on the surface (25 words at most, 2 to 4 choices or none for a text field). Returns `{id, answer}`, or `{id, timed_out: true}` when the wait ends first. The default wait is 0, the most is 600 s. |
-| `answers(surface)` | 5 Ask back | Answers that came in and were not read yet, each one once. Use it for a question that timed out. |
+| `answers(surface)` | 5 Ask back | Answers that came in and were not read yet, each one once. Use it for a question that timed out. It also gives the person's thread replies, each once, as `{kind: "reply", note_id, text, at, id}`. |
+| `reply(surface, note_id, text)` | 5 Ask back | Talk back: adds your message to the note's thread (`<project>/.kit/threads/<note id>.json`). The note id must be in `.kit/notes.json`; the text is 1 to 1,000 characters. Call it when you start a note, when you finish it (say what changed), and when you are unsure. Website, app, and Blender surfaces. |
 | `mark_done(surface, note_ids[], commit?, assumed?, summary?)` | 6 Confirm | Marks notes DONE by note id. The surface shows DONE on their parts. `commit` must be a git hash. |
 | `whats_new(surface, title, text)` | 6 Confirm | Adds a What's new entry where the surface has a store for it. Else it returns `{supported: false}` and says where the entry goes. |
 | `read_state(surface)` | 7 Remember | Reads the state file (default `<project>/.kit/worker-state.md`). Call it first. |

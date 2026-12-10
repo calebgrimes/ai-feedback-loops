@@ -31,6 +31,9 @@ Put the same `name` and `token` in the add-on's preferences. The ring carries th
 5. A question from the worker shows in the panel. Press a choice, or type an answer.
 6. The panel shows "◐ WORKING" when the worker has picked the note up. The order is WAIT, SENT, WORKING, DONE.
 
+### Talk back: read and reply in a thread
+Each note card shows the last message under the note text ("✳ Claude: ..." or "You: ...") and a count ("3 messages"). The worker writes to the note when it starts, when it finishes, and when it is unsure. A new worker message shows "● NEW" on the card until you open the thread. Press **Thread** on the card to see the whole thread (the newest at the bottom; at most 20 shown, with an "N earlier" line). Type in the box, then press **Reply**. The worker is rung (a count only, never your words) and reads your reply. One thread is open at a time. Threads work on DONE notes too (press "Show N done"). A reply is at most 1,000 characters.
+
 ### Mark a point
 Press **Point** in the Feedback panel. Click on a mesh in the viewport: a pin (a diamond) goes on the spot. Click again for more pins. A click on empty space does nothing. Press Esc, or the Point button again, to end point mode. Point mode does not change your selection or your scene. The panel shows "2 points on Pillar" and a **Clear pins** button. Send puts all the pins in the note. The pin sticks to the object, so it moves with it. A pin can be the only thing in the note.
 
@@ -43,6 +46,7 @@ A part of kind `point` has `state.object_name`, `state.face_index`, and `state.l
 ## Files the add-on writes
 - `<folder>/.kit/blender-queue.json`: notes that wait.
 - `<folder>/.kit/notes.json`: sent notes, in the same form as Site Review.
+- `<folder>/.kit/threads/<note id>.json`: the thread of a note. The add-on adds your replies; the worker adds its own.
 - `<folder>/ask/<id>.json`: it adds `answer` and `answeredAt` to a question.
 When the worker collects a note, the adapter adds the row `| <note id> | <parts>: "<text>" | WORKING | |` to `<folder>/changes.md` (it makes the file if it is missing). The worker marks a note done with the `mark_done` tool, which changes that row to `DONE`.
 
@@ -54,6 +58,7 @@ It uses a temp folder and a temp profile. It does not touch your real Blender se
 
 ## Limits
 - The part id is the custom property `afl_id` on the object. A copied object gets a new id.
+- "● NEW" is kept in memory only: after you restart Blender, every thread with a worker message shows it until you open the thread. The sidebar cannot color text, so "● NEW" uses the theme's orange icon next to the word.
 - One send at a time. A failed ring keeps the notes saved. Press Send now to ring again.
 - Edit works for a note that has not gone yet. Delete works for any note.
 - The overlay draws only in a visible 3D viewport.

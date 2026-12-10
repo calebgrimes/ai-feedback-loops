@@ -20,6 +20,8 @@ from . import Adapter, ToolError, now_iso, unknown_box, write_atomic
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "protocol"))
 import conformance  # noqa: E402  (the note rules: id form, size, unknown fields, safe resend)
 
+THREAD_TEXT = 1000  # characters in one thread message
+THREAD_KEEP = 200   # messages kept in one thread file; the oldest go first
 VIEWPORT = (1280, 720)  # nominal: the page does not store the size of its frame
 
 
@@ -34,6 +36,14 @@ def history_of(note, saved, row_status):
             and keys & {k for p in n.get("parts", []) for k in (p.get("id"), p.get("selector")) if k}]
     return [{"id": str(n["id"]), "text": str(n.get("text", ""))[:300], "status": row_status.get(str(n["id"]), n.get("status", "waiting"))}
             for n in sorted(same, key=order, reverse=True)[:5]]
+
+
+def thread_ok(ids, note_id, text):
+    """The guards of reply: a known note id and 1 to 1,000 characters."""
+    if note_id not in ids:
+        raise ToolError(f"No note {note_id!r} in .kit/notes.json. collect_notes gives the note ids.")
+    if not text or len(text) > THREAD_TEXT:
+        raise ToolError(f"text needs 1 to {THREAD_TEXT} characters.")
 
 
 def cell(text):
@@ -179,6 +189,55 @@ class Website(Adapter):
         with open(self.askdir / ".seen", "a") as f:
             f.write("".join(i + "\n" for i in ids))
 
+    @property
+    def threads(self):
+        return self.kit / "threads"
+
+    def read_thread(self, f, note_id):
+        try:
+            d = json.loads(f.read_text()) if f.is_file() else {"note": note_id, "messages": []}
+            if not isinstance(d, dict) or not isinstance(d.get("messages"), list):
+                raise TypeError
+        except (OSError, ValueError, TypeError):
+            raise ToolError(f"{f} is damaged. Fix or delete it, then try again. Nothing was written.")
+        return d
+
+    def reply(self, note_id, text):
+        """Add an agent message to the thread of a note in notes.json. The file is read again right before it is written,
+        so a person message written a moment ago is kept. shortcut: the add-on can still write between our read and our
+        rename, and its message is then lost; upgrade to a lock file if that shows up."""
+        text = text.strip()
+        try:
+            ids = {str(n.get("id")) for n in json.loads((self.kit / "notes.json").read_text())["notes"] if isinstance(n, dict)}
+        except (OSError, ValueError, KeyError, TypeError):
+            ids = set()
+        thread_ok(ids, note_id, text)
+        f = self.threads / (note_id + ".json")
+        msgs = self.read_thread(f, note_id)["messages"]
+        new = {"id": "a" + secrets.token_hex(4), "from": "agent", "text": text, "at": now_iso()}
+        f.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(f, json.dumps({"note": note_id, "messages": (msgs + [new])[-THREAD_KEEP:]}, ensure_ascii=False, indent=1))
+        return {"id": new["id"], "note_id": note_id, "messages": min(len(msgs) + 1, THREAD_KEEP), "shown": "the page or add-on reads .kit/threads/"}
+
+    def replies(self):
+        """The person's thread messages not read yet, once each, as {kind: "reply", note_id, text, at, id}. Unreadable files are skipped."""
+        seen_f = self.threads / ".seen"
+        seen = set(seen_f.read_text().split()) if seen_f.is_file() else set()
+        new = []
+        for f in sorted(self.threads.glob("*.json")) if self.threads.is_dir() else []:
+            try:
+                msgs = json.loads(f.read_text())["messages"]
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            for m in msgs if isinstance(msgs, list) else []:
+                if isinstance(m, dict) and m.get("from") == "person" and f"{f.stem}/{m.get('id')}" not in seen:
+                    new.append({"kind": "reply", "note_id": f.stem, "text": str(m.get("text", "")), "at": m.get("at"), "id": str(m.get("id"))})
+                    seen.add(f"{f.stem}/{m.get('id')}")
+        if new:
+            with open(seen_f, "a") as h:
+                h.write("".join(f"{x['note_id']}/{x['id']}\n" for x in new))
+        return new
+
     def answers(self):
         old, new = self.seen(), []
         for p in sorted(self.askdir.glob("*.json")) if self.askdir.is_dir() else []:
@@ -191,7 +250,7 @@ class Website(Adapter):
                             "answered_at": q.get("answeredAt")})
         if new:
             self.mark_seen([a["id"] for a in new])
-        return {"answers": new}
+        return {"answers": new + self.replies()}
 
     def mark_done(self, ids, commit, assumed, summary):
         rows, lines = self.rows()

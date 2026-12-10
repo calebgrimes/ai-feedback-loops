@@ -118,6 +118,11 @@ BREAKS = {
                   "a legacy non-UUID note still collects and is marked done by its id, like a UUID note"),
     "pickup record": ("import adapters.website as w; w.Website.pickup = lambda self, ok, error='': None",
                       "collect leaves .kit/pickup.json: ok true after a good call, ok false with the reason after a failed one"),
+    "thread guards": ("import adapters.website as w; w.thread_ok = lambda ids, note_id, text: None",
+                      "reply refuses an unknown note id and a text over 1,000 characters, and writes no thread file for them"),
+    "reply seen list": ("import adapters.website as w; w.Website.replies = lambda self: [x for f in sorted(self.threads.glob('*.json')) "
+                        "for m in __import__('json').loads(f.read_text())['messages'] if m['from'] == 'person' for x in [{'kind': 'reply', 'note_id': f.stem, 'text': m['text'], 'at': m['at'], 'id': m['id']}]]",
+                        "answers returns the person's thread reply once, as kind reply with its note id, and an agent message is not returned"),
     "question length": ("server.question_ok = lambda text, choices: None",
                         "a question of 26 words is refused and writes no file"),
 }
@@ -243,8 +248,8 @@ def run(patch=None):
               and init["result"]["protocolVersion"] == "2025-06-18" and "tools" in init["result"]["capabilities"])
         tools = c.rpc("tools/list")["result"]["tools"]
         want = {"list_surfaces", "collect_notes", "ask", "answers", "mark_done", "whats_new", "read_state",
-                "write_state", "wake"}
-        check("tools/list has all 9 tools, each with a description and an object inputSchema",
+                "write_state", "wake", "reply"}
+        check("tools/list has all 10 tools, each with a description and an object inputSchema",
               lambda: {t["name"] for t in tools} == want and all(
                   t["description"] and t["inputSchema"]["type"] == "object" for t in tools))
         check("ping answers", lambda: c.rpc("ping")["result"] == {})
@@ -374,6 +379,33 @@ def run(patch=None):
         check("answers gives a late answer once, and not the one ask already returned",
               lambda: [x["id"] for x in ans1["answers"]] == [a2["id"]] and ans1["answers"][0]["answer"] == "Yes"
               and ans2["answers"] == [])
+        nid = json.loads((kit / "notes.json").read_text())["notes"][0]["id"]
+        tf = kit / "threads" / f"{nid}.json"
+        r1, bad = c.call("reply", {"surface": "test-site", "note_id": nid, "text": "Started on it."})
+        t1 = json.loads(tf.read_text()) if tf.is_file() else {}
+        check("reply writes an agent message into .kit/threads/<note id>.json with an id, a time, and the note id",
+              lambda: not bad and t1["note"] == nid and len(t1["messages"]) == 1 and t1["messages"][0]["from"] == "agent"
+              and t1["messages"][0]["text"] == "Started on it." and t1["messages"][0]["at"].endswith("Z") and t1["messages"][0]["id"])
+        _, bad1 = c.call("reply", {"surface": "test-site", "note_id": "no-such-note", "text": "Hi"})
+        _, bad2 = c.call("reply", {"surface": "test-site", "note_id": nid, "text": "x" * 1001})
+        check(BREAKS["thread guards"][1],
+              lambda: bad1 and bad2 and not (kit / "threads" / "no-such-note.json").exists()
+              and len(json.loads(tf.read_text())["messages"]) == 1)
+        t1["messages"].append({"id": "p1", "from": "person", "text": "Make it blue.", "at": "2026-12-10T10:00:00Z"})
+        tf.write_text(json.dumps(t1))  # the add-on's write
+        r2, _ = c.call("reply", {"surface": "test-site", "note_id": nid, "text": "Done, it is blue."})
+        check("a second reply keeps the person message that was written in between",
+              lambda: [m["from"] for m in json.loads(tf.read_text())["messages"]] == ["agent", "person", "agent"])
+        ra1, _ = c.call("answers", {"surface": "test-site"})
+        ra2, _ = c.call("answers", {"surface": "test-site"})
+        check(BREAKS["reply seen list"][1],
+              lambda: [(x["kind"], x["note_id"], x["text"], x["id"]) for x in ra1["answers"]] == [("reply", nid, "Make it blue.", "p1")]
+              and ra1["answers"][0]["at"] == "2026-12-10T10:00:00Z" and ra2["answers"] == [])
+        t1["messages"] = [{"id": f"a{i}", "from": "agent", "text": "m", "at": "2026-12-10T10:00:00Z"} for i in range(200)]
+        tf.write_text(json.dumps(t1))
+        c.call("reply", {"surface": "test-site", "note_id": nid, "text": "newest"})
+        t3 = json.loads(tf.read_text())["messages"]
+        check("a thread keeps 200 messages at most: the oldest one goes", lambda: len(t3) == 200 and t3[-1]["text"] == "newest" and t3[0]["id"] == "a1")
         ta, bad = c.call("ask", {"surface": "test-tv", "question": "Bigger or smaller tiles?",
                                  "choices": ["Bigger", "Smaller"], "part": "tile:com.example.video", "wait_seconds": 30})
         check("TV ask returns the answer to its own question id, not an older one",
@@ -445,6 +477,8 @@ def run(patch=None):
               lambda: "intent" not in rs0 and not bad and rs1.get("intent") == {"title": "Test app", "status": "accepted"})
         check("the server instructions tell the worker to read intent.md first",
               lambda: "Read intent.md first" in init["result"]["instructions"])
+        check("the server instructions tell the worker to talk back with reply and read the person's replies in answers",
+              lambda: "Talk back: call reply" in init["result"]["instructions"] and "replies in answers" in init["result"]["instructions"])
 
         w1, bad = c.call("wake", {"surface": "test-tv", "message": "2 new notes are waiting on Test TV."})
 
