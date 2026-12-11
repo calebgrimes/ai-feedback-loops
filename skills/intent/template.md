@@ -5,6 +5,8 @@ Written <YYYY-MM-DD>.
 ## Purpose
 <Why this exists, in one or two sentences. Use the person's words.>
 
+Stretch (optional): <The version that sounds impossible. Ignore how long a human team would take or how they would phase a watered-down v1. What would that version be, and what check would prove it?>
+
 ## Audience
 <Who uses it, and where.>
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.2 (2026-12-10)
+The owner's ask: propose the bolder version once, at plan time.
+- **Intent skill: an optional Stretch line.** `template.md` (under Purpose) and `change-template.md` (under Proposed outcome) have a line "Stretch (optional)": the version that sounds impossible, and the check that would prove it. The worker fills it in the draft. If it is too big, the worker says so in Open questions. The person decides. Only the accepted scope is built. The line is advice, not a gate.
+- The scaffold's `templates/intent.md` is unchanged: setup fills it, and no draft step follows.
+
 ## 0.23.1 (2026-12-10)
 The owner's report: a thread reply sent while the worker was finishing was never seen.
 - **Cause.** The worker had started on 0.22.0. A worker keeps the kit tools it started with, so it had no thread tools and could not read the reply. The doorbell also told it only "new notes", and replies came only through `answers`.
