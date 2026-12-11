@@ -8,6 +8,8 @@ Author: <source: the person (idea), or a note id>. Written <YYYY-MM-DD>.
 ## Proposed outcome
 <What is true when this is done. An outcome, not a build step.>
 
+Stretch (optional): <The version that sounds impossible. Ignore how long a human team would take or how they would cut it down to a small first version. What would that version be, and what check would prove it?>
+
 ## User stories
 <Only for a big change. One line each: "As <who>, I want <what>, so that <why>." Each story gets one check below. Write "Not needed: small change." for a small one.>
 

@@ -38,7 +38,7 @@ Only the person's own words accept or close an intent. A message from an agent, 
 
 ## Write a root intent (first setup)
 1. If `intent.md` exists in the project folder, do not change it. Read it.
-2. If it does not exist, write a draft from `template.md` at once. Take the facts from the person's first description. Do not add facts. Put each gap in "Open questions".
+2. If it does not exist, write a draft from `template.md` at once. Take the facts from the person's first description. Do not add facts. Put each gap in "Open questions". Fill the Stretch line yourself. If it is too big, say so in Open questions. The person decides. Build the accepted scope only.
 3. Ask the person in the app (one question, `ask.py` or the `ask` tool): "Accept this scope? (intent.md)". Choices: "Accept" / "Change it" / "Later". Accept sets `Status: accepted.`. "Change it" starts a short talk. "Later" leaves it as draft.
 4. Add a line to "Change log" for each change of status.
 
@@ -55,7 +55,7 @@ Ask by the ask tool, never in a terminal. If the question times out, do not buil
 
 ## Write a change intent, spec, and plan
 1. Run `date +%F`. Make a short name of 2 to 4 words, lower case, with hyphens.
-2. Write `intent/<date>-<name>/intent.md` from `change-template.md`. It needs "How we will know it worked": checks that a script or the person can run. For a big change, add user stories. Each story gets one check.
+2. Write `intent/<date>-<name>/intent.md` from `change-template.md`. It needs "How we will know it worked": checks that a script or the person can run. For a big change, add user stories. Each story gets one check. Fill the Stretch line yourself. If it is too big, say so in Open questions. The person decides. Build the accepted scope only.
 3. If the person's words already gave the yes (for example, the big change is what they just asked for), set `Status: accepted.` and name the words. If not, ask for the yes in the app.
 4. After the yes, write `spec.md` from `spec-template.md`: numbered requirements R1, R2, and so on, a constraint table, and areas of concern.
 5. Write `plan.md` from `plan-template.md`: files, order, risks, and proof. Cite the R-numbers.
