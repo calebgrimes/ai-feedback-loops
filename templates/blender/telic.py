@@ -379,7 +379,7 @@ def add_note(text, objs, region=None, rv3d=None, pins=(), sel=None):
         S["queue"].pop()
         return refuse(f"The note was not saved: {e}. Your words are kept")
     S["wait_left"] = WAIT
-    say(f"◐ Note added. It goes in {int(WAIT)} s")
+    say("◐ Note added. It goes after a short wait")
     refresh()
     return True
 
@@ -655,6 +655,17 @@ def draw_cb():
 
 # ---- the interface ------------------------------------------------------------------------------
 
+def hotkey_text():
+    """The start key as the person has it now (from their key config), like 'Ctrl+Alt+N', or ''."""
+    kcs = bpy.context.window_manager.keyconfigs
+    for kc in (kcs.user, kcs.addon):  # the user copy has the person's edits; the add-on copy is the fallback
+        km = kc.keymaps.get("3D View") if kc else None
+        for k in (km.keymap_items if km else []):
+            if k.idname == HOTKEY_OP and k.active:
+                return "+".join([n for n, on in (("Ctrl", k.ctrl), ("Alt", k.alt), ("Shift", k.shift), ("Cmd", k.oskey)) if on] + [k.type])
+    return ""
+
+
 def view_ctx(context):
     a = context.area
     if a is not None and a.type == "VIEW_3D" and context.space_data is not None:
@@ -675,6 +686,7 @@ class AFL_OT_send(bpy.types.Operator):
         sel = edit_selection(context.object)
         objs = [o for o in context.selected_objects if not (sel and o is sel[0])]  # the selection replaces its object
         if add_note(wm.afl_text, objs, region, rv3d, S["pins"], sel):
+            # Only the text and the sent pins clear. Point mode (S["point_mode"]) stays on for the next note.
             wm.afl_text = ""
             S["paused"], S["pins"] = False, []
         return {"FINISHED"}
@@ -868,6 +880,12 @@ class AFL_Prefs(bpy.types.AddonPreferences):
     def draw(self, context):
         for k in ("surface_id", "doorbell_url", "doorbell_name", "doorbell_token", "agent"):
             self.layout.prop(self, k)
+        import rna_keymap_ui  # the person changes the start key here
+        kc = context.window_manager.keyconfigs.user
+        km = kc.keymaps.get("3D View") if kc else None
+        for kmi in (km.keymap_items if km else []):
+            if kmi.idname == HOTKEY_OP:
+                rna_keymap_ui.draw_kmi([], kc, km, kmi, self.layout, 0)
 
 
 class AFL_PT_panel(bpy.types.Panel):
@@ -906,6 +924,8 @@ class AFL_PT_panel(bpy.types.Panel):
             row.label(text="◇ " + ", ".join(f"{c} point{'s' if c > 1 else ''} on {n}" for n, c in list(names.items())[:3]))
             row.operator("afl.clear_pins", text="Clear pins")
         lay.prop(wm, "afl_text", text="")
+        if hotkey_text():
+            lay.label(text="Key to start: " + hotkey_text())
         row = lay.row(align=True)
         if S["edit"]:
             row.operator("afl.save_edit", text="Save edit")
@@ -914,8 +934,7 @@ class AFL_PT_panel(bpy.types.Panel):
             row.operator("afl.send", text="Send")
             row.operator("afl.point", text="Point (Esc ends)" if S["point_mode"] else "Point", depress=S["point_mode"])
         if S["queue"]:
-            left = "paused" if S["paused"] else f"{max(0, int(S['wait_left'] or 0))} s left"
-            lay.label(text=f"◐ {len(S['queue'])} note(s) wait, {left}")
+            lay.label(text=f"◐ {len(S['queue'])} note(s) wait" + (", paused" if S["paused"] else ""))  # no seconds shown on purpose
         if S["msg"]:
             lay.label(text=S["msg"])
         for q in S["questions"]:
@@ -1016,6 +1035,8 @@ def note_box(lay, n):
 CLASSES = (AFL_Prefs, AFL_OT_send, AFL_OT_point, AFL_OT_clear_pins, AFL_OT_send_now, AFL_OT_edit, AFL_OT_save_edit, AFL_OT_cancel_edit,
            AFL_OT_delete, AFL_OT_delete_all, AFL_OT_answer, AFL_OT_thread, AFL_OT_reply, AFL_PT_panel, AFL_PT_notes)
 _handle = None
+HOTKEY_OP = "afl.point"   # the key starts Point mode, the same as the Point button
+_keys = []                # (keymap, item) pairs we added; unregister removes them
 
 
 @persistent
@@ -1033,6 +1054,10 @@ def register():
     bpy.types.WindowManager.afl_thread = bpy.props.StringProperty(name="Open thread", description="The note whose thread is open")
     bpy.types.WindowManager.afl_reply = bpy.props.StringProperty(name="Reply", description="Your reply to the worker on this note")
     bpy.types.WindowManager.afl_show_done = bpy.props.BoolProperty(name="Show done notes", default=False)
+    kc = bpy.context.window_manager.keyconfigs.addon
+    if kc:  # no add-on key config in some background runs: then there is no key, and the button still works
+        km = kc.keymaps.new(name="3D View", space_type="VIEW_3D")
+        _keys.append((km, km.keymap_items.new(HOTKEY_OP, "N", "PRESS", ctrl=True, alt=True)))  # Ctrl+Alt+N: free in 3D View
     bpy.app.handlers.load_post.append(on_load)
     bpy.app.timers.register(timer, first_interval=1.0, persistent=True)
     try:
@@ -1048,6 +1073,9 @@ def unregister():
         _handle = None
     if bpy.app.timers.is_registered(timer):
         bpy.app.timers.unregister(timer)
+    for km, kmi in _keys:
+        km.keymap_items.remove(kmi)
+    _keys.clear()
     if on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(on_load)
     del bpy.types.WindowManager.afl_text, bpy.types.WindowManager.afl_answer, bpy.types.WindowManager.afl_show_done, \
