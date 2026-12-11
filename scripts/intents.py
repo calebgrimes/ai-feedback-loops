@@ -91,7 +91,7 @@ def draft_root(name, purpose, in_scope, open_questions, date, template=TEMPLATE)
     }
     for head, value in body.items():
         text = re.sub(rf"(## {re.escape(head)}\n)<[^\n]*>\n", lambda m: m.group(1) + value + "\n", text, count=1)
-    return text
+    return re.sub(r"\nStretch \(optional\): <[^\n]*>\n", "", text)  # optional line: a draft starts without it
 
 
 def selftest():
