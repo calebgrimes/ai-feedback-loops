@@ -51,4 +51,4 @@ Written {{DATE}}.
 - (none yet)
 
 ## Change log
-- {{DATE}}: written (draft), scaffold from telic.
+- {{DATE}}: written (draft), scaffold from Telic.

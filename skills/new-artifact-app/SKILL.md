@@ -50,7 +50,7 @@ Then make the folder a git repo and commit:
 ```
 git -C <folder> init
 git -C <folder> add -A
-git -C <folder> commit -m "Scaffold <name> from telic"
+git -C <folder> commit -m "Scaffold <name> from Telic"
 ```
 
 ## Step 3: Build the first screen

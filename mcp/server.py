@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""telic MCP server: the worker's half of the feedback loop, as the same tools for ANY AI worker.
+"""Telic MCP server: the worker's half of the feedback loop, as the same tools for ANY AI worker.
 
   server.py [--config PATH]
 
@@ -26,7 +26,8 @@ import doorbell  # noqa: E402  (find, start, and wake a worker the same way the 
 from adapters import ToolError, registry, write_atomic  # noqa: E402
 
 NAME = "telic"
-CONFIGS = [pathlib.Path("~/.config/telic/surfaces.json"), doorbell.DEFAULT_CONFIG]
+CONFIGS = [pathlib.Path("~/.config/telic/surfaces.json"), pathlib.Path("~/.config/ai-feedback-loops/surfaces.json"),
+           doorbell.DEFAULT_CONFIG]  # the kit was called ai-feedback-loops before: its config still works
 PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]  # newest first
 STATE_MAX_LINES = 30
 MAX_WAIT = 600

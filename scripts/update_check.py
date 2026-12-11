@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""SessionStart hook: print one line if a newer telic version exists. Silent otherwise.
+"""SessionStart hook: print one line if a newer Telic version exists. Silent otherwise.
 
   python3 scripts/update_check.py
   python3 scripts/update_check.py --selftest [--break]
 
 Runs at most once per 24 h (cache: ~/.cache/telic/update-check). One GET of the public
-plugin.json on GitHub, 3 s timeout. Sends no id and no user data. Opt out: ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1.
+plugin.json on GitHub, 3 s timeout. Sends no id and no user data. Opt out: TELIC_NO_UPDATE_CHECK=1 (the old name ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1 still works).
 """
 import json, os, sys, tempfile, time, urllib.request
 
@@ -32,7 +32,7 @@ def check(root, cache, fetch=fetch, now=time.time, brk=False):
         have = json.load(open(os.path.join(root, ".claude-plugin", "plugin.json")))["version"]
         new = fetch()
         if ver(new) > ver(have):
-            return (f"telic {new} is available (you have {have}). Turn on auto-update in "
+            return (f"Telic {new} is available (you have {have}). Turn on auto-update in "
                     "/plugin > Marketplaces, or run /plugin marketplace update telic.")
     except Exception:
         pass
@@ -83,7 +83,7 @@ if __name__ == "__main__":
             print(("✔ PASS  " if not ok else "✖ FAIL  ") + "with the 24 h cache broken, a check fails")
             sys.exit(0 if not ok else 1)
         sys.exit(0 if ok else 1)
-    if os.environ.get("ARTIFACT_APP_KIT_NO_UPDATE_CHECK") == "1":
+    if "1" in (os.environ.get("TELIC_NO_UPDATE_CHECK"), os.environ.get("ARTIFACT_APP_KIT_NO_UPDATE_CHECK")):
         sys.exit(0)
     root = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     line = check(root, os.path.expanduser("~/.cache/telic/update-check"))

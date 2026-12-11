@@ -898,7 +898,7 @@ async function findClaude() {
   const p = r?.stdout?.trim().split("\n").pop();
   return p && p.startsWith("/") ? p : null;
 }
-const NOTES_LINE = "The notes are also in .kit/notes.json; collect_notes from the telic MCP tools returns them if you have it.";
+const NOTES_LINE = "The notes are also in .kit/notes.json; collect_notes from the Telic MCP tools returns them if you have it.";
 // shortcut: looks only at the work folder itself for .git, not at a parent folder; upgrade if the folder sits deeper in a repo.
 async function gitNote() {
   try {
@@ -1108,7 +1108,7 @@ $("reqSure").onclick = () => { const n = cancellable().length; queue = queue.fil
 // ---- Kit feedback (0.6): notes about this tool itself ------------------------------
 // Tool mode points at the kit's own parts in this page (never the framed site). Tool notes have their own list,
 // never go to the site worker, and never change the kit. Copy for Claude gives them as text; with full access they also join kit-notes.md.
-const KIT_VERSION = "0.23.2";
+const KIT_VERSION = "0.24.0";
 const KIT = { pointBtn: "Point button", toolBtn: "Tool note button", tChip: "Tool notes button", qSend: "Notes chip", askBtn: "Questions button", reqBtn: "Requests button", gearBtn: "Settings button", page: "Page menu",
   pop: "Comment box", popText: "Comment field", popGo: "Send button", popCancel: "Cancel button", qPop: "Notes popover", qNow: "Send now button", qCopy: "Copy all button", qClear: "Delete all button",
   gearPop: "Settings popover", lblChk: "Labels switch", reqPop: "Requests popover", reqClear: "Clear finished button", reqCancel: "Cancel waiting button", askPanel: "Claude asks card", askX: "Close questions button", tPop: "Tool notes popover", tSend: "Send to Claude button", tErr: "Tool notes result", agBtn: "AI agent menu button", tIssueCopy: "Copy as issue button", tCopy: "Copy for Claude button", tClear: "Clear button" };
@@ -1225,7 +1225,7 @@ async function saveToolFile() { // atomic, like the answers: a temp file, then a
 // Send to Claude: tool notes are about the kit, so they never go to the site worker. They go to kit-notes.md in the review folder (full access).
 // Then, if KIT_DIR is a git checkout (the kit author's copy), the ONE kit worker gets them, the same way site notes reach their worker.
 // An installed plugin copy has no .git: no worker starts, and the page offers the notes as an issue body. A sent note is marked, so it goes once.
-const kitBrief = (fresh, f) => [`These are tool notes about the telic kit itself, from the Site Review page of ${SITE.name}. They are not about that site: never touch the site's folder.`,
+const kitBrief = (fresh, f) => [`These are tool notes about the Telic kit itself, from the Site Review page of ${SITE.name}. They are not about that site: never touch the site's folder.`,
   `Read ${f} (every note, with its history). The new notes are:`, ...fresh.map((x) => `- [Part: ${x.part}] [State: ${x.state}] ${x.text}`), "",
   `Your folder is ${KIT_DIR}. First read its CLAUDE.md, README.md, and intent.md if they exist, and the skills (intent.md scope check, then skills/app-change-worker with the kit as the app). Out-of-scope or big changes ask in the page before building.`,
   "Work in a git worktree on a new branch, run the repo's tests, and commit there. Do not merge or push. Mark each note done in kit-notes.md. End with one result line per note. Stay in this one session for later batches."].join("\n");

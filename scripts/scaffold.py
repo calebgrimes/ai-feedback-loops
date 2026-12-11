@@ -1,4 +1,4 @@
-"""Scaffold a new app folder from the telic templates.
+"""Scaffold a new app folder from the Telic templates.
 
 Usage:
   python3 scaffold.py --name "Reading List" --dir ~/apps/reading-list [--target artifact|mac] [--connect] \

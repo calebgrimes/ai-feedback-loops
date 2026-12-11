@@ -1,6 +1,12 @@
-# telic
+# Telic
 
-An AI feedback loop for any surface: a website, an app, a TV screen, a CAD view, anything a person can look at. A person points at a part, leaves a note, and an AI worker makes the change. If the worker has a question, it asks on the same screen and points at the part. When the change lands, it marks the note done.
+<img src="docs/images/telic-logo.svg" alt="Telic logo: an upright triangle and an upside-down triangle that interlock" width="160">
+
+**Point at any part of what you are making, say what you want, and an AI worker changes it there, asks there, and marks it done.**
+
+Telic was called `ai-feedback-loops`, and before that `artifact-app-kit`. Old links to the GitHub repo still work. If you installed the plugin under an old name, see [Moved from ai-feedback-loops](#moved-from-ai-feedback-loops).
+
+Telic is an AI feedback loop for any surface: a website, an app, a TV screen, a CAD view, anything a person can look at. A person points at a part, leaves a note, and an AI worker makes the change. If the worker has a question, it asks on the same screen and points at the part. When the change lands, it marks the note done.
 
 The loop is a small protocol, not a product tied to one tool. Each kind of surface gets an adapter that speaks the protocol. Each kind of AI gets a setting that says which command to run. Today the kit ships these:
 
@@ -186,7 +192,7 @@ Content-Type: application/json
 
 `GET /health` answers `{"ok": true, "version": "..."}` with no token, for a quick check.
 
-**Install.** Run `sh scripts/doorbell-install.sh` from the kit folder you keep. It writes the launchd agent `~/Library/LaunchAgents/com.artifact-app-kit.doorbell.plist` (it starts at login and starts again if it stops). It prints the `launchctl bootstrap` command. Run that command yourself. `--python <path>` picks another Python 3. `--uninstall` prints the stop command and removes the file. Run `python3 scripts/doorbell.py --selftest` to check it with a fake `claude`.
+**Install.** Run `sh scripts/doorbell-install.sh` from the kit folder you keep. It writes the launchd agent `~/Library/LaunchAgents/com.telic.doorbell.plist` (it starts at login and starts again if it stops). It prints the `launchctl bootstrap` command. If a doorbell from before the rename (`com.artifact-app-kit.doorbell`) is there, it also prints the command that stops it, so two doorbells do not fight for one port. Run that command yourself. `--python <path>` picks another Python 3. `--uninstall` prints the stop command and removes the file. Run `python3 scripts/doorbell.py --selftest` to check it with a fake `claude`.
 
 **Security.**
 - Use it on your home network only. Do not forward the port on your router.
@@ -228,7 +234,7 @@ Mac app:
 - **The Mac app** also opens a debug port on 127.0.0.1 (for `tools/app_drive.py`), and, with Connect Claude, a second local port with a token in `.connect.json`. Neither listens on the network.
 - **The doorbell** (only if you install it) listens on the port in its config, on your network. A ring runs `claude agents --json`, then `claude attach <id>` or `claude --bg -n "<worker name>" "<brief>"` in the project folder. It writes `~/Library/Logs/telic/doorbell.log`. It sends nothing out.
 - **The MCP server** (`mcp/server.py`) runs only when an AI client starts it, over stdio, with no port. It reads the surfaces config, and it reads and writes `changes.md`, the `ask/` folder, and the state file of each surface there. The TV adapter runs `python3 <project>/tools/tv_notes.py`. `wake` runs the same `claude` commands as the doorbell. It sends nothing out.
-- **The update check** (a SessionStart hook, `scripts/update_check.py`) sends one GET for the public `plugin.json` on GitHub, at most once a day, with a 3 s timeout. It sends no id and no user data. It prints one line if a newer version exists. Turn it off with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.
+- **The update check** (a SessionStart hook, `scripts/update_check.py`) sends one GET for the public `plugin.json` on GitHub, at most once a day, with a 3 s timeout. It sends no id and no user data. It prints one line if a newer version exists. Turn it off with `TELIC_NO_UPDATE_CHECK=1`.
 - **The checks** run `node`, `python3`, and headless Google Chrome on a local debugging port, with a fake desktop layer. They start no real worker and read no real data. `verify.py` also runs `claude agents --json` once, read only. `qa/mac_app.py` starts the Mac app with a temp HOME and a stub `claude`.
 - **The change worker** (Claude Code) edits your app's folder in a git worktree, runs the checks, and publishes the page to the same artifact link (artifact only).
 
@@ -269,9 +275,29 @@ Mac app:
 2. **Or update by hand.** Run `/plugin marketplace update telic`, then `/reload-plugins`.
 3. **You will see it.** A new version shows "Plugin updated ... Run /reload-plugins". You see a new version only when the `version` in `plugin.json` changes.
 
-The kit also checks once a day, at session start, if a newer version exists (see the line in "What the kit runs, reads, and sends"). Opt out with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.
+The kit also checks once a day, at session start, if a newer version exists (see the line in "What the kit runs, reads, and sends"). Opt out with `TELIC_NO_UPDATE_CHECK=1`.
 
 If you fork the kit and change it, the owner's weekly fork watch (`scripts/forks.py`, run by `.github/workflows/fork-watch.yml`) finds your commits. Good changes may come back into the kit with credit to you. A pull request is still the fastest way.
+
+## Moved from ai-feedback-loops
+If you installed the plugin as `ai-feedback-loops`, remove it and install it again under the new name. In Claude Code:
+
+```
+/plugin uninstall ai-feedback-loops@ai-feedback-loops
+/plugin marketplace remove ai-feedback-loops
+/plugin marketplace add calebgrimes/telic
+/plugin install telic@telic
+```
+
+What still works with no change:
+- Pages that have the embed block under the old name. The kit sees the old block and the old opt-out meta, and it does not add a second block.
+- Notes in `~/ai-feedback-loops/<page>/`. A page uses that folder if it is there. New pages use `~/telic/<page>/`.
+- Config in `~/.config/ai-feedback-loops/` or `~/.config/artifact-app-kit/`. The newest folder that exists wins. New installs use `~/.config/telic/`.
+
+What needs a step:
+- The doorbell. Run `sh scripts/doorbell-install.sh` again, then run the commands it prints.
+- The Blender add-on. Its file is now `telic.py`. In Blender, turn off and remove "AI Feedback Loops", then install `templates/blender/telic.py`. Type the doorbell settings into its preferences again.
+- The MCP server name is now `telic`. If you added it by hand, remove `ai-feedback-loops` and add `telic` (see [mcp/README.md](mcp/README.md)).
 
 ## For people who change the kit
 - Check the plugin: `claude plugin validate .`

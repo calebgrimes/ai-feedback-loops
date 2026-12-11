@@ -35,14 +35,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 warnings.filterwarnings("ignore", "This process", DeprecationWarning)
 
 HERE = pathlib.Path(__file__).resolve().parent
-# The kit was called artifact-app-kit before. The new path is the first choice; the old one stays as a fallback
-# so a doorbell that is already set up keeps working.
-_NEW_CONFIG = pathlib.Path("~/.config/telic/doorbell.json").expanduser()
-_OLD_CONFIG = pathlib.Path("~/.config/artifact-app-kit/doorbell.json").expanduser()
-DEFAULT_CONFIG = _OLD_CONFIG if (_OLD_CONFIG.exists() and not _NEW_CONFIG.exists()) else _NEW_CONFIG
-_NEW_LOG = pathlib.Path("~/Library/Logs/telic/doorbell.log").expanduser()
-_OLD_LOG = pathlib.Path("~/Library/Logs/artifact-app-kit/doorbell.log").expanduser()
-DEFAULT_LOG = _OLD_LOG if (_OLD_LOG.exists() and not _NEW_LOG.exists()) else _NEW_LOG
+# The kit was called artifact-app-kit, then ai-feedback-loops, and now Telic. The newest path that exists wins,
+# so a doorbell that is already set up keeps working. With none, the Telic path is the default.
+OLD_NAMES = ("telic", "ai-feedback-loops", "artifact-app-kit")  # newest first
+
+
+def _pick(form):
+    paths = [pathlib.Path(form.format(n)).expanduser() for n in OLD_NAMES]
+    return next((p for p in paths if p.exists()), paths[0])
+
+
+DEFAULT_CONFIG = _pick("~/.config/{}/doorbell.json")
+DEFAULT_LOG = _pick("~/Library/Logs/{}/doorbell.log")
 WINDOW = 30.0  # seconds: at most one action per surface in this window; rings inside it are merged
 MAX_BODY = 4096
 

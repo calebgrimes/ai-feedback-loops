@@ -12,9 +12,10 @@ import re, sys, tempfile
 from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "embed" / "feedback-embed.html"
-MARK = re.compile(r"<!-- telic:embed v([\w.]+) -->")
+# Pages made before the rename carry the old name, ai-feedback-loops. Both names count, so no page gets a second block.
+MARK = re.compile(r"<!-- (?:telic|ai-feedback-loops):embed v([\w.]+) -->")
 FULL = re.compile(r"id=[\"']pointBtn[\"']")  # the app template and Site Review already carry the whole feedback loop
-OFF = re.compile(r"<meta\b(?=[^>]*\bname=[\"']telic[\"'])(?=[^>]*\bcontent=[\"']off[\"'])[^>]*>", re.I)
+OFF = re.compile(r"<meta\b(?=[^>]*\bname=[\"'](?:telic|ai-feedback-loops)[\"'])(?=[^>]*\bcontent=[\"']off[\"'])[^>]*>", re.I)
 
 
 def block():
@@ -116,6 +117,10 @@ def rows():
     n6, what = embed(full)
     row("a page with the full app loop (pointBtn) gets no second loop, and --check accepts it", n6 == full and state(full) == "full" and "full feedback loop" in what)
     row("a meta with another content does not opt out", state(page.replace("<title>", '<meta name="telic" content="on"><title>')) == "none")
+    legacy = n1.replace("telic:embed", "ai-feedback-loops:embed")
+    n7, _ = embed(legacy)
+    row("a block under the old name (ai-feedback-loops) counts as current: no second block", state(legacy) == "current" and n7 == n1)
+    row("the old opt-out meta (ai-feedback-loops) still opts out", state(page.replace("<title>", '<meta name="ai-feedback-loops" content="off"><title>')) == "off")
     frag = "<h1>Fragment</h1><p>no body tag</p>"
     n5, _ = embed(frag)
     row("page without </body>: the block is added at the end", n5.startswith(frag) and state(n5) == "current")
@@ -132,7 +137,7 @@ def rows():
 
 
 def selftest(brk):
-    global embed, state, OFF, FULL
+    global embed, state, OFF, FULL, MARK
     if not brk:
         res = rows()
         for n, ok in res: print(("✔ PASS " if ok else "✖ FAIL ") + n)
@@ -155,6 +160,8 @@ def selftest(brk):
               ("any content opts out", {"OFF": re.compile(r"<meta[^>]*name=.telic.[^>]*>")}, "a meta with another content does not opt out"),
               ("a stray marker is accepted", {"embed": no_raise}, "one stray marker is refused"),
               ("state is always current", {"state": lambda h: "current"}, "--check: exit 1 before the insert, exit 0 after"),
+              ("only the new marker counts", {"MARK": re.compile(r"<!-- telic:embed v([\w.]+) -->")}, "a block under the old name (ai-feedback-loops) counts as current: no second block"),
+              ("only the new opt-out counts", {"OFF": re.compile(r"<meta\b(?=[^>]*\bname=[\"']telic[\"'])(?=[^>]*\bcontent=[\"']off[\"'])[^>]*>", re.I)}, "the old opt-out meta (ai-feedback-loops) still opts out"),
               ("the full loop is not seen", {"FULL": re.compile(r"(?!x)x")}, "a page with the full app loop (pointBtn) gets no second loop, and --check accepts it")]
     bad = 0
     for what, patch, name in breaks:

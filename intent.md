@@ -1,4 +1,4 @@
-# Intent: telic (the plugin)
+# Intent: Telic (the plugin)
 Status: accepted.
 Written 2026-12-06.
 

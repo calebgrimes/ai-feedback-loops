@@ -1,6 +1,6 @@
 {
   "name": "telic",
-  "description": "One plugin: an AI feedback loop for any surface (a website, an app, a TV screen).",
+  "description": "Telic: Point at any part of what you are making, say what you want, and an AI worker changes it there, asks there, and marks it done.",
   "owner": {
     "name": "Caleb Grimes"
   },
@@ -8,8 +8,8 @@
     {
       "name": "telic",
       "source": "./",
-      "description": "Point at a part, leave a note, and an AI worker changes it, asks on the same screen, and marks it done. Builds apps and reviews websites.",
-      "version": "0.23.2",
+      "description": "Point at any part of what you are making, say what you want, and an AI worker changes it there, asks there, and marks it done. Builds apps and reviews websites.",
+      "version": "0.24.0",
       "category": "productivity",
       "tags": [
         "feedback-loop",
