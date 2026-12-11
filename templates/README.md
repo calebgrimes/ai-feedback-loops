@@ -33,7 +33,7 @@
 
 ## Feedback controls
 - **Point and comment** (the starburst icon; Settings > Word labels on buttons adds the words): click it, then click a part, drag a frame over parts, or Shift-click a group. Write a note and click Send.
-- **The notes chip**: your notes go to Claude as one batch 20 seconds after the last one. Click the chip first to edit a note, delete it, or send now.
+- **The notes chip**: your notes go to Claude as one batch 15 seconds after the last one. Click the chip first to edit a note, delete it, or send now.
 - **Right-click > Change this app…**: write a change and click Send. It joins the same waiting notes.
 <!-- artifact -->
 - **Artifact comments**: in the installed app, "Send to Claude" on a comment goes to the same worker.
