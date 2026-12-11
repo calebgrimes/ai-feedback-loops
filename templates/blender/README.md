@@ -26,6 +26,9 @@ Put the same `name` and `token` in the add-on's preferences. The ring carries th
 ## Use it
 1. Press N in the 3D viewport. Open the "Telic" tab.
 2. Select one or more objects. Write the note. Press Send.
+   - To mark a spot on a mesh, hold Option (Alt) and click it. Each click adds a pin. This works at any time in Object Mode.
+   - Or press Ctrl+Alt+N (or the Point button) to start Point mode, where a plain click adds a pin. Esc ends it.
+   - Change both keys in Edit > Preferences > Add-ons > Telic.
 3. Wait 20 s, or press Send now. A new note restarts the wait. Typing or editing pauses it.
 4. The panel shows "◐ SENT" until the worker marks the note DONE. Then it shows "✔ DONE". The same marks show on the objects in the viewport.
 5. A question from the worker shows in the panel. Press a choice, or type an answer.
