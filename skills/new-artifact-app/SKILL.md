@@ -1,6 +1,6 @@
 ---
 name: new-artifact-app
-description: Build a new app with the feedback loop built in. The default target is a Claude artifact app or a Mac app. The person points at a part, leaves a note, and an AI worker changes the app, asks on the same screen, and marks it done. Includes Point and comment with drag select and group select, notes that go by themselves 15 s after the last one, right-click "Change this app…", a Requests list, questions in the app, and a What's new tour. Asks for the target (a Claude artifact installed with "Install as app", or a Mac app of its own with Electron), then interviews the person, scaffolds the app folder (intent.md, changes.md, README.md, index.html, verify.py, qa/, tools/), checks it, and publishes the artifact or starts the Mac app. Use when someone says "make me a desktop app", "build an app from an artifact", "a Mac app that…", "an app I can change by pointing at it", "build an app with a feedback loop", or runs /ai-feedback-loops:new. NOT for changing an app that already exists (use app-change-worker), NOT for adding the loop to an existing app (use feedback-controls), and NOT for a plain web page with no desktop install.
+description: Build a new app with the feedback loop built in. The default target is a Claude artifact app or a Mac app. The person points at a part, leaves a note, and an AI worker changes the app, asks on the same screen, and marks it done. Includes Point and comment with drag select and group select, notes that go by themselves 15 s after the last one, right-click "Change this app…", a Requests list, questions in the app, and a What's new tour. Asks for the target (a Claude artifact installed with "Install as app", or a Mac app of its own with Electron), then interviews the person, scaffolds the app folder (intent.md, changes.md, README.md, index.html, verify.py, qa/, tools/), checks it, and publishes the artifact or starts the Mac app. Use when someone says "make me a desktop app", "build an app from an artifact", "a Mac app that…", "an app I can change by pointing at it", "build an app with a feedback loop", or runs /telic:new. NOT for changing an app that already exists (use app-change-worker), NOT for adding the loop to an existing app (use feedback-controls), and NOT for a plain web page with no desktop install.
 ---
 
 # New app with the feedback loop
@@ -50,7 +50,7 @@ Then make the folder a git repo and commit:
 ```
 git -C <folder> init
 git -C <folder> add -A
-git -C <folder> commit -m "Scaffold <name> from ai-feedback-loops"
+git -C <folder> commit -m "Scaffold <name> from telic"
 ```
 
 ## Step 3: Build the first screen

@@ -40,7 +40,7 @@ Boxes: the protocol needs a box for each part, but the website ledger rows and t
 ## The config
 The server reads the first file that exists:
 1. the `--config PATH` argument,
-2. `~/.config/ai-feedback-loops/surfaces.json`,
+2. `~/.config/telic/surfaces.json`,
 3. the doorbell config `~/.config/artifact-app-kit/doorbell.json` (the same surface entries).
 
 See `surfaces.example.json`. Each surface needs `name`, `worker`, and `project`. Optional fields:
@@ -55,11 +55,11 @@ The doorbell's `token` and `allow` fields are not used here, and no tool returns
 
 ## Add it to an AI client
 - **Claude Code, as a plugin user:** nothing to do. The plugin's `.mcp.json` starts `python3 ${CLAUDE_PLUGIN_ROOT}/mcp/server.py`.
-- **Claude Code, by hand:** `claude mcp add ai-feedback-loops -- python3 /path/to/kit/mcp/server.py`
-- **Gemini CLI:** `gemini mcp add -s user ai-feedback-loops python3 /path/to/kit/mcp/server.py`. The command form comes from `gemini mcp add --help` (it writes `mcpServers` in Gemini's `settings.json`). TO CONFIRM: nobody ran the tools end to end in Gemini yet.
+- **Claude Code, by hand:** `claude mcp add telic -- python3 /path/to/kit/mcp/server.py`
+- **Gemini CLI:** `gemini mcp add -s user telic python3 /path/to/kit/mcp/server.py`. The command form comes from `gemini mcp add --help` (it writes `mcpServers` in Gemini's `settings.json`). TO CONFIRM: nobody ran the tools end to end in Gemini yet.
 - **Codex CLI:** TO CONFIRM (Codex is not installed on the test computer). The expected form, in `~/.codex/config.toml`:
   ```
-  [mcp_servers.ai-feedback-loops]
+  [mcp_servers.telic]
   command = "python3"
   args = ["/path/to/kit/mcp/server.py"]
   ```

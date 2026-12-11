@@ -14,7 +14,7 @@ import embed_feedback as ef
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = {"publish_files", "publish_version", "edit_version"}
-OFF_HOW = 'To skip a page on purpose, put <meta name="ai-feedback-loops" content="off"> in its <head>.'
+OFF_HOW = 'To skip a page on purpose, put <meta name="telic" content="off"> in its <head>.'
 CAPS = 'If the artifact has no comments capability, declare it as the feedback-controls skill says: {"comments": {}}, the full grant, so notes can go to Claude directly with sendToClaude (keep desktop if it has it). If it already has {"comments": {"composer_only": true}}, declare {"comments": {"composer_only": false}} instead: the server refuses a plain {} over a stored composer_only.'
 
 
@@ -98,7 +98,7 @@ def rows():
     page = "<!doctype html><title>T</title><body><h1>Hi</h1></body>"
     cur, _ = ef.embed(page)
     old = cur.replace("embed v" + ef.current_version() + " -->", "embed v0 -->")
-    off = page.replace("<title>", '<meta name="ai-feedback-loops" content="off"><title>')
+    off = page.replace("<title>", '<meta name="telic" content="off"><title>')
     def f(name, html):
         p = os.path.join(d, name); open(p, "w").write(html); return p
     pf = lambda p: {"tool_name": "mcp__claude-artifacts__publish_files", "tool_input": {"files": [{"as": "index.html", "path": p}]}, "tool_response": {}}
@@ -117,7 +117,7 @@ def rows():
     row("publish_version, page with the loop or opted out: silent", decide(pv(cur)) is None and decide(pv(off)) is None)
     ev = lambda o, n: {"tool_name": "mcp__claude-artifacts__edit_version", "tool_input": {"edits": [{"old_text": o, "new_text": n}]}, "tool_response": {}}
     row("edit_version that does not touch the marker: silent", decide(ev("a", "b")) is None)
-    r = decide(ev("x <!-- ai-feedback-loops:embed v1 --> y", "x y"))
+    r = decide(ev("x <!-- telic:embed v1 --> y", "x y"))
     row("edit_version that removes the marker: Claude is told", r and "removed the feedback-loop block" in r)
     row("a tool that is not an artifact publish tool: silent", decide({"tool_name": "Bash", "tool_input": {"content": page}}) is None)
     r = decide({"tool_name": "mcp__claude-artifacts__publish_files", "tool_input": {"files": [{"as": "deck.json", "path": "/x"}]}})
@@ -133,7 +133,7 @@ def rows():
     p2 = subprocess.run([sys.executable, __file__], input="not json {", capture_output=True, text=True)
     row("bad input: exit 0, nothing on stdout, the error on stderr", p2.returncode == 0 and not p2.stdout and "artifact_hook" in p2.stderr)
     import io, contextlib
-    bad_t = os.path.join(d, "bad-template.html"); open(bad_t, "w").write("<!-- ai-feedback-loops:embed v1 --><div></div>")
+    bad_t = os.path.join(d, "bad-template.html"); open(bad_t, "w").write("<!-- telic:embed v1 --><div></div>")
     keep = (ef.TEMPLATE, sys.stdin); ef.TEMPLATE = type(ef.TEMPLATE)(bad_t); sys.stdin = io.StringIO(json.dumps(pf(f("i.html", cur))))
     so, se = io.StringIO(), io.StringIO()
     try:

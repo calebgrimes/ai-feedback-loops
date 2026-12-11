@@ -9,10 +9,10 @@ set -e
 # an agent that is already loaded keeps running. New paths come first; old paths are the fallback.
 LABEL=com.artifact-app-kit.doorbell
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOGS="$HOME/Library/Logs/ai-feedback-loops"
+LOGS="$HOME/Library/Logs/telic"
 [ -d "$HOME/Library/Logs/artifact-app-kit" ] && [ ! -d "$LOGS" ] && LOGS="$HOME/Library/Logs/artifact-app-kit"
 PY=/opt/homebrew/bin/python3.14
-CONFIG="$HOME/.config/ai-feedback-loops/doorbell.json"
+CONFIG="$HOME/.config/telic/doorbell.json"
 [ -f "$CONFIG" ] || { [ -f "$HOME/.config/artifact-app-kit/doorbell.json" ] && CONFIG="$HOME/.config/artifact-app-kit/doorbell.json"; }
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/doorbell.py"
 

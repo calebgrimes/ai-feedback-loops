@@ -25,7 +25,7 @@ Nobody ran them with Codex or Gemini, so `confirmed` is `false` for both. We nee
    - `python3 protocol/conformance.py --selftest`
    - `python3 protocol/conformance.py --examples`
    - `python3 scripts/doorbell.py --selftest`
-5. Fork `calebgrimes/ai-feedback-loops` and open a pull request with the fix.
+5. Fork `calebgrimes/telic` and open a pull request with the fix.
 
 ## Which fields and files to fill
 - `mcp/surfaces.example.json`: the `agent` object for your agent (`id`, `start`).
@@ -47,7 +47,7 @@ Give this section to your AI agent.
 ## What to reuse
 - The adapter `blender` (`mcp/adapters/blender.py`). Set `"adapter": "blender"` in `surfaces.json`, with `project` as the folder of the scene file.
 - The files the sensor writes: `<project>/.kit/notes.json`, and questions in `<project>/ask/`. DONE is a row in `<project>/changes.md`.
-- `templates/blender/ai_feedback_loops.py` as a model. It is one file.
+- `templates/blender/telic.py` as a model. It is one file.
 
 ## What the sensor must do
 Follow `protocol/surface-contract.md`. For a 3D app, that means:

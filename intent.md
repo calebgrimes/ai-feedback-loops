@@ -1,4 +1,4 @@
-# Intent: ai-feedback-loops (the plugin)
+# Intent: telic (the plugin)
 Status: accepted.
 Written 2026-12-06.
 

@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""SessionStart hook: print one line if a newer ai-feedback-loops version exists. Silent otherwise.
+"""SessionStart hook: print one line if a newer telic version exists. Silent otherwise.
 
   python3 scripts/update_check.py
   python3 scripts/update_check.py --selftest [--break]
 
-Runs at most once per 24 h (cache: ~/.cache/ai-feedback-loops/update-check). One GET of the public
+Runs at most once per 24 h (cache: ~/.cache/telic/update-check). One GET of the public
 plugin.json on GitHub, 3 s timeout. Sends no id and no user data. Opt out: ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1.
 """
 import json, os, sys, tempfile, time, urllib.request
 
-URL = "https://raw.githubusercontent.com/calebgrimes/ai-feedback-loops/main/.claude-plugin/plugin.json"
+URL = "https://raw.githubusercontent.com/calebgrimes/telic/main/.claude-plugin/plugin.json"
 DAY = 86400
 
 
 def fetch():
-    with urllib.request.urlopen(urllib.request.Request(URL, headers={"User-Agent": "ai-feedback-loops"}), timeout=3) as r:
+    with urllib.request.urlopen(urllib.request.Request(URL, headers={"User-Agent": "telic"}), timeout=3) as r:
         return json.load(r)["version"]
 
 
@@ -32,8 +32,8 @@ def check(root, cache, fetch=fetch, now=time.time, brk=False):
         have = json.load(open(os.path.join(root, ".claude-plugin", "plugin.json")))["version"]
         new = fetch()
         if ver(new) > ver(have):
-            return (f"ai-feedback-loops {new} is available (you have {have}). Turn on auto-update in "
-                    "/plugin > Marketplaces, or run /plugin marketplace update ai-feedback-loops.")
+            return (f"telic {new} is available (you have {have}). Turn on auto-update in "
+                    "/plugin > Marketplaces, or run /plugin marketplace update telic.")
     except Exception:
         pass
     return None
@@ -86,6 +86,6 @@ if __name__ == "__main__":
     if os.environ.get("ARTIFACT_APP_KIT_NO_UPDATE_CHECK") == "1":
         sys.exit(0)
     root = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    line = check(root, os.path.expanduser("~/.cache/ai-feedback-loops/update-check"))
+    line = check(root, os.path.expanduser("~/.cache/telic/update-check"))
     if line:
         print(line)

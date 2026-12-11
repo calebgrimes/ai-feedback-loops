@@ -1,7 +1,7 @@
 """Check for the Blender surface. Run it inside Blender, in the background, with a factory profile:
 
   /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python scripts/blender_check.py
-  ... --python scripts/blender_check.py -- --addon PATH/ai_feedback_loops.py    (to check another copy, for example a broken one)
+  ... --python scripts/blender_check.py -- --addon PATH/telic.py    (to check another copy, for example a broken one)
 
 It works only in a temp folder. It does not touch your real Blender profile or any real surface config.
 Exit 0: all PASS. Exit 1: a FAIL.
@@ -21,7 +21,7 @@ import bpy
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-ADDON = pathlib.Path(argv[argv.index("--addon") + 1]) if "--addon" in argv else ROOT / "templates" / "blender" / "ai_feedback_loops.py"
+ADDON = pathlib.Path(argv[argv.index("--addon") + 1]) if "--addon" in argv else ROOT / "templates" / "blender" / "telic.py"
 sys.path[:0] = [str(ROOT / "protocol"), str(ROOT / "mcp")]
 import conformance  # noqa: E402
 from adapters.blender import Blender  # noqa: E402
@@ -51,13 +51,13 @@ tmp = pathlib.Path(tempfile.mkdtemp(prefix="afl-blender-"))
 proj, addons = tmp / "scene", tmp / "addons"
 proj.mkdir()
 addons.mkdir()
-(addons / "ai_feedback_loops.py").write_text(ADDON.read_text())
+(addons / "telic.py").write_text(ADDON.read_text())
 sys.path.insert(0, str(addons))
 import addon_utils  # noqa: E402
 
-mod = addon_utils.enable("ai_feedback_loops", default_set=False, persistent=False)
+mod = addon_utils.enable("telic", default_set=False, persistent=False)
 check("the add-on enables in a factory profile", mod is not None and hasattr(bpy.ops, "afl") and hasattr(bpy.ops.afl, "send"))
-afl = sys.modules["ai_feedback_loops"]
+afl = sys.modules["telic"]
 check("the adapter registry knows 'blender'", registry().get("blender") is Blender)
 
 # a fake doorbell

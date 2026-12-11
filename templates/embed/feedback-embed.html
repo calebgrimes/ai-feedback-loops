@@ -1,6 +1,6 @@
-<!-- ai-feedback-loops:embed v2 -->
+<!-- telic:embed v2 -->
 <style id="aflKitStyle">
-/* ai-feedback-loops embed: every rule starts with #aflKit, so the page's own styles are never touched. */
+/* telic embed: every rule starts with #aflKit, so the page's own styles are never touched. */
 #aflKit{--ink:#1F2A30;--muted:#55626A;--surf:#fff;--on:#fff;--accent:#0072B2;--bad:#B84F00;--wait:#B25000;--ir:31 42 48;--hair:rgb(var(--ir)/.14);--field:#F6F9FF;--shp:0 6px 20px #1018282e;--ag:#D97757;
   position:fixed;inset:0;z-index:2147483600;pointer-events:none;color:var(--ink);font:400 14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:normal;text-align:left;text-transform:none;color-scheme:light}
 #aflKit[data-theme="dark"]{--ink:#E8ECF0;--muted:#A3ADB8;--surf:#1C222A;--on:#14181E;--accent:#56B4E9;--bad:#E69F00;--wait:#E69F00;--ir:232 236 240;--field:#14181E;color-scheme:dark}
@@ -333,7 +333,7 @@ async function detect() {
   if (D && D.fs && D.childProcess) {
     try { const p = await D.permissions?.state?.(); if (p && p["full-access"] !== "granted") D = null; } catch { D = null; }
   } else D = null;
-  if (D) { try { HOME = await D.os.homedir(); } catch { HOME = "~"; } DIR = (document.querySelector('meta[name="ai-feedback-loops-dir"]')?.content || "~/ai-feedback-loops/" + SURFACE).replace(/^~(?=\/|$)/, HOME); return (route = "desktop"); }
+  if (D) { try { HOME = await D.os.homedir(); } catch { HOME = "~"; } DIR = (document.querySelector('meta[name="telic-dir"]')?.content || "~/telic/" + SURFACE).replace(/^~(?=\/|$)/, HOME); return (route = "desktop"); }
   try { C = window.claude?.use ? await window.claude.use("comments") : null; } catch { C = null; }
   return (route = C && typeof C.sendToClaude === "function" && typeof C.canSendToClaude === "function" ? "comments" : C && typeof C.openComposer === "function" ? "composer" : "none");
 }
@@ -374,13 +374,13 @@ async function attachSend(id, text) {
 const noteLine = (x) => `Note ${x.uid}: ${x.where ? `Pointed at: ${x.where}\n` : ""}${x.text}`;
 function brief(q) {
   return [`Change request for the page "${TITLE}" (a page published as a Claude artifact; it was open at ${location.href}).`, "", `Batch of ${q.length} note${q.length === 1 ? "" : "s"}:`, "", q.map(noteLine).join("\n\n"), "",
-    `The notes are also in ${DIR}/.kit/notes.json; collect_notes from the ai-feedback-loops MCP tools returns them if you have it.`,
+    `The notes are also in ${DIR}/.kit/notes.json; collect_notes from the telic MCP tools returns them if you have it.`,
     "Steps:",
     `1. Read intent.md and changes.md in ${DIR} if they exist. Add one row to ${DIR}/changes.md for each note, and put the note's id (the text after "Note") in the # column exactly as given. Mark the row DONE when the change is published.`,
     "2. Find the source file of this page. If you cannot find it, say so in your result line and stop.",
-    "3. Make the change. Keep the ai-feedback-loops embed block (between its two marker comments) in the page. Republish the same artifact once, to the same link.",
+    "3. Make the change. Keep the telic embed block (between its two marker comments) in the page. Republish the same artifact once, to the same link.",
     "4. End with one result line that says what changed.",
-    "Ask the person in the page only with the ai-feedback-loops ask tool, one short question at a time.",
+    "Ask the person in the page only with the telic ask tool, one short question at a time.",
     "Stay in this one session for every later note."].join("\n");
 }
 async function startChange(q) {
@@ -505,4 +505,4 @@ paintLook(); if (load("open", false)) setOpen(true, true); else { $("aflFab").se
 detect().then(() => { if (queue.length) arm(); notesDirty(); });
 })();
 </script>
-<!-- ai-feedback-loops:embed v2 -->
+<!-- telic:embed v2 -->

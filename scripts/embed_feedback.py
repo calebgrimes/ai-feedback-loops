@@ -6,15 +6,15 @@
   python3 embed_feedback.py --selftest [--break]
 
 The block is templates/embed/feedback-embed.html: one <style>, markup, one <script>, all under #aflKit, between two
-`<!-- ai-feedback-loops:embed vN -->` comments. Opt out with: <meta name="ai-feedback-loops" content="off">
+`<!-- telic:embed vN -->` comments. Opt out with: <meta name="telic" content="off">
 """
 import re, sys, tempfile
 from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "embed" / "feedback-embed.html"
-MARK = re.compile(r"<!-- ai-feedback-loops:embed v([\w.]+) -->")
+MARK = re.compile(r"<!-- telic:embed v([\w.]+) -->")
 FULL = re.compile(r"id=[\"']pointBtn[\"']")  # the app template and Site Review already carry the whole feedback loop
-OFF = re.compile(r"<meta\b(?=[^>]*\bname=[\"']ai-feedback-loops[\"'])(?=[^>]*\bcontent=[\"']off[\"'])[^>]*>", re.I)
+OFF = re.compile(r"<meta\b(?=[^>]*\bname=[\"']telic[\"'])(?=[^>]*\bcontent=[\"']off[\"'])[^>]*>", re.I)
 
 
 def block():
@@ -49,7 +49,7 @@ def embed(html):
     """Return (new html, what happened). Raises ValueError for a page with one stray marker."""
     s = state(html)
     if s == "off":
-        return html, "opted out (meta ai-feedback-loops = off): not changed"
+        return html, "opted out (meta telic = off): not changed"
     if s == "full":
         return html, "the page has the full feedback loop already: not changed"
     if s == "broken":
@@ -101,21 +101,21 @@ def rows():
     row = lambda name, ok: out.append((name, bool(ok)))
     page = "<!doctype html><title>T</title><body><h1>Hi</h1></body>"
     n1, _ = embed(page)
-    row("insert: the block is added once, before </body>", n1.count("<!-- ai-feedback-loops:embed v") == 2 and n1.rfind("</body>") > n1.rfind("<!-- ai-feedback-loops:embed") and state(n1) == "current")
+    row("insert: the block is added once, before </body>", n1.count("<!-- telic:embed v") == 2 and n1.rfind("</body>") > n1.rfind("<!-- telic:embed") and state(n1) == "current")
     n2, _ = embed(n1)
     row("idempotent: a second run gives the same page", n2 == n1)
     old = n1.replace("embed v" + current_version() + " -->", "embed v0 -->").replace('id="aflKit"', 'id="aflKit" data-old="1"')
     row("an old block counts as old, not current", state(old) == "old")
     n3, what = embed(old)
     row("upgrade: an old block is replaced by the current one", n3 == n1 and "upgraded" in what)
-    off = page.replace("<title>", '<meta name="ai-feedback-loops" content="off"><title>')
+    off = page.replace("<title>", '<meta name="telic" content="off"><title>')
     n4, what = embed(off)
     row("opt-out: a page with the off meta is not changed", n4 == off and "opted out" in what and state(off) == "off")
-    row("opt-out also works with the attributes in the other order", state(page.replace("<title>", "<meta content='off' name='ai-feedback-loops'><title>")) == "off")
+    row("opt-out also works with the attributes in the other order", state(page.replace("<title>", "<meta content='off' name='telic'><title>")) == "off")
     full = page.replace("<body>", '<body><button id="pointBtn"></button>')
     n6, what = embed(full)
     row("a page with the full app loop (pointBtn) gets no second loop, and --check accepts it", n6 == full and state(full) == "full" and "full feedback loop" in what)
-    row("a meta with another content does not opt out", state(page.replace("<title>", '<meta name="ai-feedback-loops" content="on"><title>')) == "none")
+    row("a meta with another content does not opt out", state(page.replace("<title>", '<meta name="telic" content="on"><title>')) == "none")
     frag = "<h1>Fragment</h1><p>no body tag</p>"
     n5, _ = embed(frag)
     row("page without </body>: the block is added at the end", n5.startswith(frag) and state(n5) == "current")
@@ -151,8 +151,8 @@ def selftest(brk):
               ("embed ignores an old block", {"embed": always_append}, "idempotent: a second run gives the same page"),
               ("state sees any marker as current", {"state": lax_state}, "an old block counts as old, not current"),
               ("opt-out ignored", {"OFF": re.compile(r"(?!x)x")}, "opt-out: a page with the off meta is not changed"),
-              ("opt-out needs name before content", {"OFF": re.compile(r"<meta[^>]*name=.ai-feedback-loops.[^>]*content=.off.[^>]*>")}, "opt-out also works with the attributes in the other order"),
-              ("any content opts out", {"OFF": re.compile(r"<meta[^>]*name=.ai-feedback-loops.[^>]*>")}, "a meta with another content does not opt out"),
+              ("opt-out needs name before content", {"OFF": re.compile(r"<meta[^>]*name=.telic.[^>]*content=.off.[^>]*>")}, "opt-out also works with the attributes in the other order"),
+              ("any content opts out", {"OFF": re.compile(r"<meta[^>]*name=.telic.[^>]*>")}, "a meta with another content does not opt out"),
               ("a stray marker is accepted", {"embed": no_raise}, "one stray marker is refused"),
               ("state is always current", {"state": lambda h: "current"}, "--check: exit 1 before the insert, exit 0 after"),
               ("the full loop is not seen", {"FULL": re.compile(r"(?!x)x")}, "a page with the full app loop (pointBtn) gets no second loop, and --check accepts it")]

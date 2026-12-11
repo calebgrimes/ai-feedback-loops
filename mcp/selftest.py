@@ -244,7 +244,7 @@ def run(patch=None):
                                     "clientInfo": {"name": "selftest", "version": "0"}})
         c.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         check("initialize gives the server name, the client's protocol version, and the tools capability",
-              lambda: init["result"]["serverInfo"]["name"] == "ai-feedback-loops"
+              lambda: init["result"]["serverInfo"]["name"] == "telic"
               and init["result"]["protocolVersion"] == "2025-06-18" and "tools" in init["result"]["capabilities"])
         tools = c.rpc("tools/list")["result"]["tools"]
         want = {"list_surfaces", "collect_notes", "ask", "answers", "mark_done", "whats_new", "read_state",
@@ -556,7 +556,7 @@ def default_configs(tmp, env):
         finally:
             c.close()
     first = ids()
-    own = tmp / ".config" / "ai-feedback-loops" / "surfaces.json"
+    own = tmp / ".config" / "telic" / "surfaces.json"
     own.parent.mkdir(parents=True)
     own.write_text(json.dumps({"surfaces": [{"name": "Own site", "worker": "Own site change", "project": str(tmp / "site")}]}))
     return first == ["door-tv"] and ids() == ["own-site"]

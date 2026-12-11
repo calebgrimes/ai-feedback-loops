@@ -279,14 +279,14 @@ body.labels .bar :is(#pointBtn,#toolBtn,#askBtn,#reqBtn,#gearBtn){width:auto;asp
 <div id="claude-cursor" aria-hidden="true"><svg width="30" height="43" viewBox="0 0 28 40"><path d="M2 2 L2 31 L9.4 24.2 L14.6 36.6 L19.4 34.5 L14.3 22.4 L24.5 22.4 Z" fill="#FF9F0A" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg><span>Claude</span></div>
 
 <script>
-// Site Review (ai-feedback-loops): copies of a static site's pages, published beside this page under site/,
+// Site Review (telic): copies of a static site's pages, published beside this page under site/,
 // shown in a same-origin frame so Point and comment can reach every part. Send puts a note in a waiting list;
 // 15 s after the last note the list goes to ONE Claude Code worker in the site's folder. Requests reads changes.md there.
 // The worker asks questions through files in the review folder (ask.py); the Claude asks card answers them.
 // scripts/site_review.py fills the SITE line. name: the site; dir: the folder the worker works in (changes.md lives there);
 // site: the served folder; review: this page's folder; pages: [path, title]; top: top-level names for the link rewrite.
 /* SITE START */ const SITE = {"name": "Example Site", "dir": "~/sites/example", "site": "~/sites/example", "review": "~/sites/example-review", "exclude": [], "kitDir": "~/kit", "pages": [["", "Home"]], "top": ""}; /* SITE END */
-const KIT_DIR = SITE.kitDir || "", KIT_NAME = "ai-feedback-loops kit change", ISSUES = "https://github.com/calebgrimes/ai-feedback-loops/issues/new";
+const KIT_DIR = SITE.kitDir || "", KIT_NAME = "telic kit change", ISSUES = "https://github.com/calebgrimes/telic/issues/new";
 const CHANGE_NAME = SITE.name + " change", KEY = "site-review-" + SITE.name + "-", PAGES = SITE.pages;
 const ROOT = new URL("site/", location.href).href;
 const $ = (id) => document.getElementById(id);
@@ -898,7 +898,7 @@ async function findClaude() {
   const p = r?.stdout?.trim().split("\n").pop();
   return p && p.startsWith("/") ? p : null;
 }
-const NOTES_LINE = "The notes are also in .kit/notes.json; collect_notes from the ai-feedback-loops MCP tools returns them if you have it.";
+const NOTES_LINE = "The notes are also in .kit/notes.json; collect_notes from the telic MCP tools returns them if you have it.";
 // shortcut: looks only at the work folder itself for .git, not at a parent folder; upgrade if the folder sits deeper in a repo.
 async function gitNote() {
   try {
@@ -1225,7 +1225,7 @@ async function saveToolFile() { // atomic, like the answers: a temp file, then a
 // Send to Claude: tool notes are about the kit, so they never go to the site worker. They go to kit-notes.md in the review folder (full access).
 // Then, if KIT_DIR is a git checkout (the kit author's copy), the ONE kit worker gets them, the same way site notes reach their worker.
 // An installed plugin copy has no .git: no worker starts, and the page offers the notes as an issue body. A sent note is marked, so it goes once.
-const kitBrief = (fresh, f) => [`These are tool notes about the ai-feedback-loops kit itself, from the Site Review page of ${SITE.name}. They are not about that site: never touch the site's folder.`,
+const kitBrief = (fresh, f) => [`These are tool notes about the telic kit itself, from the Site Review page of ${SITE.name}. They are not about that site: never touch the site's folder.`,
   `Read ${f} (every note, with its history). The new notes are:`, ...fresh.map((x) => `- [Part: ${x.part}] [State: ${x.state}] ${x.text}`), "",
   `Your folder is ${KIT_DIR}. First read its CLAUDE.md, README.md, and intent.md if they exist, and the skills (intent.md scope check, then skills/app-change-worker with the kit as the app). Out-of-scope or big changes ask in the page before building.`,
   "Work in a git worktree on a new branch, run the repo's tests, and commit there. Do not merge or push. Mark each note done in kit-notes.md. End with one result line per note. Stay in this one session for later batches."].join("\n");

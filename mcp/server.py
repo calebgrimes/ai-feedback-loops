@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""ai-feedback-loops MCP server: the worker's half of the feedback loop, as the same tools for ANY AI worker.
+"""telic MCP server: the worker's half of the feedback loop, as the same tools for ANY AI worker.
 
   server.py [--config PATH]
 
 A local stdio MCP server (newline-delimited JSON-RPC 2.0). The AI client starts it; there is no network listener.
-Surfaces come from --config, else ~/.config/ai-feedback-loops/surfaces.json, else the doorbell config
+Surfaces come from --config, else ~/.config/telic/surfaces.json, else the doorbell config
 ~/.config/artifact-app-kit/doorbell.json. Read mcp/README.md. Python 3.9+ standard library only.
 The server never runs note text as a command, and it never returns a token from the config.
 """
@@ -25,8 +25,8 @@ import intents  # noqa: E402  (the intent.md status line)
 import doorbell  # noqa: E402  (find, start, and wake a worker the same way the doorbell does)
 from adapters import ToolError, registry, write_atomic  # noqa: E402
 
-NAME = "ai-feedback-loops"
-CONFIGS = [pathlib.Path("~/.config/ai-feedback-loops/surfaces.json"), doorbell.DEFAULT_CONFIG]
+NAME = "telic"
+CONFIGS = [pathlib.Path("~/.config/telic/surfaces.json"), doorbell.DEFAULT_CONFIG]
 PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]  # newest first
 STATE_MAX_LINES = 30
 MAX_WAIT = 600
@@ -52,7 +52,7 @@ def load_surfaces(path):
     paths = [pathlib.Path(path)] if path else [p.expanduser() for p in CONFIGS]
     found = next((p for p in paths if p.is_file()), None)
     if not found:
-        raise ToolError("No surfaces config. Write ~/.config/ai-feedback-loops/surfaces.json (see mcp/surfaces.example.json).")
+        raise ToolError("No surfaces config. Write ~/.config/telic/surfaces.json (see mcp/surfaces.example.json).")
     try:
         cfg = json.loads(found.read_text())
     except (OSError, ValueError) as e:

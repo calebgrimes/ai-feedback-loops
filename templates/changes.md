@@ -29,4 +29,4 @@ Status words: QUEUED, WORKING, NEEDS YOU, DONE, DROPPED. The app shows each with
 ## Rows
 | # | Request (the person's words, short) | Status | Where |
 |---|---|---|---|
-| 1 | Build the first version | DONE | v1, scaffold from ai-feedback-loops |
+| 1 | Build the first version | DONE | v1, scaffold from telic |

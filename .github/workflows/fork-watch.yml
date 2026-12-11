@@ -9,7 +9,7 @@ permissions:
 jobs:
   watch:
     # a fork that copies this workflow does nothing
-    if: github.repository == 'calebgrimes/ai-feedback-loops'
+    if: github.repository == 'calebgrimes/telic'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

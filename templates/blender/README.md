@@ -5,10 +5,10 @@ Select objects in the 3D viewport, mark a point on a mesh, or select part of a m
 Needs Blender 4.2 or newer (tested in 5.3).
 
 ## Install
-1. In Blender: Edit > Preferences > Add-ons > the menu (top right) > Install from Disk. Pick `ai_feedback_loops.py` from this folder. Turn it on.
+1. In Blender: Edit > Preferences > Add-ons > the menu (top right) > Install from Disk. Pick `telic.py` from this folder. Turn it on.
 2. Open the add-on's preferences. Set the doorbell token and the doorbell surface name (see Doorbell below).
 3. Save your .blend file. The add-on works in the folder of that file, and it does nothing in an unsaved file ("✖ Save the file first").
-4. Add the surface to `~/.config/ai-feedback-loops/surfaces.json`:
+4. Add the surface to `~/.config/telic/surfaces.json`:
    ```json
    {"id": "blender", "name": "Blender", "adapter": "blender", "agent": "claude",
     "worker": "Blender change", "project": "~/3d/my-scene"}
@@ -16,7 +16,7 @@ Needs Blender 4.2 or newer (tested in 5.3).
    `project` is the folder of the .blend file. The worker uses the Blender MCP server it already has to change the scene.
 
 ## Doorbell
-The add-on rings the doorbell (`scripts/doorbell.py`) when notes go. The doorbell does not read `surfaces.json`, so add the surface to `~/.config/ai-feedback-loops/doorbell.json` too:
+The add-on rings the doorbell (`scripts/doorbell.py`) when notes go. The doorbell does not read `surfaces.json`, so add the surface to `~/.config/telic/doorbell.json` too:
 ```json
 {"name": "Blender", "worker": "Blender change", "project": "~/3d/my-scene",
  "allow": ["127.0.0.1"], "token": "<long random text>"}
@@ -24,7 +24,7 @@ The add-on rings the doorbell (`scripts/doorbell.py`) when notes go. The doorbel
 Put the same `name` and `token` in the add-on's preferences. The ring carries the surface name and a count. It never carries note text.
 
 ## Use it
-1. Press N in the 3D viewport. Open the "Feedback" tab.
+1. Press N in the 3D viewport. Open the "Telic" tab.
 2. Select one or more objects. Write the note. Press Send.
 3. Wait 20 s, or press Send now. A new note restarts the wait. Typing or editing pauses it.
 4. The panel shows "◐ SENT" until the worker marks the note DONE. Then it shows "✔ DONE". The same marks show on the objects in the viewport.

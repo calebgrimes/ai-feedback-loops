@@ -1,4 +1,4 @@
-"""AI Feedback Loops for Blender: select objects, write a note, and the worker gets it with the object names.
+"""Telic for Blender: select objects, write a note, and the worker gets it with the object names.
 
 A single-file add-on. It is the sensor of the "blender" surface (see README.md next to this file).
 It writes <folder of the .blend>/.kit/notes.json in the form every surface writes, reads questions from
@@ -6,11 +6,11 @@ It writes <folder of the .blend>/.kit/notes.json in the form every surface write
 Python standard library plus bpy only. Nothing here blocks the interface: one timer polls the files.
 """
 bl_info = {
-    "name": "AI Feedback Loops",
-    "author": "ai-feedback-loops",
+    "name": "Telic",
+    "author": "telic",
     "version": (0, 23, 0),
     "blender": (4, 2, 0),
-    "location": "3D Viewport > Sidebar (N) > Feedback",
+    "location": "3D Viewport > Sidebar (N) > Telic",
     "description": "Select objects, mark points, or select part of a mesh. Write a note, send it to an AI worker. See its questions and DONE stamps.",
     "category": "Interface",
 }
@@ -871,11 +871,11 @@ class AFL_Prefs(bpy.types.AddonPreferences):
 
 
 class AFL_PT_panel(bpy.types.Panel):
-    bl_label = "Feedback"
+    bl_label = "Telic"
     bl_idname = "AFL_PT_panel"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Feedback"
+    bl_category = "Telic"
 
     def draw_header(self, context):
         a = cfg("agent")
@@ -949,7 +949,7 @@ class AFL_PT_notes(bpy.types.Panel):
     bl_idname = "AFL_PT_notes"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Feedback"
+    bl_category = "Telic"
     bl_parent_id = "AFL_PT_panel"
 
     @classmethod

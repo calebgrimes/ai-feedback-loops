@@ -1,5 +1,5 @@
 {
-  "description": "Once a day, tell the session if a newer ai-feedback-loops exists; after each artifact publish, make sure the page has the feedback loop",
+  "description": "Once a day, tell the session if a newer telic exists; after each artifact publish, make sure the page has the feedback loop",
   "hooks": {
     "SessionStart": [
       {

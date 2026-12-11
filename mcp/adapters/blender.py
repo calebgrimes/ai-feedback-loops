@@ -13,7 +13,7 @@ import re
 from . import write_atomic
 from .website import Website, cell
 
-# The same text is LEDGER_SEED in templates/blender/ai_feedback_loops.py (the add-on cannot import this file).
+# The same text is LEDGER_SEED in templates/blender/telic.py (the add-on cannot import this file).
 # scripts/blender_check.py fails if the two copies differ.
 LEDGER_SEED = """# Blender change ledger
 

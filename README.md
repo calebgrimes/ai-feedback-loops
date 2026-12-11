@@ -1,4 +1,4 @@
-# ai-feedback-loops
+# telic
 
 An AI feedback loop for any surface: a website, an app, a TV screen, a CAD view, anything a person can look at. A person points at a part, leaves a note, and an AI worker makes the change. If the worker has a question, it asks on the same screen and points at the part. When the change lands, it marks the note done.
 
@@ -30,7 +30,7 @@ Each project that uses the loop keeps an `intent.md`. It says what the project i
 The skill is `intent`. The protocol part is in [protocol/README.md](protocol/README.md), section Scope.
 
 ## The MCP server
-`mcp/server.py` gives any AI worker the same tools for the worker's half of the loop: `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, `read_state`, `write_state`, and `wake`. Each tool works on any surface through a one-file adapter (website, TV, an app stub, and Blender today). It is a local stdio server with no network listener and no dependencies. The plugin starts it for Claude Code by itself (`.mcp.json`). [mcp/README.md](mcp/README.md) lists the tools, the config (`~/.config/ai-feedback-loops/surfaces.json`), the adapter interface, and the setup for Gemini CLI and Codex CLI (TO CONFIRM). Run `python3 mcp/selftest.py` to check it.
+`mcp/server.py` gives any AI worker the same tools for the worker's half of the loop: `collect_notes`, `ask`, `answers`, `mark_done`, `whats_new`, `read_state`, `write_state`, and `wake`. Each tool works on any surface through a one-file adapter (website, TV, an app stub, and Blender today). It is a local stdio server with no network listener and no dependencies. The plugin starts it for Claude Code by itself (`.mcp.json`). [mcp/README.md](mcp/README.md) lists the tools, the config (`~/.config/telic/surfaces.json`), the adapter interface, and the setup for Gemini CLI and Codex CLI (TO CONFIRM). Run `python3 mcp/selftest.py` to check it.
 
 ## The loop (60 seconds)
 1. **Point and comment.** Click the point button ("Point and comment"; it shows the mark of the AI you pick in the gear), then click a part of the app, drag a frame over several parts, or Shift-click a group. A click gives the part a dashed outline and a pin; a drag gives each part a select box with eight handles. A dark pill counts the parts ("1 part", "Group of 2", "4 selected"), and the comment box header names the part in plain words ("coin", "3 buttons"), not code. Send shows "◐ SENT" for about a second, the pin keeps a ◐ until the change is DONE, and then a tilted "✔ DONE" stamp lands on the changed part. The top bar shows icons only (starburst, ?, notes chip, checklist, gear); every icon has its words in its tooltip and aria-label, and Settings > Show word labels puts the words beside them. Write a note and click **Send**, or press Command+Enter (Ctrl+Enter on Windows and Linux). Plain Enter makes a new line.
@@ -46,16 +46,16 @@ The gear also has Look settings: a text size and a theme (Light, Dark, or Auto) 
 You need an agent that can run the worker. Claude Code is the first one supported, so the install lines below are Claude Code commands. In Claude Code:
 
 ```
-/plugin marketplace add calebgrimes/ai-feedback-loops
-/plugin install ai-feedback-loops@ai-feedback-loops
+/plugin marketplace add calebgrimes/telic
+/plugin install telic@telic
 ```
 
-Then start a new app with `/ai-feedback-loops:new`, or just say "make me a desktop app that …" or "add a feedback loop to my app". The AI asks if you want a Claude artifact app or a Mac app.
+Then start a new app with `/telic:new`, or just say "make me a desktop app that …" or "add a feedback loop to my app". The AI asks if you want a Claude artifact app or a Mac app.
 
 ## Review a website
 Use the same loop on a whole static website, not only on an app.
 
-1. Run `/ai-feedback-loops:site-review <served folder>`, or say "make a review page for my site".
+1. Run `/telic:site-review <served folder>`, or say "make a review page for my site".
 2. The AI runs `scripts/site_review.py make`. It writes a review folder with `review.html`, a copy of the script, and `README.md`. Each `index.html` and each other `.html` file in the site becomes a page in the Page menu.
 3. The AI runs `site_review.py check` (it must show PASS) and `site_review.py files` (the publish list), and publishes one private artifact: `review.html` as the page, and the site's files under `site/`.
 4. You run `claude` once in the site's folder (to trust it; `make` prints the folder), install the artifact as an app, and allow full access. Then pick a page, point at parts, write a note, and click Send.
@@ -69,7 +69,7 @@ When the worker needs a decision, it asks in the page and points at the part:
 
 <img src="docs/images/phone.png" width="260" alt="The same tools at phone width">
 
-**Comment on the tool itself.** Click the wrench on the bar to switch from the page to the tool. Then point at a part of the tool (the bar, a button, the notes chip, the comment box) and write a tool note. Each note records the part, what was open, the window size, and the kit version. Tool notes stay in their own list. They never go to the site's worker and never change the tool while you use it. Click "Tool notes", then "Send to Claude": with full access the notes are saved to `kit-notes.md` in the review folder. If the kit folder is a git checkout (the kit author's copy), they also go to ONE worker named "ai-feedback-loops kit change" there, started or messaged the same way as site notes; the list says "✔ Sent to the kit worker (started)" or "✖ Not sent" and why. An installed plugin copy has no `.git`: nothing starts, and the page offers "Copy as issue" and the issues address for the kit's authors. "Copy for Claude" copies them as text to paste into a Claude chat. Inside a popover, point at one control (a button, a switch, a slider); Shift-click or drag a frame to pick a group. Press Esc or click the wrench again to stop. Only the Site Review page has the wrench now.
+**Comment on the tool itself.** Click the wrench on the bar to switch from the page to the tool. Then point at a part of the tool (the bar, a button, the notes chip, the comment box) and write a tool note. Each note records the part, what was open, the window size, and the kit version. Tool notes stay in their own list. They never go to the site's worker and never change the tool while you use it. Click "Tool notes", then "Send to Claude": with full access the notes are saved to `kit-notes.md` in the review folder. If the kit folder is a git checkout (the kit author's copy), they also go to ONE worker named "telic kit change" there, started or messaged the same way as site notes; the list says "✔ Sent to the kit worker (started)" or "✖ Not sent" and why. An installed plugin copy has no `.git`: nothing starts, and the page offers "Copy as issue" and the issues address for the kit's authors. "Copy for Claude" copies them as text to paste into a Claude chat. Inside a popover, point at one control (a button, a switch, a slider); Shift-click or drag a frame to pick a group. Press Esc or click the wrench again to stop. Only the Site Review page has the wrench now.
 
 ![A tool note on the notes chip, with the wrench on](docs/images/tool-note.png)
 
@@ -78,7 +78,7 @@ When the worker needs a decision, it asks in the page and points at the part:
 | | App | Website |
 |---|---|---|
 | What you comment on | The app itself | Copies of the site's pages, in a frame |
-| Starts with | `/ai-feedback-loops:new` | `/ai-feedback-loops:site-review` |
+| Starts with | `/telic:new` | `/telic:site-review` |
 | The worker asks | Yes | Yes, in the page, after you allow full access in that visit |
 | What's new tour | Yes | No |
 | A change goes live | One publish (artifact) or a merge (Mac app) | The site's own deploy; the page reads the change from your Mac |
@@ -88,10 +88,10 @@ Limits: the app template still publishes a new version for each change, and a ne
 ## Every artifact gets the loop
 A page you publish as a Claude artifact (a report, a doc, a one-off page) can carry a **minimized** feedback loop: one small, quiet circle in the corner. One click opens the bar (Point and comment, notes, Requests, Settings, Collapse). It remembers open or collapsed for each page.
 - **The block.** `templates/embed/feedback-embed.html` is one self-contained block (one style, markup, one script, all under `#aflKit`). It never restyles the page. `python3 scripts/embed_feedback.py PAGE.html` puts it before `</body>` (or at the end of a fragment), and replaces an older block. `--check PAGE.html` exits 0 when the page has the current block or opted out.
-- **How a note travels.** (a) If the page runs as an installed desktop app with full access, the note waits 15 s, the page writes `.kit/notes.json` in `~/ai-feedback-loops/<page name>/` (or the folder in `<meta name="ai-feedback-loops-dir" content="...">`), and ONE worker "<page title> page change" starts or is messaged. (b) Else, if the artifact has the full comments capability (`{"comments": {}}`), Send in the comment box sends at once (`sendToClaude`), with any notes still waiting in the same comment; Claude replies in the thread. A note left waiting (after a failed send, or after a reload) shows "◐ Ready: click Send" on the chip after 15 s, and your click sends it. Later notes in the same visit go to the same thread. Only editors can send to Claude: other viewers get a plain comment (`create`). The first send asks you for consent. If no Claude session is open, the block says so and offers Post as comment or Copy. (c) With only `composer_only`, Send opens the artifact comment box. (d) Else Send shows "✖ Cannot send here" and a Copy button.
+- **How a note travels.** (a) If the page runs as an installed desktop app with full access, the note waits 15 s, the page writes `.kit/notes.json` in `~/telic/<page name>/` (or the folder in `<meta name="telic-dir" content="...">`), and ONE worker "<page title> page change" starts or is messaged. (b) Else, if the artifact has the full comments capability (`{"comments": {}}`), Send in the comment box sends at once (`sendToClaude`), with any notes still waiting in the same comment; Claude replies in the thread. A note left waiting (after a failed send, or after a reload) shows "◐ Ready: click Send" on the chip after 15 s, and your click sends it. Later notes in the same visit go to the same thread. Only editors can send to Claude: other viewers get a plain comment (`create`). The first send asks you for consent. If no Claude session is open, the block says so and offers Post as comment or Copy. (c) With only `composer_only`, Send opens the artifact comment box. (d) Else Send shows "✖ Cannot send here" and a Copy button.
 - **The hook.** The plugin has a PostToolUse hook (`scripts/artifact_hook.py`). After `publish_files`, `publish_version`, or `edit_version` of an artifact (or a tool named `Artifact`), it checks the published page. If the page has no current block and did not opt out, it tells Claude, in plain words, to run `embed_feedback.py` on the page and publish the same artifact once more, declaring the comments capability as the feedback-controls skill says. If the page has the block or opted out, it prints nothing. It never blocks a publish. Pages made from an artifact type (a deck, a doc) cannot take raw HTML: the hook says so and skips them.
-- **Opt out for one page:** put `<meta name="ai-feedback-loops" content="off">` in its `<head>`. The hook and the script then leave it alone.
-- **Turn the hook off for everyone:** disable the plugin, or remove the `PostToolUse` entry from `hooks/hooks.json` in your copy of the plugin. The block itself is only a page file: delete the text between the two `<!-- ai-feedback-loops:embed v1 -->` comments to take it out of one page.
+- **Opt out for one page:** put `<meta name="telic" content="off">` in its `<head>`. The hook and the script then leave it alone.
+- **Turn the hook off for everyone:** disable the plugin, or remove the `PostToolUse` entry from `hooks/hooks.json` in your copy of the plugin. The block itself is only a page file: delete the text between the two `<!-- telic:embed v1 -->` comments to take it out of one page.
 - **Check it:** `python3 scripts/embed_feedback.py --selftest`, `python3 scripts/artifact_hook.py --selftest`, `node scripts/embed_clicks.mjs` (each also has `--break`).
 
 ## Artifact or Mac app?
@@ -109,15 +109,15 @@ A page you publish as a Claude artifact (a report, a doc, a one-off page) can ca
 | Skill `feedback-controls` | Adds or repairs the feedback loop in an app that already exists, adds the 0.2 parts to a 0.1 app, or turns an artifact app into a Mac app |
 | Skill `app-change-worker` | The steps the change worker follows for each request: ask in the app with `tools/ask.py`, point with `tools/app_drive.py`, add a What's new item with a demo, check, and make the change live |
 | Skill `verify-artifact-app` | Page and file checks (each proven to fail on a broken copy), preview screenshots in light and dark, click tests, and the real Mac app with a temp HOME |
-| Command `/ai-feedback-loops:new` | Starts `new-artifact-app` |
-| Command `/ai-feedback-loops:feedback` | Starts `feedback-controls` |
+| Command `/telic:new` | Starts `new-artifact-app` |
+| Command `/telic:feedback` | Starts `feedback-controls` |
 | `templates/index.html` | The starter page: feedback controls, the asks card, the pointer arrow (`#claude-cursor`), the What's new tour (fixed nav bar, blue ring, demos, Show it, catch-up list, Guide, reduced motion), and the Connect Claude panel |
 | `templates/tools/` | `ask.py` (questions in the app), `app_drive.py` (Mac app: shot, eval, click, mark, cursor), `mcp_server.py` (Mac app, optional: Connect Claude) |
 | `templates/electron/` | The Mac app shell: a frameless window with its own close, minimize, and full-screen buttons, a `window.claude` desktop shim, live reload, a debug port on 127.0.0.1, and `npm run package` |
 | `templates/qa/` | A fake desktop layer, a preview, click tests, and `mac_app.py` (the real Mac app, end to end) |
 | Agent marks | The point button shows the mark of the AI you pick in the gear (Look, AI). Agent marks from Simple Icons (CC0); trademarks of their owners; shown only to say which AI is connected. |
 | Skill `site-review` | Makes a Site Review artifact for a static website: asks for the folders and excludes, runs `site_review.py`, publishes once, and hands over |
-| Command `/ai-feedback-loops:site-review` | Starts `site-review` |
+| Command `/telic:site-review` | Starts `site-review` |
 | `templates/site-review/review.html` | The Site Review page: the Page menu, a same-origin frame that rewrites root links to `site/`, Point and comment with drag and group select and numbered pins, the waiting notes with Send, Claude asks, and Requests |
 | `scripts/site_review.py` | `make` (fill the page from a site folder, copy `ask.py`, print the trust step), `check` (every page has its file), `files` (the publish list, never `changes.md`), and `--selftest` |
 | `scripts/site_clicks.mjs` | Click tests for the Site Review page in headless Google Chrome, and `--break` to prove they can fail |
@@ -150,7 +150,7 @@ The notes stay on the screen. The worker collects them in the way the project's 
 
 **Memory between workers.** Each worker reads a state file first (default `<project>/.kit/worker-state.md`). Before it stops, it writes the file again in 30 lines or fewer: what it did, what is open, the person's decisions, and the last note ids. The next worker starts from there.
 
-**Config.** Write `~/.config/ai-feedback-loops/doorbell.json` and make it private (`chmod 600`):
+**Config.** Write `~/.config/telic/doorbell.json` and make it private (`chmod 600`):
 
 ```json
 {
@@ -197,7 +197,7 @@ Content-Type: application/json
 - If the worker waits on a question, the doorbell types nothing (Enter could answer the question). It writes "held" in the log.
 - The token is in the screen's app too. Anyone with that app file and a place on your network can ring. A ring can only start or wake the named worker.
 
-**The log.** `~/Library/Logs/ai-feedback-loops/doorbell.log` has one line for each ring and each action: the time, the address, the screen, and what happened (started, sent, held, 403, error). It has no note text and no token.
+**The log.** `~/Library/Logs/telic/doorbell.log` has one line for each ring and each action: the time, the address, the screen, and what happened (started, sent, held, 403, error). It has no note text and no token.
 
 **Limits.** The Mac must be awake to hear a ring. Give the Mac and the screen fixed addresses in your router, or update the config when they change. The macOS firewall can ask once to let Python take connections. A new worker has the normal permission mode, so it can stop at its first permission question until you answer it.
 
@@ -223,10 +223,10 @@ Mac app:
 - **A Site Review publish** sends a copy of every file in the site's served folder, except dotfiles, `.git`, `node_modules`, `__pycache__`, and the `--exclude` globs, to your own Claude account as one private artifact, with the `desktop` capability. It happens only when you ask for it. The page runs the same `claude` commands as an app, in the site's folder, reads `changes.md` there, and reads and answers questions in the review folder's `ask/`. `changes.md` is never in the publish list.
 - **The Mac app install**: `npm install` in `electron/` downloads Electron and the packager from the npm registry. A Mac app publishes nothing.
 - **The artifact hook** (`scripts/artifact_hook.py`) runs after each artifact publish tool call. It reads the published page (the file you published, or the content in the call), makes no network call, writes nothing, and prints at most one message to Claude.
-- **The embedded block** in a page runs, only on the desktop route, the same commands as your app (below), in `~/ai-feedback-loops/<page name>/`. On the comments route it sends the notes to Claude with `sendToClaude` (see above). It keeps its state in the page's own `localStorage`.
+- **The embedded block** in a page runs, only on the desktop route, the same commands as your app (below), in `~/telic/<page name>/`. On the comments route it sends the notes to Claude with `sendToClaude` (see above). It keeps its state in the page's own `localStorage`.
 - **Your app** runs, through `/bin/zsh -lc`, the `claude` command: `claude agents --json` (to find its change worker), `claude --bg -n "<App name> change" "<brief>"` (to start the worker in the app's folder), `claude attach <id>` (to type a new batch into that worker), and, once for each batch, `claude -p --model haiku --tools "" --no-session-persistence --strict-mcp-config --setting-sources "" "<prompt>"` (the quick step: the notes' text and the plain names of what they point at go to Claude, on your own account, with no tools). If the gear's AI row says Gemini and the page maker set a quick model, the quick step runs `gemini -p "<prompt>" -m <model> -o json` instead. It reads `changes.md`, the `ask/` folder, and your app's own data files in the app's folder, and `~/.claude/sessions/<pid>.json` (to see if the worker waits on a question). It writes your answers into `ask/`. The starter page loads no external script or font.
 - **The Mac app** also opens a debug port on 127.0.0.1 (for `tools/app_drive.py`), and, with Connect Claude, a second local port with a token in `.connect.json`. Neither listens on the network.
-- **The doorbell** (only if you install it) listens on the port in its config, on your network. A ring runs `claude agents --json`, then `claude attach <id>` or `claude --bg -n "<worker name>" "<brief>"` in the project folder. It writes `~/Library/Logs/ai-feedback-loops/doorbell.log`. It sends nothing out.
+- **The doorbell** (only if you install it) listens on the port in its config, on your network. A ring runs `claude agents --json`, then `claude attach <id>` or `claude --bg -n "<worker name>" "<brief>"` in the project folder. It writes `~/Library/Logs/telic/doorbell.log`. It sends nothing out.
 - **The MCP server** (`mcp/server.py`) runs only when an AI client starts it, over stdio, with no port. It reads the surfaces config, and it reads and writes `changes.md`, the `ask/` folder, and the state file of each surface there. The TV adapter runs `python3 <project>/tools/tv_notes.py`. `wake` runs the same `claude` commands as the doorbell. It sends nothing out.
 - **The update check** (a SessionStart hook, `scripts/update_check.py`) sends one GET for the public `plugin.json` on GitHub, at most once a day, with a 3 s timeout. It sends no id and no user data. It prints one line if a newer version exists. Turn it off with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.
 - **The checks** run `node`, `python3`, and headless Google Chrome on a local debugging port, with a fake desktop layer. They start no real worker and read no real data. `verify.py` also runs `claude agents --json` once, read only. `qa/mac_app.py` starts the Mac app with a temp HOME and a stub `claude`.
@@ -265,8 +265,8 @@ Mac app:
 **Can I test without installing?** Yes. `python3 qa/build_preview.py` builds `qa/preview.html` with a fake desktop layer. `node qa/desk.mjs shot=/tmp/app.png` takes a screenshot.
 
 ## Forks and updates
-1. **Get new versions.** Auto-update is off by default for plugin marketplaces. Turn it on once: `/plugin` > Marketplaces > select `ai-feedback-loops` > enable auto-update.
-2. **Or update by hand.** Run `/plugin marketplace update ai-feedback-loops`, then `/reload-plugins`.
+1. **Get new versions.** Auto-update is off by default for plugin marketplaces. Turn it on once: `/plugin` > Marketplaces > select `telic` > enable auto-update.
+2. **Or update by hand.** Run `/plugin marketplace update telic`, then `/reload-plugins`.
 3. **You will see it.** A new version shows "Plugin updated ... Run /reload-plugins". You see a new version only when the `version` in `plugin.json` changes.
 
 The kit also checks once a day, at session start, if a newer version exists (see the line in "What the kit runs, reads, and sends"). Opt out with `ARTIFACT_APP_KIT_NO_UPDATE_CHECK=1`.

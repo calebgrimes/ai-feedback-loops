@@ -124,7 +124,7 @@ const RUNS = [
   ]),
   // 2: the desktop route
   (brk) => {
-    const D = "/Users/example/ai-feedback-loops/quarterly-report";
+    const D = "/Users/example/telic/quarterly-report";
     return desk(write(withEmbed(PAGE(FULL, `<script>window.__afl_pre = 1;</script>`).replace("<head>", "<head><script>" + fake + "</script>"), brk)), [
       `eval=(window.__ledger = "# L\\n\\n## Rows\\n| # | Request | Status | Where |\\n|---|---|---|---|\\n", "ok")`,
       `eval=(__afl.sendWait = 1500, "ok")`,
