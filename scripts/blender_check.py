@@ -468,8 +468,33 @@ check("that key does not clash with a default 3D View key", not clash, [k.idname
 seen.clear()
 afl.AFL_PT_panel.draw(me, bpy.context)
 check("the panel shows the start key as a short hint", any("Ctrl+Alt+N" in t for t in seen), seen)
+kmi_pin = lambda: [k for km in bpy.context.window_manager.keyconfigs.addon.keymaps if km.name == "3D View" for k in km.keymap_items if k.idname == "afl.pin_here"]
+kp = kmi_pin()
+check("an Alt+click key for afl.pin_here exists after register", len(kp) == 1 and kp[0].type == "LEFTMOUSE" and kp[0].alt and not kp[0].ctrl and kp[0].value == "PRESS", [(k.idname, k.type) for k in kp])
+check("the panel hint also shows the pin key", any("Alt+click" in t for t in seen), seen)
+
+# Alt+click: one pin, no mode, on a mesh in Object Mode (a real 3D area from the factory screen)
+area = next(a for a in bpy.data.screens["Layout"].areas if a.type == "VIEW_3D")
+reg = next(r for r in area.regions if r.type == "WINDOW")
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+bpy.ops.mesh.primitive_cube_add(size=2)
+bpy.context.view_layer.update()
+afl.S.update(pins=[], point_mode=False)
+ev = type("Ev", (), {"mouse_x": reg.x + reg.width // 2, "mouse_y": reg.y + reg.height // 2})()
+with bpy.context.temp_override(window=bpy.context.window, area=area, region=reg, space_data=area.spaces.active):
+    res = afl.AFL_OT_pin_here.invoke(object(), bpy.context, ev)
+check("Alt+click on a mesh in Object Mode adds one pin and Point mode stays OFF",
+      res == {"FINISHED"} and len(afl.S["pins"]) == 1 and afl.S["point_mode"] is False, (res, afl.S["pins"], afl.S["msg"]))
+with bpy.context.temp_override(window=bpy.context.window, area=area, region=reg, space_data=area.spaces.active):
+    ok_obj = afl.AFL_OT_pin_here.poll(bpy.context)
+    bpy.ops.object.mode_set(mode="EDIT")
+    ok_edit = afl.AFL_OT_pin_here.poll(bpy.context)
+    bpy.ops.object.mode_set(mode="OBJECT")
+check("the Alt+click operator polls True in Object Mode and False in Edit Mode", ok_obj is True and ok_edit is False, (ok_obj, ok_edit))
 addon_utils.disable("telic", default_set=False)
 check("the key is gone after unregister", not kmi_of() and not afl._keys, len(kmi_of()))
+check("the Alt+click key is gone after unregister", not kmi_pin(), len(kmi_pin()))
 
 print(f"\n{'✖ FAIL' if fails else '✔ PASS'}: {len(fails)} failed")
 finished.append(1)
