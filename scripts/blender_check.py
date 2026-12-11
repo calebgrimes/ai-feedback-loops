@@ -1,7 +1,7 @@
 """Check for the Blender surface. Run it inside Blender, in the background, with a factory profile:
 
   /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python scripts/blender_check.py
-  ... --python scripts/blender_check.py -- --addon PATH/ai_feedback_loops.py    (to check another copy, for example a broken one)
+  ... --python scripts/blender_check.py -- --addon PATH/telic.py    (to check another copy, for example a broken one)
 
 It works only in a temp folder. It does not touch your real Blender profile or any real surface config.
 Exit 0: all PASS. Exit 1: a FAIL.
@@ -21,7 +21,7 @@ import bpy
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-ADDON = pathlib.Path(argv[argv.index("--addon") + 1]) if "--addon" in argv else ROOT / "templates" / "blender" / "ai_feedback_loops.py"
+ADDON = pathlib.Path(argv[argv.index("--addon") + 1]) if "--addon" in argv else ROOT / "templates" / "blender" / "telic.py"
 sys.path[:0] = [str(ROOT / "protocol"), str(ROOT / "mcp")]
 import conformance  # noqa: E402
 from adapters.blender import Blender  # noqa: E402
@@ -51,13 +51,13 @@ tmp = pathlib.Path(tempfile.mkdtemp(prefix="afl-blender-"))
 proj, addons = tmp / "scene", tmp / "addons"
 proj.mkdir()
 addons.mkdir()
-(addons / "ai_feedback_loops.py").write_text(ADDON.read_text())
+(addons / "telic.py").write_text(ADDON.read_text())
 sys.path.insert(0, str(addons))
 import addon_utils  # noqa: E402
 
-mod = addon_utils.enable("ai_feedback_loops", default_set=False, persistent=False)
+mod = addon_utils.enable("telic", default_set=False, persistent=False)
 check("the add-on enables in a factory profile", mod is not None and hasattr(bpy.ops, "afl") and hasattr(bpy.ops.afl, "send"))
-afl = sys.modules["ai_feedback_loops"]
+afl = sys.modules["telic"]
 check("the adapter registry knows 'blender'", registry().get("blender") is Blender)
 
 # a fake doorbell
@@ -426,6 +426,75 @@ check("the notes list is its own sub-panel under Feedback (it collapses)",
 w = afl.wrap("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen", 20, 3)
 check("a long note wraps to at most 3 short lines and ends in ...", len(w) == 3 and all(len(x) <= 24 for x in w) and w[-1].endswith("..."), w)
 check("done notes are hidden until 'Show done' is on", bpy.context.window_manager.afl_show_done is False)
+
+# ---- stay in the flow, no timer on screen, a start key ------------------------------------------
+import re  # noqa: E402
+afl.S.update(point_mode=True)
+afl.S["queue"] = []
+wm.afl_text = "Next note one"
+for o in bpy.data.objects:
+    o.select_set(False)
+bpy.ops.mesh.primitive_cube_add()
+keep = bpy.context.active_object
+keep.select_set(False)
+afl.S["pins"] = [(keep.name, 0, (0.0, 0.0, 1.0), "keep0001")]
+bpy.ops.afl.send()
+check("after a send the mode stays on and the note field is empty and ready",
+      afl.S["point_mode"] is True and wm.afl_text == "" and afl.S["pins"] == [] and len(afl.S["queue"]) == 1, (afl.S["point_mode"], wm.afl_text, afl.S["msg"]))
+afl.S["point_mode"] = False
+
+# the drawn panel text, while a wait runs
+seen = []
+
+
+class Rec:
+    def __getattr__(self, n):
+        return lambda *a, **k: (seen.append(k["text"]) if n == "label" and "text" in k else None) or self
+
+
+me = type("Me", (), {"layout": Rec()})()
+afl.S["wait_left"] = 12.0
+afl.AFL_PT_panel.draw(me, bpy.context)
+check("the drawn panel shows the wait without a seconds count",
+      any("wait" in t for t in seen) and not any(re.search(r"\d+\s*s\b|left", t) for t in seen), seen)
+
+# the start key
+kmi_of = lambda: [k for km in bpy.context.window_manager.keyconfigs.addon.keymaps if km.name == "3D View" for k in km.keymap_items if k.idname == "afl.point"]
+ks = kmi_of()
+check("a 3D View key for afl.point exists after register (Ctrl+Alt+N)",
+      len(ks) == 1 and ks[0].type == "N" and ks[0].ctrl and ks[0].alt and not ks[0].shift and ks[0].value == "PRESS", [(k.idname, k.type) for k in ks])
+clash = [k for k in bpy.context.window_manager.keyconfigs.default.keymaps["3D View"].keymap_items if k.type == "N" and k.ctrl and k.alt]
+check("that key does not clash with a default 3D View key", not clash, [k.idname for k in clash])
+seen.clear()
+afl.AFL_PT_panel.draw(me, bpy.context)
+check("the panel shows the start key as a short hint", any("Ctrl+Alt+N" in t for t in seen), seen)
+kmi_pin = lambda: [k for km in bpy.context.window_manager.keyconfigs.addon.keymaps if km.name == "3D View" for k in km.keymap_items if k.idname == "afl.pin_here"]
+kp = kmi_pin()
+check("an Alt+click key for afl.pin_here exists after register", len(kp) == 1 and kp[0].type == "LEFTMOUSE" and kp[0].alt and not kp[0].ctrl and kp[0].value == "PRESS", [(k.idname, k.type) for k in kp])
+check("the panel hint also shows the pin key", any("Alt+click" in t for t in seen), seen)
+
+# Alt+click: one pin, no mode, on a mesh in Object Mode (a real 3D area from the factory screen)
+area = next(a for a in bpy.data.screens["Layout"].areas if a.type == "VIEW_3D")
+reg = next(r for r in area.regions if r.type == "WINDOW")
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+bpy.ops.mesh.primitive_cube_add(size=2)
+bpy.context.view_layer.update()
+afl.S.update(pins=[], point_mode=False)
+ev = type("Ev", (), {"mouse_x": reg.x + reg.width // 2, "mouse_y": reg.y + reg.height // 2})()
+with bpy.context.temp_override(window=bpy.context.window, area=area, region=reg, space_data=area.spaces.active):
+    res = afl.AFL_OT_pin_here.invoke(object(), bpy.context, ev)
+check("Alt+click on a mesh in Object Mode adds one pin and Point mode stays OFF",
+      res == {"FINISHED"} and len(afl.S["pins"]) == 1 and afl.S["point_mode"] is False, (res, afl.S["pins"], afl.S["msg"]))
+with bpy.context.temp_override(window=bpy.context.window, area=area, region=reg, space_data=area.spaces.active):
+    ok_obj = afl.AFL_OT_pin_here.poll(bpy.context)
+    bpy.ops.object.mode_set(mode="EDIT")
+    ok_edit = afl.AFL_OT_pin_here.poll(bpy.context)
+    bpy.ops.object.mode_set(mode="OBJECT")
+check("the Alt+click operator polls True in Object Mode and False in Edit Mode", ok_obj is True and ok_edit is False, (ok_obj, ok_edit))
+addon_utils.disable("telic", default_set=False)
+check("the key is gone after unregister", not kmi_of() and not afl._keys, len(kmi_of()))
+check("the Alt+click key is gone after unregister", not kmi_pin(), len(kmi_pin()))
 
 print(f"\n{'✖ FAIL' if fails else '✔ PASS'}: {len(fails)} failed")
 finished.append(1)

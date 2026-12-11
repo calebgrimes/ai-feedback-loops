@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.24.0 (2026-12-11)
+The owner's ask: one name across GitHub, the plugin, the local folder, and the website. The kit is now **Telic**.
+- **New name everywhere.** The repo is `calebgrimes/telic` (old links redirect). The plugin and marketplace are `telic` (`/telic:new`, `/telic:site-review`). The MCP server is `telic`. The Blender add-on file is `telic.py`, and its sidebar tab is "Telic". New logo and icon.
+- **Old names still work where people already have them.** The embed marker and the opt-out meta are read under both names, so no page gets a second block. A page keeps its notes in `~/ai-feedback-loops/<page>/` if that folder is there. The config and log paths look for `telic`, then `ai-feedback-loops`, then `artifact-app-kit`. `ARTIFACT_APP_KIT_NO_UPDATE_CHECK` still works beside `TELIC_NO_UPDATE_CHECK`.
+- **Needs a step:** reinstall the plugin under the new name, run `doorbell-install.sh` again (new launchd label `com.telic.doorbell`; it prints the command that stops the old one), and reinstall the Blender add-on. See README > Moved from ai-feedback-loops.
+- **Blender: pin anytime.** Hold Option (Alt) and click a mesh to drop a pin, with no mode to start or end, as in the Claude app. It works in Object Mode; in Edit Mode, Alt+click stays Blender's loop select.
+- **Blender: a key to start Point mode**, Ctrl+Alt+N by default. Change both keys in the add-on's Preferences. The panel shows them.
+- **Blender: no seconds count.** The panel says "N note(s) wait" and the ring still goes after the wait. Point mode stays on after Send.
+
 ## 0.23.2 (2026-12-10)
 The owner's ask: propose the bolder version once, at plan time.
 - **Intent skill: an optional Stretch line.** `template.md` (under Purpose) and `change-template.md` (under Proposed outcome) have a line "Stretch (optional)": the version that sounds impossible, and the check that would prove it. The worker fills it in the draft. If it is too big, the worker says so in Open questions. The person decides. Only the accepted scope is built. The line is advice, not a gate.

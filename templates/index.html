@@ -4,7 +4,7 @@
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <script>try{const l=JSON.parse(localStorage.getItem("kit.look")||"{}"),h=document.documentElement,P={s:13,m:15,l:18,xl:21},p=Math.min(24,Math.max(10,Math.round(Number(l.pt))||P[l.size]||13));h.style.setProperty("--ks",p/15);h.dataset.ks=Object.keys(P).find((k)=>P[k]===p)||"c";h.dataset.kt=["light","dark","auto"].includes(l.theme)?l.theme:l.theme&&l.theme!=="blue"?(l.theme==="teal"||l.theme==="graphite"||l.theme==="hc"?"light":"auto"):"auto"}catch{}</script>
 <style>
-/* {{APP_NAME}}: a desktop app made with ai-feedback-loops (a Claude artifact or a Mac app).
+/* {{APP_NAME}}: a desktop app made with Telic (a Claude artifact or a Mac app).
    Colors: Okabe-Ito based. Blue means good or working, orange means bad or needs you. Never red with green.
    Every state has a shape and a word first; color is the third signal. */
 /* The app's own palette. <main> re-declares it, so a Look theme (set on :root) changes only the kit's own parts. */
@@ -899,7 +899,7 @@ function changeBrief(text, where, mac) {
   return [
     `Change request for the ${APP_NAME} app (${mac ? "a Mac app: electron/ runs index.html from this folder" : "a desktop app made from a Claude artifact"})${where ? `. The person pointed at: ${where}` : ""}:`,
     "", text, "",
-    `The app's folder is ${APP_DIR}. ${mac ? "" : "The artifact link is in README.md there. "}If the ai-feedback-loops plugin is installed, follow its app-change-worker skill.`,
+    `The app's folder is ${APP_DIR}. ${mac ? "" : "The artifact link is in README.md there. "}If the Telic plugin is installed, follow its app-change-worker skill.`,
     "Steps:",
     "1. Read changes.md and intent.md first. Add or update one row in changes.md for each note in this batch, and put the note's id (the text after \"Note\") in the # column of its row, exactly as given: the page marks a note done only when the row with its id says DONE. Edit changes.md in the app's folder itself, never a copy inside a git worktree, so the Requests list can read it. If it is outside intent.md, ask one question in the app (see Questions below) and wait.",
     "Scope: read intent.md first; out-of-scope or big changes ask in the app before building.",

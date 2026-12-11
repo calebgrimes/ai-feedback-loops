@@ -5,15 +5,16 @@
 #   sh doorbell-install.sh --uninstall
 # Run it from the kit folder you keep (not from a temporary copy): the agent calls doorbell.py by its full path.
 set -e
-# The kit was called artifact-app-kit before. The launchd label stays com.artifact-app-kit.doorbell on purpose:
-# an agent that is already loaded keeps running. New paths come first; old paths are the fallback.
-LABEL=com.artifact-app-kit.doorbell
+# The kit was called artifact-app-kit, then ai-feedback-loops, and now Telic. New names come first; for the
+# config and the logs, a folder under an old name is used if it is the only one there.
+LABEL=com.telic.doorbell
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOGS="$HOME/Library/Logs/ai-feedback-loops"
-[ -d "$HOME/Library/Logs/artifact-app-kit" ] && [ ! -d "$LOGS" ] && LOGS="$HOME/Library/Logs/artifact-app-kit"
+OLD_PLIST="$HOME/Library/LaunchAgents/com.artifact-app-kit.doorbell.plist"  # the agent from before the rename
+LOGS="$HOME/Library/Logs/telic"
+for n in ai-feedback-loops artifact-app-kit; do [ -d "$LOGS" ] || { [ -d "$HOME/Library/Logs/$n" ] && LOGS="$HOME/Library/Logs/$n"; }; done
 PY=/opt/homebrew/bin/python3.14
-CONFIG="$HOME/.config/ai-feedback-loops/doorbell.json"
-[ -f "$CONFIG" ] || { [ -f "$HOME/.config/artifact-app-kit/doorbell.json" ] && CONFIG="$HOME/.config/artifact-app-kit/doorbell.json"; }
+CONFIG="$HOME/.config/telic/doorbell.json"
+for n in ai-feedback-loops artifact-app-kit; do [ -f "$CONFIG" ] || { [ -f "$HOME/.config/$n/doorbell.json" ] && CONFIG="$HOME/.config/$n/doorbell.json"; }; done
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/doorbell.py"
 
 while [ $# -gt 0 ]; do
@@ -23,7 +24,8 @@ while [ $# -gt 0 ]; do
     --uninstall)
       echo "Run this first to stop the doorbell:"
       echo "  launchctl bootout gui/$(id -u) \"$PLIST\""
-      rm -f "$PLIST"
+      [ -f "$OLD_PLIST" ] && echo "  launchctl bootout gui/$(id -u) \"$OLD_PLIST\""
+      rm -f "$PLIST" "$OLD_PLIST"
       echo "Removed $PLIST"
       exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -56,4 +58,6 @@ EOF
 plutil -lint "$PLIST" >/dev/null
 echo "Wrote $PLIST"
 echo "Load it with:"
+# Two agents would fight for the same port: stop the one from before the rename first.
+[ -f "$OLD_PLIST" ] && echo "  launchctl bootout gui/$(id -u) \"$OLD_PLIST\" && rm \"$OLD_PLIST\""
 echo "  launchctl bootstrap gui/$(id -u) \"$PLIST\""
